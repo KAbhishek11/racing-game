@@ -1,0 +1,135 @@
+import type { Kind } from '../specs';
+import type { Corner } from './corners';
+
+/** What there is to learn. `fly` is steering with both pairs of keys, `turn` the tight turn of planes, `gust` the boost of a paper plane. */
+export type Lesson = 'steer' | 'fly' | 'climb' | 'drift' | 'turn' | 'boost' | 'gust' | 'brake' | 'rings' | 'stall' | 'reset';
+/** Kept between races. done: knows how. again: was reminded once, never more. shown: how often it was offered in vain. */
+export interface Memory { done: Lesson[]; again: Lesson[]; shown: Partial<Record<Lesson, number>> }
+/** Everything the coach can see of the player in one frame. */
+export interface Sight {
+  /** Seconds left on the countdown, and on the race clock. */ count: number; time: number; finish: boolean;
+  /** What the hands are doing. */ ask: { steer: number; pitch: number; drift: boolean; boost: boolean; brake: boolean; reset: boolean };
+  v: number; steer: number; drifting: number; stage: number; boost: number; boosting: boolean;
+  offRoad: boolean; wrongWay: boolean; progress: number; ghost: number; /** Leaning on the outside edge of a bend. */ wide: boolean;
+  /** Bend being driven, and the next one with the distance to it. */ here?: Corner; next?: Corner; dist: number;
+  /** Rings passed or missed so far, missed in a row, distance to the next and how far above the plane it is. */ gate: number; missed: number; ring: number; rise: number;
+  /** How far a paper plane is into a stall. */ droop: number;
+  /** The reset button is on screen under a thumb, and points itself out. */ thumbs: boolean;
+}
+/** What to show. step: for a drift, not yet, holding, or worth letting go; parts: which halves of `fly` are done. */
+export interface Prompt { id: Lesson; dir: -1 | 1; good: boolean; step: 'start' | 'hold' | 'go' | 'early'; parts: { steer: boolean; climb: boolean } }
+
+const PLAN: Record<Kind, Lesson[]> = { car: ['reset', 'steer', 'brake', 'drift', 'boost'], plane: ['reset', 'fly', 'rings', 'turn', 'climb', 'boost'], paper: ['reset', 'stall', 'fly', 'rings', 'turn', 'climb', 'gust'] };
+/** Seconds of praise, of quiet between two prompts, and the longest one stays up. */
+const PRAISE = .9, REST = 1.1, LONG = 9;
+/** Offers in vain before a lesson is dropped, in one race and ever. */
+const RACE = 3, EVER = 8;
+const real = (c?: Corner, most = 4): c is Corner => !!c && c.dir !== 0 && c.grade > 0 && c.grade <= most && c.angle > 55;
+
+/** Decides what to teach and when. Knows nothing of the page; coach.ts draws what `now` says. */
+export class Lessons {
+  now?: Prompt;
+  private t = 0; private rest = 0; private corner?: Corner; private tries: Partial<Record<Lesson, number>> = {}; private last?: Sight;
+  /** Seconds each thing has been done for. */ private did = { steer: 0, climb: 0, drift: 0, turn: 0, burn: 0, brake: 0, dive: 0 };
+  private rings = 0; private stuck = 0; private at = 0; private still = 0; private over = 0; private overAt?: Corner; private full = 0; private bends = 0; private bendAt?: Corner; /** Seconds since the bend of a prompt went by, and since steering alone was learnt. */ private left = 0; private half = 0;
+  constructor(kind: Kind, readonly memory: Memory, private save: (m: Memory) => void) { this.plan = PLAN[kind]; }
+  private plan: Lesson[];
+
+  tick(dt: number, s: Sight): Prompt | undefined {
+    const was = this.last ?? s; this.last = s; if (s.finish) return this.now = undefined;
+    const learnt = this.watch(dt, s, was); for (const l of learnt) this.learn(l);
+    const n = this.now; this.t += dt; this.rest = Math.max(0, this.rest - dt);
+    if (n?.good) { if (this.t > PRAISE) this.drop(); return this.now; }
+    if (n) {
+      if (learnt.includes(n.id)) { n.good = true; this.t = 0; return n; }
+      if (this.t > LONG || !this.keep(n.id, s)) { this.memory.shown[n.id] = (this.memory.shown[n.id] ?? 0) + 1; this.save(this.memory); this.drop(); }
+      else if (this.urgent(n.id, s)) this.drop(0);
+      else this.step(n, s);
+    }
+    if (!this.now && !this.rest) { const id = this.plan.find(l => this.right(l, s)); if (id) this.open(id, s); }
+    return this.now;
+  }
+
+  private open(id: Lesson, s: Sight) {
+    this.tries[id] = (this.tries[id] ?? 0) + 1; this.t = 0; this.corner = s.next;
+    if (this.knows(id)) { this.memory.again.push(id); this.save(this.memory); }
+    this.now = { id, dir: this.corner?.dir === -1 ? -1 : 1, good: false, step: 'start', parts: { steer: this.did.steer > .5, climb: this.did.climb > .4 } }; this.left = 0;
+  }
+  /** Being stuck comes before anything; a boost can wait for the next straight if a bend is coming up. */
+  private urgent(id: Lesson, s: Sight) { const late = /boost|gust|climb/.test(id) && !this.did.burn, i = this.plan.indexOf(id); return this.plan.some((l, j) => j < i && (l === 'reset' || late) && this.right(l, s)); }
+  private drop(rest = REST) { this.now = undefined; this.rest = rest; }
+  private knows = (l: Lesson) => this.memory.done.includes(l);
+  private learn(l: Lesson) { if (!this.knows(l)) { this.memory.done.push(l); this.save(this.memory); } }
+
+  /** Is this the moment for a lesson? */
+  private right(l: Lesson, s: Sight): boolean {
+    const known = this.knows(l), racing = s.count <= 0, reach = Math.max(20, s.v), tries = this.tries[l] ?? 0;
+    if (l === 'reset') return !known && racing && !s.thumbs && this.stuck > 1.5;
+    if (l === 'stall') return !known && racing && tries < RACE && s.droop > .15;
+    // Known things come back once, if they are clearly not being used.
+    if (known && (this.memory.again.includes(l) || !(l === 'drift' && this.bends >= 7 || (l === 'boost' || l === 'gust') && this.full > 12))) return false;
+    if (!known && (tries >= RACE || (this.memory.shown[l] ?? 0) >= EVER)) return false;
+    if (l === 'steer' || l === 'fly') return s.count < 3.3;
+    if (!racing || s.offRoad || s.wrongWay || s.time < 1.5) return false;
+    const soon = s.dist < reach * 1.7 && s.dist > reach * .25;
+    switch (l) {
+      case 'drift': return real(s.next) && soon && s.v > 18 && !s.drifting;
+      case 'turn': return !s.thumbs && real(s.next, 3) && soon; // plain steering makes every bend, and on a phone the hint would cover the next hoop
+      case 'brake': return this.over >= 2 && real(s.next) && s.dist < reach * 1.5 && s.dist > reach * .5 && s.v > 24;
+      case 'rings': return s.ring > 4 && s.ring < reach * 2.4;
+      case 'climb': return Math.abs(s.rise) > 2.4 && s.ring > 8 && s.ring < reach * 1.8;
+      default: return s.boost > (l === 'gust' ? .34 : .3) && !s.boosting && s.v > 20 && this.clear(s, 1.9) && s.time > 2.5;
+    }
+  }
+  private clear = (s: Sight, ahead: number) => !real(s.here, 5) && (!real(s.next, 5) || s.dist > Math.max(20, s.v) * ahead);
+  /** Does it still make sense where the player is now? */
+  private keep(l: Lesson, s: Sight): boolean {
+    switch (l) {
+      case 'steer': case 'fly': return true;
+      case 'reset': return this.stuck > 0;
+      case 'stall': return s.droop > .03 || this.did.dive > 0;
+      case 'drift': case 'turn': return !s.offRoad && (!!s.drifting || s.here === this.corner || s.next === this.corner || this.left < .6);
+      case 'brake': return s.next === this.corner || this.did.brake > 0;
+      case 'rings': return true;
+      case 'climb': return s.ring > 3;
+      default: return this.did.burn > 0 || s.boost > .12 && !s.offRoad && this.clear(s, .5);
+    }
+  }
+  private step(n: Prompt, s: Sight) {
+    if (n.id === 'fly') n.parts = { steer: this.did.steer > .5, climb: this.did.climb > .4 };
+    if (n.id === 'drift') n.step = s.stage ? 'go' : s.ask.drift && s.drifting ? 'hold' : n.step === 'start' ? 'start' : 'early';
+  }
+
+  /** Follows what the player does, whatever is on show, and returns what they have just shown they can do. */
+  private watch(dt: number, s: Sight, was: Sight): Lesson[] {
+    const d = this.did, out: Lesson[] = [], racing = s.count <= 0, n = this.now?.id;
+    // Trying the keys while waiting counts for something, but the vehicle has to answer before it is learnt.
+    const most = racing ? 9 : .3; if (Math.abs(s.ask.steer) > .3 && (!racing || Math.abs(s.steer) > .15)) d.steer = Math.max(d.steer, Math.min(most, d.steer + dt));
+    if (Math.abs(s.ask.pitch) > .3) d.climb = Math.max(d.climb, Math.min(most, d.climb + dt));
+    if (!racing) return out;
+    if (d.steer > .5) out.push('steer'); if (d.climb > .4) out.push('climb');
+    // Half of flying is enough if the other half is not needed yet: climbing has a lesson of its own.
+    if (d.steer > .5) { if (n === 'fly') this.half += dt; if (d.climb > .4 || this.half > 3.5) out.push('fly'); }
+    if (n === 'drift' || n === 'turn') this.left = s.here === this.corner || s.next === this.corner ? 0 : this.left + dt;
+
+    // The slide dies away slowly after letting go; the stage drops at once, and that is when the boost comes.
+    if (d.drift > .5 && was.stage > 0 && !s.stage && s.boosting && !s.offRoad) out.push('drift'); d.drift = s.drifting && !s.offRoad ? d.drift + dt : 0;
+    if (Math.abs(s.drifting) > .3) this.bends = 0;
+    d.turn = s.ask.drift && Math.abs(s.steer) > .4 && Math.abs(s.drifting) > .35 ? d.turn + dt : 0; if (d.turn > .55) out.push('turn');
+    const burnt = was.boost - s.boost, lit = s.ask.boost && s.boosting && burnt > 0; d.burn = lit ? d.burn + dt : s.ask.boost ? d.burn : 0;
+    if (d.burn > .28) out.push('boost'); if (lit && burnt > .04) out.push('gust');
+    this.full = s.boost > .97 && !s.boosting ? this.full + dt : lit ? 0 : this.full;
+    d.brake = s.ask.brake && s.v < was.v ? d.brake + dt : 0; if (d.brake > .25) out.push('brake');
+    d.dive = s.droop > .03 && s.ask.pitch < -.3 ? d.dive + dt : 0; if (d.dive > .35) out.push('stall');
+    if (s.gate > was.gate && !s.missed && s.ghost <= was.ghost) this.rings++; if (this.rings >= 2) out.push('rings');
+
+    // Bends taken without a drift, and bends run too wide.
+    if (real(s.here) && this.bendAt !== s.here) { this.bendAt = s.here; this.bends++; } else if (!s.here) this.bendAt = undefined;
+    if ((s.wide || s.offRoad && !was.offRoad) && s.here && this.overAt !== s.here) { this.overAt = s.here; this.over++; } else if (!s.here && !s.offRoad) this.overAt = undefined;
+
+    if (Math.abs(s.progress - this.at) > 5) { this.at = s.progress; this.still = 0; } else this.still += dt;
+    this.stuck = s.time > 3 && (s.wrongWay || s.offRoad || this.still > .8) ? this.stuck + dt : 0;
+    if (s.ask.reset && (n === 'reset' || this.stuck > .5)) { this.stuck = 0; out.push('reset'); }
+    return out.filter(l => this.plan.includes(l) && (!this.knows(l) || l === n));
+  }
+}

@@ -1,0 +1,194 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { addArt, artwork } from './art';
+import type { Layout, Window } from './layout';
+import { Mover, World, moverPose } from './racers';
+import { RACES, loadLayout } from './races';
+
+export interface Room {
+  id: string; group: THREE.Group; world: World; /** Second leg, if there is one. */ next?: World;
+  /** Direction towards the sun, and its irradiance. */ sun: THREE.Vector3; sunColor: THREE.Color; windows: Window[];
+  env: THREE.Texture; exposure: number;
+  /** Average brightness of the room, in the same units as the light maps. */ level: number;
+  /** t: seconds, for things that only glow. clock: race time, for everything that moves. */ tick(t: number, clock: number): void;
+  /** Frees GPU memory. Everything uploads again if the room is used later. */ release(): void;
+}
+interface Finish { surf?: string; rough?: number; metal?: number; normal?: number }
+interface Meta { pages: Record<string, { scale: number }>; sun: { dir: [number, number, number]; color: [number, number, number]; strength: number }; windows: Window[]; materials: Record<string, Finish>; exposure?: number }
+
+const BASE = import.meta.env.BASE_URL;
+const images = new THREE.ImageLoader(), surfaces = new Map<string, Promise<THREE.Texture | undefined>>();
+async function texture(url: string, srgb: boolean, max = 4096) {
+  const im = await images.loadAsync(url); let src: TexImageSource = im;
+  if (im.width > max) { const c = document.createElement('canvas'); c.width = c.height = max; const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, max, max); src = c; }
+  const t = new THREE.Texture(src as HTMLImageElement); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t;
+}
+/** Tiling surface shared by every room. Missing files are simply left out. */
+const surface = (name: string, srgb: boolean) => surfaces.get(name) ?? surfaces.set(name, texture(`${BASE}surfaces/${name}.jpg`, srgb).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }, () => undefined)).get(name)!;
+
+/**
+ * Baked light holds everything except the vehicles. This patch lets vehicles cast shadows on it (only
+ * the sun's share is removed), keeps bumps visible, and dims reflections wherever the room is dark.
+ */
+function baked(m: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>, detail: boolean, scuffed: boolean) {
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSun; uniform float uLevel;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        ${detail ? `{ vec3 W = vec3(.3, .5, .2); float a = dot(textureLod(map, vMapUv, 9.).rgb, W);
+          float d = dot(texture2D(map, vMapUv * 7.3 + .37).rgb, W) / max(a, .01);
+          diffuseColor.rgb *= mix(1., d, .55 * smoothstep(60., 6., vViewPosition.z)); }` : ''}`)
+      .replace('#include <roughnessmap_fragment>', scuffed ? 'float roughnessFactor = clamp(roughness * (.7 + .6 * texture2D(roughnessMap, vRoughnessMapUv).g), .06, 1.);' : '#include <roughnessmap_fragment>')
+      .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+        reflectedLight.directDiffuse = vec3(0.); reflectedLight.directSpecular = vec3(0.);
+        vec3 bakedE = texture2D(lightMap, vLightMapUv).rgb * lightMapIntensity;
+        #if NUM_DIR_LIGHTS > 0
+          vec3 L = directionalLights[0].direction; float nl = saturate(dot(nonPerturbedNormal, L)), shade = 1.; vec3 sunE = uSun * nl;
+          float sunlit = smoothstep(.4, .95, dot(bakedE, vec3(.333)) / max(dot(sunE, vec3(.333)), 1e-4)) * step(.03, nl);
+          #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+            DirectionalLightShadow dls = directionalLightShadows[0];
+            if (receiveShadow) shade = getShadow(directionalShadowMap[0], dls.shadowMapSize, dls.shadowIntensity, dls.shadowBias, dls.shadowRadius, vDirectionalShadowCoord[0]);
+          #endif
+          bakedE -= min(bakedE * .94, sunE) * sunlit * (1. - shade);
+          bakedE /= 1. + max(0., dot(bakedE, vec3(.333)) / uLevel - 1.4) * .34; // like eyes adapting: sun patches keep their colour and texture
+          bakedE *= max(.35, 1. + dot(geometryNormal - nonPerturbedNormal, L) * 1.1);
+          IncidentLight sun; sun.color = uSun * sunlit * shade; sun.direction = L; sun.visible = true; ReflectedLight sunOut = ReflectedLight(vec3(0.), vec3(0.), vec3(0.), vec3(0.));
+          RE_Direct(sun, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, sunOut); reflectedLight.directSpecular = min(sunOut.directSpecular * .22, vec3(uLevel * .9));
+        #endif`)
+      .replace('#include <lights_fragment_maps>', `irradiance += bakedE;
+        #ifdef USE_ENVMAP
+          radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * mix(clamp(dot(bakedE, vec3(.333)) / uLevel, .04, 1.) * .55, .6, metalnessFactor); // metal has no diffuse light to bake, so its own light map is black
+        #endif`);
+  };
+  m.customProgramCacheKey = () => `baked${+detail}${+scuffed}`;
+}
+
+/** Boost arrows. The model is already arrow-shaped, so this only makes them glow and pulse. */
+const pads = (level: number) => new THREE.ShaderMaterial({
+  uniforms: { t: { value: 0 }, k: { value: level } }, polygonOffset: true, polygonOffsetFactor: -1,
+  vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform float t, k;
+    void main(){ gl_FragColor = vec4(vec3(.04, .62, 1.) * k * (3.2 + 1.4 * sin(t * 9.)), 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+
+const GRAINED = new Set(['oak', 'walnut', 'floor', 'marble']), SCUFFED = new Set(['track', 'gloss', 'satin']), DOUBLE = new Set(['linen', 'leaf']);
+
+async function build(i: number, renderer: THREE.WebGLRenderer, lite: boolean, progress: (f: number) => void): Promise<Room> {
+  const layout: Layout = await loadLayout(RACES[i], addArt), dir = `${BASE}rooms/${layout.id}`; let done = 0, total = 3;
+  const step = <T>(p: Promise<T>) => p.then(v => { progress(++done / total); return v; });
+  const res = await fetch(`${dir}.json`); if (!res.ok) throw new Error(`${dir}.json ${res.status}`); const meta = await res.json() as Meta;
+  const names = Object.keys(meta.materials), surfs = [...new Set(names.map(n => meta.materials[n].surf).filter(Boolean) as string[])]; total += Object.keys(meta.pages).length + surfs.length * 2 + 1;
+  const light: Record<string, THREE.Texture> = {}, surf = new Map<string, THREE.Texture | undefined>();
+  const [gltf, hdr] = await Promise.all([
+    step(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${dir}.glb`)), step(new HDRLoader().loadAsync(`${dir}.hdr`)),
+    ...Object.keys(meta.pages).map(p => step(texture(`${dir}_${p}.jpg`, true, lite ? 1024 : 2048)).then(t => { t.channel = 1; t.anisotropy = 4; light[p] = t; })),
+    ...[...surfs.flatMap(s => [s, s + '_n']), 'scuff'].map(s => step(surface(s, !/_n$|^scuff$/.test(s))).then(t => { surf.set(s, t); })),
+  ] as const) as [Awaited<ReturnType<GLTFLoader['loadAsync']>>, THREE.DataTexture];
+
+  // Mean brightness of the panorama drives exposure and every glowing thing.
+  let sum = 0, wt = 0; const { width: w, height: h } = hdr.image, d = hdr.image.data as unknown as Uint16Array | Float32Array, half = d instanceof Uint16Array, val = (k: number) => half ? THREE.DataUtils.fromHalfFloat(d[k]) : d[k];
+  for (let y = 0; y < h; y += 4) { const s = Math.sin((y + .5) / h * Math.PI); for (let x = 0; x < w; x += 4) { const k = (y * w + x) * 4; sum += Math.min(20, val(k) * .3 + val(k + 1) * .5 + val(k + 2) * .2) * s; wt += s; } }
+  const level = Math.max(1e-3, sum / wt);
+  hdr.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer), target = pm.fromEquirectangular(hdr); pm.dispose(); hdr.dispose();
+
+  const sunColor = new THREE.Color(...meta.sun.color).multiplyScalar(meta.sun.strength), uniforms = { uSun: { value: sunColor }, uLevel: { value: level * Math.PI } };
+  const pad = pads(level), made = new Map<string, THREE.Material>();
+  const material = (name: string, page: string): THREE.Material => {
+    const key = page + '/' + name, old = made.get(key); if (old) return old;
+    const f = meta.materials[name] ?? {}, art = name.startsWith('art_') ? artwork(name) : undefined, lm = light[page]; let m: THREE.Material;
+    if (name === 'pad') m = pad;
+    else if (name === 'sky') m = new THREE.MeshBasicMaterial({ map: artwork('sky_' + layout.id) ?? artwork('sky'), color: new THREE.Color().setScalar(level * 5), fog: false });
+    else {
+      const map = art ?? (f.surf ? surf.get(f.surf) : undefined), normalMap = f.surf ? surf.get(f.surf + '_n') : undefined, scuff = SCUFFED.has(name) ? surf.get('scuff') : undefined, n = f.normal ?? 1;
+      const s = new THREE.MeshStandardMaterial({ vertexColors: true, map: map ?? null, normalMap: normalMap ?? null, normalScale: new THREE.Vector2(n, -n), roughness: f.rough ?? .6, metalness: f.metal ?? 0, side: DOUBLE.has(name) ? THREE.DoubleSide : THREE.FrontSide });
+      if (scuff) s.roughnessMap = scuff;
+      if (name === 'glow') { s.emissive.set('#ffd9a0'); s.emissiveIntensity = level * 9; }
+      const lit = name.startsWith('art_neon') ? 5 : name.startsWith('art_tv') ? 1.6 : 0; if (lit && art) { s.emissive.set('#ffffff'); s.emissiveMap = art; s.emissiveIntensity = level * lit; s.color.set('#111'); } // screens and neon
+      if (name === 'linen') { s.emissive.set('#fff3e0'); if (map) s.emissiveMap = map; s.emissiveIntensity = level * .7; }
+      if (name === 'dash') { s.polygonOffset = true; s.polygonOffsetFactor = -1; s.color.setScalar(1.35); }
+      if (lm) { s.lightMap = lm; s.lightMapIntensity = Math.PI * meta.pages[page].scale; baked(s, uniforms, GRAINED.has(name) && !lite, !!scuff); }
+      m = s;
+    }
+    m.name = name; made.set(key, m); return m;
+  };
+  const group = gltf.scene, meshes: THREE.Mesh[] = [], nodes = new Map<string, THREE.Object3D>();
+  // A page exported with several materials arrives as a group of meshes under the page's node.
+  for (const node of group.children) { const page = node.name.replace(/[._]\d+$/, ''); nodes.set(page, node); node.traverse(o => { const mesh = o as THREE.Mesh; if (!mesh.isMesh) return; meshes.push(mesh); const name = (mesh.material as THREE.Material).name.replace(/\.\d+$/, ''); mesh.material = material(name, page); if (!mesh.geometry.attributes.color && (mesh.material as THREE.MeshStandardMaterial).vertexColors) mesh.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(mesh.geometry.attributes.position.count * 3).fill(1), 3)); mesh.receiveShadow = !!light[page]; if (name === 'sky') mesh.receiveShadow = false; }); }
+  // Moving things are modelled round their own origin and placed by the race clock.
+  const movers = [...new Set([...layout.world.movers, ...layout.next?.movers ?? []])], moving: { o: THREE.Object3D; m: Mover }[] = [], loose = new Set<THREE.Object3D>();
+  for (const m of movers) {
+    const src = nodes.get(m.id); if (!src) { console.warn('No model for', m.id); continue; } let o: THREE.Object3D = src;
+    if (loose.has(src)) { o = src.clone(); group.add(o); } loose.add(o); o.traverse(x => { const q = x as THREE.Mesh; if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; loose.add(q); } }); moving.push({ o, m });
+  }
+  group.updateMatrixWorld(true); for (const m of meshes) if (!loose.has(m)) m.matrixAutoUpdate = false;
+  const owned = [...Object.values(light), ...[...surf.values()].filter(Boolean) as THREE.Texture[]];
+  progress(1);
+  return {
+    id: layout.id, group, world: layout.world, next: layout.next, sun: new THREE.Vector3(...meta.sun.dir).normalize(), sunColor, windows: meta.windows ?? layout.windows, env: target.texture, level, exposure: meta.exposure ?? .93 / Math.sqrt(level),
+    tick(t, clock) { pad.uniforms.t.value = t; for (const { o, m } of moving) moverPose(m, clock, o.position, o.quaternion); },
+    release() { for (const m of meshes) m.geometry.dispose(); for (const t of owned) t.dispose(); },
+  };
+}
+
+const rooms: (Promise<Room> | undefined)[] = [], ready: (Room | undefined)[] = [], status = RACES.map(() => 0);
+/** Loads a room once. A failed load can be tried again. */
+export function loadRoom(i: number, renderer: THREE.WebGLRenderer, tier: number) {
+  return rooms[i] ??= build(i, renderer, tier === 0, f => { status[i] = Math.max(status[i], f); }).then(r => ready[i] = r).catch(e => { rooms[i] = undefined; status[i] = 0; throw e; });
+}
+export const roomProgress = (i: number) => status[i];
+/** On small devices only the room being raced stays on the GPU. */
+export function keepOnly(i: number) { ready.forEach((r, j) => { if (j !== i) r?.release(); }); }
+
+/** How much direct sun reaches a point: 0 in shade, 1 in a sun patch. */
+export function sunAt(p: THREE.Vector3, sun: THREE.Vector3, windows: Window[], world: World) {
+  let best = 0;
+  for (const w of windows) {
+    const t = (w.wall - p.x) / sun.x; if (t <= 0) continue; const y = p.y + sun.y * t, z = p.z + sun.z * t;
+    best = Math.max(best, THREE.MathUtils.clamp(Math.min(y - w.y0, w.y1 - y, z - w.z0, w.z1 - z) / 3 + .5, 0, 1));
+  }
+  if (best) for (const c of world.colliders) {
+    if (c.t !== 'box') continue; let a = .8, b = 400;
+    for (const k of ['x', 'y', 'z'] as const) { const u = (c.min[k] - p[k]) / sun[k], v = (c.max[k] - p[k]) / sun[k]; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)); }
+    if (a < b) return 0;
+  }
+  return best;
+}
+
+/** Dust drifting through the sunbeams. Each speck checks for itself whether window light reaches it. */
+export class Dust {
+  mesh: THREE.Points; private m: THREE.ShaderMaterial;
+  constructor(room: Room, n: number) {
+    const g = new THREE.BufferGeometry(), a = new Float32Array(n * 3); for (let i = 0; i < a.length; i++) a[i] = Math.random(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+    const w = [0, 1].map(i => room.windows[i] ?? { wall: 1, y0: 1, y1: 0, z0: 1, z1: 0 });
+    this.m = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { t: { value: 0 }, eye: { value: new THREE.Vector3() }, px: { value: 900 }, sun: { value: room.sun }, col: { value: room.sunColor.clone().multiplyScalar(.16) }, wall: { value: w.map(x => x.wall) }, win: { value: w.map(x => new THREE.Vector4(x.y0, x.y1, x.z0, x.z1)) } },
+      vertexShader: `uniform float t, px, wall[2]; uniform vec3 eye, sun; uniform vec4 win[2]; varying float v;
+        void main(){ vec3 S = vec3(64., 40., 64.), q = position * S + vec3(sin(t * .21 + position.y * 40.) * 2. + t * .5, sin(t * .3 + position.x * 60.) * 1.2 - t * .25, cos(t * .17 + position.z * 50.) * 2.);
+          vec3 p = eye + mod(q - eye, S) - S * .5; float lit = 0.;
+          for (int i = 0; i < 2; i++) { float k = (wall[i] - p.x) / sun.x; vec3 h = p + sun * k; vec4 w = win[i]; if (k > 0.) lit = max(lit, step(w.x, h.y) * step(h.y, w.y) * step(w.z, h.z) * step(h.z, w.w)); }
+          vec4 c = modelViewMatrix * vec4(p, 1.); float d = -c.z; v = lit * smoothstep(2., 7., d) * smoothstep(34., 18., d) * (.45 + .55 * sin(t * (1. + position.x * 2.) + position.z * 30.));
+          gl_Position = projectionMatrix * c; gl_PointSize = v > 0. ? clamp(px * (.035 + .05 * fract(position.x * 91.)) / d, 1., 14.) : 0.; }`,
+      fragmentShader: `uniform vec3 col; varying float v; void main(){ float a = smoothstep(.5, .1, length(gl_PointCoord - .5)) * v; gl_FragColor = vec4(col * a, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    });
+    this.mesh = new THREE.Points(g, this.m); this.mesh.frustumCulled = false;
+  }
+  tick(t: number, eye: THREE.Vector3, height: number) { const u = this.m.uniforms; u.t.value = t; u.eye.value.copy(eye); u.px.value = height; }
+}
+
+/** Soft patch of darkness where a vehicle meets the surface. */
+export function contactShadow() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d')!, im = x.createImageData(64, 128);
+  for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) { const u = Math.max(0, Math.abs(i - 31.5) / 32 - .42) / .58, v = Math.max(0, Math.abs(j - 63.5) / 64 - .55) / .45, k = Math.max(0, 1 - Math.hypot(u, v)); im.data[(j * 64 + i) * 4 + 3] = 255 * k * k * (3 - 2 * k); }
+  x.putImageData(im, 0, 0);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#000', transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+}

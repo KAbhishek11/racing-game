@@ -1,0 +1,29 @@
+{
+  "name": "racing-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "models": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/blender/build_vehicles.py",
+    "layout": "node tools/layout.mjs",
+    "covers": "node tools/cover.mjs",
+    "thumbs": "node tools/thumbs.mjs",
+    "surfaces": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/blender/surfaces.py -- public/surfaces",
+    "rooms": "for r in dining living bedroom kitchen sewing attic stairs garden pool balcony games final; do tools/blend.sh $r bake 2048 512 || exit 1; done"
+  },
+  "dependencies": {
+    "@fontsource/chakra-petch": "^6.0.0",
+    "@fontsource/tektur": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

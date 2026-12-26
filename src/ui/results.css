@@ -1,0 +1,39 @@
+/* After the race: the race itself goes on behind, the result lies over its left side and the board stands on the right. */
+.results { --u: min(1vw, 1.7778vh); position: absolute; inset: 0; pointer-events: auto; overflow: hidden; padding: max(5vh, var(--edge-y)) max(3.4vw, var(--edge-x)) max(4.500vh, var(--edge-y)); display: flex; flex-direction: column; align-items: flex-start; }
+.results::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #120a14e0 0, #120a14a6 34%, #120a1400 66%), linear-gradient(0deg, #120a14cc, #120a1400 40%); }
+#ui:has(.results) .hud { opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; } body:has(.results) #touch { display: none; }
+
+.r-top { display: flex; align-items: flex-end; gap: calc(var(--u) * 3); }
+.r-place { font: 900 calc(var(--u) * 25)/.74 var(--display); font-variant-numeric: proportional-nums; color: var(--white); transform: skewX(-7deg); transform-origin: 0 100%; display: flex; align-items: flex-start; } .r-place small { font-size: .32em; line-height: .8; margin-left: .1em; }
+.r-cup { display: flex; align-items: center; gap: .1em; font-size: calc(var(--u) * 8.500); } .r-cup .cup { filter: drop-shadow(0 .05em .1em #0009); } .r-cup b { font: 900 .36em/1 var(--display); }
+.r-time { margin-top: calc(var(--u) * 1.4); display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .9em; font-size: clamp(15px, calc(var(--u) * 1.5), 25px); } .r-time b { font: 900 calc(var(--u) * 3.2)/1 var(--display); font-variant-numeric: tabular-nums; } .r-best { color: var(--yellow); }
+
+/* the stars: where they came from, and what they are for */
+.r-pay { margin-top: calc(var(--u) * 3); display: grid; gap: .55em; font-size: clamp(15px, calc(var(--u) * 1.5), 25px); } .r-pay p { display: flex; align-items: center; flex-wrap: wrap; gap: .3em 1.1em; } .r-got b { font: 900 1.25em/1 var(--display); margin-right: .15em; } .r-have > span:last-child { color: #fffdf5d9; } .r-have > span b { color: var(--white); }
+
+.r-news { margin-top: auto; max-width: calc(var(--u) * 47); display: flex; align-items: flex-start; gap: .8em; font-size: clamp(16px, calc(var(--u) * 1.65), 27px); line-height: 1.35; } .r-news > .ico { font-size: 2.1em; color: var(--yellow); }
+.r-news h2 { font: 900 1.5em/1.1 var(--display); text-wrap: balance; } .r-news p { margin-top: .3em; text-wrap: pretty; }
+.r-acts { display: flex; gap: 14px; margin-top: calc(var(--u) * 3); }
+
+.r-board { position: absolute; right: max(3.4vw, var(--edge-x)); bottom: max(4.500vh, var(--edge-y)); width: calc(var(--u) * 33); padding: .7em; list-style: none; font-size: clamp(15px, calc(var(--u) * 1.5), 25px); font-variant-numeric: tabular-nums; }
+.r-board li { display: grid; grid-template-columns: 1.3em .4em 1fr auto; align-items: center; gap: .7em; padding: .52em .8em; border-radius: 3px; } .r-board b { font: 900 1em/1 var(--display); text-align: center; } .r-board i { height: 1.1em; border-radius: 2px; background: var(--v); }
+.r-board .me { background: var(--white); color: var(--ink); }
+
+/* the show: .go, .won for the cup, .paid for the stars, .told for the news */
+.results:not(.still)::before { animation: r-in .35s both; } @keyframes r-in { from { opacity: 0; } }
+.results:not(.still) .r-place { animation: r-rise .4s var(--out) both; } .results:not(.still) .r-time { animation: r-rise .35s .18s var(--out) both; } .results:not(.still) .r-board { animation: r-rise .4s .22s var(--out) both; } @keyframes r-rise { from { opacity: 0; transform: translateY(26px); } }
+.results:not(.still, .won) .r-cup[data-won] { visibility: hidden; } .results.won:not(.still) .r-cup[data-won] .cup { animation: r-cup .42s var(--in); } @keyframes r-cup { from { transform: translateY(-.35em) scale(2.1) rotate(-14deg); opacity: 0; } 55% { opacity: 1; } } .results.won:not(.still) .r-cup[data-won] b { animation: r-rise .3s .16s var(--out) both; }
+.results:not(.still, .paid) .r-pay { visibility: hidden; } .results.paid:not(.still) .r-pay { animation: r-rise .3s var(--out) both; } .r-have .purse .ico { transition: transform .09s; } .r-have .purse.beat .ico { transform: scale(1.3); }
+.results:not(.still, .told) :is(.r-news, .r-acts) { visibility: hidden; } .results.told:not(.still) .r-news { animation: r-rise .35s var(--out) both; } .results.told:not(.still) .r-acts { animation: r-rise .35s .1s var(--out) both; }
+
+/* a phone on its side */
+@media (max-height: 460px) and (orientation: landscape) { .r-place { font-size: calc(var(--u) * 21); } .r-news { font-size: 15px; line-height: 1.25; max-width: 50vw; } .r-news h2 { font-size: 1.3em; } .r-acts { gap: 9px; margin-top: 10px; } .r-acts .btn { padding-inline: 1em; font-size: 16px; } .r-acts .alt { font-size: 14px; } .r-board { font-size: 14px; width: 36vw; bottom: auto; top: 50%; transform: translateY(-50%); animation: none !important; } .r-board li { padding-block: .42em; } }
+/* upright: result above, the race in the middle, everything else below */
+@media (orientation: portrait) {
+  .results { --u: min(1.8vw, .9vh); padding-inline: var(--edge-x); align-items: stretch; } .results::before { background: linear-gradient(180deg, #120a14d9 0, #120a1400 38%), linear-gradient(0deg, #120a14f5 0, #120a14d9 42%, #120a1400 70%); }
+  .r-board { position: static; order: 1; width: auto; margin-top: calc(var(--u) * 3); font-size: 16px; } .r-news { max-width: none; font-size: 16px; } .r-acts { order: 2; flex-wrap: wrap; gap: 10px; } .r-acts .btn { flex: 1 1 40%; padding-inline: .6em; } .r-acts .btn:first-child { flex-basis: 100%; }
+}
+
+/* a calm patch behind the place, stars and time, whatever the room holds there */
+.r-top::before { content: ""; position: absolute; z-index: -1; left: 0; top: 0; width: 66%; height: 78%; background: radial-gradient(120% 120% at 0 0, #0c0710d9 34%, #0c071000 80%); pointer-events: none; }
+@media (max-aspect-ratio: 85/100) { .r-top::before { width: 100%; height: 40%; background: linear-gradient(180deg, #0c0710d9 45%, #0c071000); } }

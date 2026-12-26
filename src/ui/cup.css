@@ -1,0 +1,5 @@
+/* a cup in its metal, in three flat tones so that it is still crisp at 16 pixels; an empty place is only its shadow */
+.cup { display: inline-block; width: 1em; height: 1em; flex: none; vertical-align: -.14em; } .cup path { fill: var(--m); } .cup .hi { fill: var(--hi); } .cup .lo { fill: var(--lo); }
+.cup.c3 { --m: #ffc41f; --hi: #fff2ab; --lo: #c98403; } .cup.c2 { --m: #bcc6d2; --hi: #fbfdff; --lo: #7f8b99; } .cup.c1 { --m: #cd7b41; --hi: #f6bd8c; --lo: #8b4a20; }
+.cup.c0 path { fill: #fffdf53d; } .cup.c0 .hi, .cup.c0 .lo { fill: none; }
+.cups { display: inline-flex; align-items: center; gap: .18em; }

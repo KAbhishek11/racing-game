@@ -1,0 +1,9 @@
+/* The next hoop: thin white corners round it, or an arrow near the edge when it is off the screen. marker.ts moves them. */
+.mark { inset: 0; pointer-events: none; overflow: hidden; }
+.mark > * { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; }
+.m-at { width: 0; height: 0; }
+.m-at i { position: absolute; left: 0; top: 0; width: 16px; height: 16px; border: solid var(--white); border-width: 3px 0 0 3px; border-radius: 3px 0 0 0; transform-origin: 0 0; filter: drop-shadow(0 0 2px #0a060ce6); }
+.m-at b { position: absolute; left: 0; top: 0; font: 700 16px/1 var(--hud); white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #0a060cb3, 0 0 5px #0a060c99, 0 0 14px #0a060c80; }
+.m-to { width: 64px; height: 64px; margin: -32px; border-radius: 50%; background: var(--glass); }
+.m-to svg { width: 100%; height: 100%; padding: 13px 10px 13px 14px; fill: none; stroke: var(--yellow); stroke-width: 9; overflow: visible; }
+.is-touch .m-to { width: 52px; height: 52px; margin: -26px; } .is-touch .m-to svg { padding: 10px 8px 10px 11px; } .is-touch .m-at b { font-size: 14px; }

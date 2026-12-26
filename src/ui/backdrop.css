@@ -1,0 +1,3 @@
+/* The still photograph under the canvas. */
+.backdrop { position: fixed; inset: 0; background: #1c130f; } .backdrop img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#game { transition: opacity .5s; } body.waiting #game { opacity: 0; transition: none; }

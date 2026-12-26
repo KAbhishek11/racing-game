@@ -1,0 +1,31 @@
+import type { Layout } from './layout';
+import type { Kind } from './specs';
+import type { Art } from './art';
+
+/** What a file in src/races exports. ART adds printed things (posters, labels) used only in that room, as art_<name>. */
+export interface RaceModule { layout(): Layout; ART?: Record<string, Art> }
+export interface RaceInfo {
+  id: string; house: number; title: string; sub: string; kind: Kind; /** Vehicle for the second leg, if there is one. */ then?: Kind;
+  color: string; /** Changes when the course does, so old records do not stand against a different lap. */ rev?: number; /** Added to the rivals' skill, to even out easy and hard courses. */ harder?: number; /** The same for the second leg, where there is one. */ harderThen?: number;
+  /** Which music and room sound suit it. */ mood: 'kitchen' | 'cosy' | 'attic' | 'garden' | 'seaside' | 'games';
+  /** Rooms whose keys open this one; all of them are needed. The first room of a house has none. */ after?: string[];
+  load(): Promise<RaceModule>;
+}
+export const HOUSES = [{ name: 'Family Home', color: '#ffd21f' }, { name: 'Grandma\u2019s House', color: '#ff2f8e' }, { name: 'Beach House', color: '#58f0ff' }];
+export const RACES: RaceInfo[] = [
+  { id: 'dining', house: 0, title: 'Dining Table GP', sub: 'Three laps round breakfast', kind: 'car', color: '#ffd21f', rev: 4, mood: 'kitchen', load: () => import('./races/dining') },
+  { id: 'living', house: 0, title: 'Living Room Air Race', sub: 'Three laps through every ring', kind: 'plane', color: '#58f0ff', rev: 3, harder: -0.025, mood: 'cosy', after: ['dining'], load: () => import('./races/living') },
+  { id: 'bedroom', house: 0, title: 'Bedtime Glide', sub: 'Paper planes over the bunk beds', kind: 'paper', color: '#8f7bff', harder: 0.03, mood: 'cosy', after: ['dining'], load: () => import('./races/bedroom') },
+  { id: 'kitchen', house: 0, title: 'Kitchen Final', sub: 'Worktops, sinks and a spilled bag of flour', kind: 'car', color: '#ff7a1a', harder: 0.042, mood: 'kitchen', after: ['living', 'bedroom'], load: () => import('./races/kitchen') },
+  { id: 'sewing', house: 1, title: 'Sewing Table Sprint', sub: 'Mind the needle', kind: 'car', color: '#ff2f8e', harder: 0.048, mood: 'cosy', load: () => import('./races/sewing') },
+  { id: 'attic', house: 1, title: 'Attic Squadron', sub: 'Planes among the rafters', kind: 'plane', color: '#ffb347', harder: -0.035, mood: 'attic', after: ['sewing'], load: () => import('./races/attic') },
+  { id: 'stairs', house: 1, title: 'Staircase Swoop', sub: 'Down the stairs, up on warm air', kind: 'paper', color: '#35c95a', harder: 0.118, mood: 'attic', after: ['sewing'], load: () => import('./races/stairs') },
+  { id: 'garden', house: 1, title: 'Garden Room Final', sub: 'Planes, palms and hanging baskets', kind: 'plane', color: '#a4e83c', harder: -0.045, mood: 'garden', after: ['attic', 'stairs'], load: () => import('./races/garden') },
+  { id: 'pool', house: 2, title: 'Pool Table Rally', sub: 'Green felt and rolling balls', kind: 'car', color: '#19c8a0', harder: 0.056, mood: 'games', load: () => import('./races/pool') },
+  { id: 'balcony', house: 2, title: 'Balcony Breeze', sub: 'Paper planes in a sea wind', kind: 'paper', color: '#5cc8ff', harder: 0.065, mood: 'seaside', after: ['pool'], load: () => import('./races/balcony') },
+  { id: 'games', house: 2, title: 'Games Room Dogfight', sub: 'Planes through the arcade', kind: 'plane', color: '#d05cff', harder: 0, mood: 'games', after: ['pool'], load: () => import('./races/games') },
+  { id: 'final', house: 2, title: 'The Big One', sub: 'Drive the long table, then take off', kind: 'car', then: 'plane', color: '#ffd21f', harder: 0.03, harderThen: 0.025, mood: 'seaside', after: ['balcony', 'games'], load: () => import('./races/final') },
+];
+const layouts = new Map<string, Promise<Layout>>();
+export const loadLayout = (r: RaceInfo, art: (extra: Record<string, Art>) => void) => { let p = layouts.get(r.id); if (!p) layouts.set(r.id, p = r.load().then(m => { if (m.ART) art(m.ART); return m.layout(); }, e => { layouts.delete(r.id); throw e; })); return p; };
+

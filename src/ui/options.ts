@@ -1,0 +1,49 @@
+import './options.css';
+import * as audio from '../audio';
+import { type Settings, change, settings } from '../settings';
+import { store } from '../store';
+import { calm, onDo, overlay } from './dom';
+import { type Icon, icon } from './icons';
+import { glyph } from './keys';
+
+type Volume = 'music' | 'effects'; type Switch = 'sound' | 'shake' | 'hints' | 'full';
+const fader = (what: Volume, i: Icon, text: string) => `<label class="fader">${icon(i)}<span>${text}</span><output></output><input type="range" min="0" max="100" step="5" data-vol="${what}"></label>`;
+const flip = (what: Switch, text: string, more = '') => `<button class="flip" role="switch" data-do="${what}"><span>${text}${more}</span><i><b></b></i></button>`;
+const whole = () => !!document.fullscreenElement;
+
+/** Settings, over whatever screen is up. It saves as it goes and removes itself when closed. */
+export function settingsSheet(closed?: () => void) {
+  const from = document.activeElement as HTMLElement | null;
+  const e = overlay('options', `<div class="op-box"><h2 class="word">Settings</h2>
+    <div class="desk">${flip('sound', 'Sound', glyph('mute'))}${fader('music', 'music', 'Music')}${fader('effects', 'sound', 'Effects')}${flip('shake', 'Shake and speed blur')}${document.fullscreenEnabled ? flip('full', 'Full screen') : ''}${flip('hints', 'Driving hints')}<button class="again" data-do="again">${icon('restart')}<span aria-live="polite">Show hints again</span></button></div>
+    <button class="btn" data-do="close" data-back data-first>Done</button></div>`);
+  e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', 'Settings'); if (!calm()) e.classList.add('enter');
+  const faders = [...e.querySelectorAll<HTMLInputElement>('[data-vol]')];
+  const refresh = () => {
+    const on: Record<Switch, boolean> = { sound: !audio.isMuted(), shake: settings.shake, hints: settings.hints, full: whole() };
+    e.querySelectorAll<HTMLElement>('.flip').forEach(b => b.setAttribute('aria-checked', String(on[b.dataset.do as Switch]))); e.classList.toggle('silent', !on.sound);
+    for (const f of faders) { const v = Math.round(settings[f.dataset.vol as Volume] * 100); f.value = String(v); f.style.setProperty('--v', String(v / 100)); f.parentElement!.querySelector('output')!.textContent = String(v); }
+  };
+  refresh();
+  let heard = 0;
+  faders.forEach(f => {
+    f.addEventListener('input', () => {
+      const what = f.dataset.vol as Volume; change({ [what]: +f.value / 100 } as Partial<Settings>); if (audio.isMuted() && +f.value) audio.toggleMute(); refresh();
+      if (what === 'effects' && performance.now() - heard > 130) { heard = performance.now(); audio.play.gate(); }
+    });
+    // nav.ts takes single presses of the arrow keys; a key held down keeps the fader moving.
+    f.addEventListener('keydown', k => { const d = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[k.code]; if (!d || !k.repeat) return; f.value = String(+f.value + d * 5); f.dispatchEvent(new Event('input', { bubbles: true })); });
+  });
+  // The M key and the browser's own way out of full screen change things behind the sheet's back.
+  const late = () => { if (e.isConnected) requestAnimationFrame(refresh); else stop(); }, stop = () => { removeEventListener('keydown', late); document.removeEventListener('fullscreenchange', late); clearTimeout(timer); }; let timer = 0;
+  addEventListener('keydown', late); document.addEventListener('fullscreenchange', late);
+  onDo(e, (w, b) => {
+    if (w === 'close') { audio.play.close(); stop(); e.remove(); closed?.(); if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true }); return; }
+    if (w === 'again') audio.play.click(); else if (w !== 'sound') audio.play.toggle(b.getAttribute('aria-checked') !== 'true');
+    if (w === 'sound') { audio.toggleMute(); audio.play.toggle(!audio.isMuted()); } else if (w === 'shake') change({ shake: !settings.shake }); else if (w === 'hints') change({ hints: !settings.hints });
+    else if (w === 'full') void (whole() ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+    else if (w === 'again') { store.set('coach', '{}'); change({ hints: true }); const t = b.querySelector('span')!; t.textContent = 'Hints are back'; clearTimeout(timer); timer = window.setTimeout(() => { t.textContent = 'Show hints again'; }, 2200); }
+    refresh();
+  });
+  e.querySelector<HTMLElement>('.btn')!.focus({ preventScroll: true }); return e;
+}

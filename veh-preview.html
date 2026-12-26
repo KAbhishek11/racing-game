@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>vehicle preview</title><style>body{margin:0;background:#333}canvas{display:block}</style>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Model, loadVehicles, setVehicleQuality } from '/src/vehicles.ts';
+import { SPECS } from '/src/specs.ts';
+const q = new URLSearchParams(location.search), chase = q.has('chase'), only = q.get('only');
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; document.body.append(r.domElement);
+setVehicleQuality(Number(q.get('q') ?? 2));
+await loadVehicles(() => {});
+const list = SPECS.filter(s => !only || s.id === only), n = only ? 1 : 4, rows = only ? 1 : 2, W = innerWidth, H = innerHeight; r.setSize(W, H); r.setScissorTest(true);
+const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture, info = {};
+const cells = list.map((s, i) => {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#8d8a84'); scene.environment = env; scene.environmentIntensity = .7;
+  const sun = new THREE.DirectionalLight('#fff0dc', 3); sun.position.set(-4, 7, 3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); sun.shadow.normalBias = .02; scene.add(sun);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#9b9489', roughness: .7 })); floor.receiveShadow = true; if (s.kind === 'plane') floor.position.y = -.6; scene.add(floor);
+  const m = new Model(s.id, s.color); scene.add(m.root); return { scene, m, s, i };
+});
+const boost = q.has('boost'), cam = new THREE.PerspectiveCamera(chase ? 50 : 36, (W / n) / (H / rows), .1, 100);
+function draw() {
+  for (const { scene, m, s, i } of cells) {
+    m.tick(1 / 60, boost ? 40 : 0.4, q.has('steer') ? 1 : 0, boost);
+    if (chase) cam.position.set(0, 2.3, 5.2); else cam.position.set(4, 2.7, -5.6);
+    cam.lookAt(0, .35, chase ? -.4 : 0); const x = (i % n) * W / n, y = H - (Math.floor(i / n) + 1) * H / rows;
+    r.setViewport(x, y, W / n, H / rows); r.setScissor(x, y, W / n, H / rows); r.info.reset(); r.info.autoReset = false; r.render(scene, cam); info[s.id] = [r.info.render.calls, r.info.render.triangles];
+  }
+}
+let t = 0; (function loop() { draw(); if (t++ < 40) requestAnimationFrame(loop); else { document.title = 'ready'; console.log('VEH', JSON.stringify(info)); } })();
+Object.assign(window, { draw, setVehicleQuality, info, cells });
+</script>

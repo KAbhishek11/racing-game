@@ -1,0 +1,173 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+// @ts-expect-error Node's own types are not installed; this file only runs in Vitest.
+import { readdirSync, readFileSync } from 'node:fs';
+
+type Audio = typeof import('../src/audio');
+const dir = 'public/sounds/', bytes = (f: string): Uint8Array => readFileSync(dir + f), files = (readdirSync(dir) as string[]).filter(f => f.endsWith('.m4a')).sort();
+let audio: Audio, names: string[];
+/** What tools/sounds/check.py measured in each loop: `swing` is how deeply its loudness swings 1, 2, 3 ... 60 times a second (squared). */
+const measured = JSON.parse(readFileSync('tools/sounds/measured.json', 'utf8')) as Record<string, { turn: number; bytes: number; power: number; swing: number[]; /** One-shots: loudness in dB over the busiest 100 ms, the middle of its spectrum in Hz, seconds. */ loud: number; centre: number; sec: number }>;
+const MOODS = ['kitchen', 'cosy', 'attic', 'garden', 'seaside', 'games'] as const, SURFACES = ['track', 'table', 'cloth', 'wood', 'metal', 'book', 'card', 'stone', 'felt'] as const;
+
+/** Every value sent to an audio setting, and every sound started, so a bad number cannot slip through. */
+const bad: string[] = [], started: { loop: boolean; when: number; from: number; stopped: boolean; name?: string; src?: Source }[] = []; let made = 0, answer = true;
+const finite = (what: string, ...x: number[]) => { if (x.some(v => !Number.isFinite(v))) bad.push(`${what}(${x.join(', ')})`); };
+class Param {
+  #v = 0; get value() { return this.#v; } set value(v: number) { finite('value', v); this.#v = v; }
+  setValueAtTime(v: number, t: number) { finite('set', v, t); this.#v = v; } setTargetAtTime(v: number, t: number, c: number) { finite('target', v, t, c); if (c <= 0) bad.push('time constant'); this.#v = v; }
+  linearRampToValueAtTime(v: number, t: number) { finite('line', v, t); this.#v = v; }
+  exponentialRampToValueAtTime(v: number, t: number) { finite('ramp', v, t); if (v <= 0) bad.push('ramp to zero'); this.#v = v; } cancelScheduledValues() { /* nothing is queued here */ }
+}
+class Node { gain = new Param(); frequency = new Param(); Q = new Param(); to: unknown; constructor(public type = '') { made++; } connect(x: unknown) { return this.to = x; } disconnect() { /* nothing to undo */ } }
+/** How loud something is by the time it reaches the speakers. */
+const level = (n: unknown): number => n instanceof Node ? (n.type || n instanceof Source ? 1 : n.gain.value) * (n.to instanceof Node ? level(n.to) : 1) : 1;
+class Source extends Node {
+  playbackRate = new Param(); buffer: { duration: number; name?: string } | undefined; loop = false; loopStart = 0; loopEnd = 0; me: typeof started[number] | undefined;
+  start(when = 0, from = 0) { finite('start', when, from); if (this.buffer && (from > this.buffer.duration || this.loopEnd > this.buffer.duration)) bad.push('starts past the end'); if ('buffer' in this) started.push(this.me = { loop: this.loop, when, from, stopped: false, name: this.buffer?.name, src: this }); }
+  stop(when = 0) { finite('stop', when); if (!this.me && this.buffer) bad.push('stopped before it started'); if (this.me) this.me.stopped = true; }
+}
+class Context {
+  currentTime = 0; sampleRate = 8000; state = 'running'; destination = {}; master: Node | undefined;
+  createGain() { const n = new Node(); this.master ??= n; return n; } createBiquadFilter = () => new Node('filter'); createDynamicsCompressor = () => new Node('compressor'); createConvolver = () => new Node('echo'); createOscillator = () => new Source(); createBufferSource = () => new Source();
+  createBuffer(_: number, n: number, sampleRate: number) { const d = new Float32Array(n); return { duration: n / sampleRate, sampleRate, getChannelData: () => d }; }
+  decodeAudioData = (b: ArrayBuffer) => { const [sec, i] = new Float64Array(b), b2 = Object.assign(this.createBuffer(1, Math.ceil(sec * 8000), 8000), { name: files[i].slice(0, -4) }); b2.getChannelData().fill(.5, 80); return Promise.resolve(b2); };
+  suspend = () => Promise.resolve(); resume = () => Promise.resolve();
+}
+let page: Context;
+/** Length in seconds from the file's own header (the mvhd box). */
+function length(f: string) { const b = bytes(f), v = new DataView(b.buffer, b.byteOffset, b.byteLength); for (let i = 4; i < b.length - 24; i++) if (v.getUint32(i) === 0x6d766864) { const long = b[i + 4] === 1; return long ? Number(v.getBigUint64(i + 28)) / v.getUint32(i + 24) : v.getUint32(i + 20) / v.getUint32(i + 16); } throw new Error(`No length in ${f}`); }
+
+async function fresh(search = '') {
+  vi.resetModules(); bad.length = started.length = 0; vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined }); vi.stubGlobal('location', { search });
+  vi.stubGlobal('AudioContext', class extends Context { constructor() { super(); page = this; } });
+  vi.stubGlobal('fetch', (url: string) => Promise.resolve({ ok: answer, status: answer ? 200 : 404, arrayBuffer: () => Promise.resolve(new Float64Array([length(url.split('/').pop()!), files.indexOf(url.split('/').pop()!)]).buffer) }));
+  audio = await import('../src/audio'); names = [...Object.keys(audio.LOOPS), ...audio.SHOTS].map(n => `${n}.m4a`).sort();
+}
+const settle = () => new Promise(r => setTimeout(r, 30));
+const MENUS = ['move', 'click', 'pick', 'menuBack', 'open', 'close', 'swap', 'short', 'locked', 'track', 'unlock', 'bought', 'reveal', 'stamp', 'page', 'house', 'pickup', 'pay'] as const;
+function menus() { const p = audio.play; for (const n of MENUS) p[n](); for (const on of [true, false]) p.toggle(on); for (const n of [-1, 0, 1, 2, 5, 40, NaN]) { p.pickup(n); p.pay(n); } for (const n of [1, 2, 3] as const) p.star(n); for (const n of [3, 2, 1, 0]) p.tick(n); }
+function everything() {
+  const p = audio.play; for (const f of [p.count, p.go, p.boost, p.pad, p.drift, p.gate, p.miss, p.jump, p.fall, p.back, p.lap, p.win, p.lose, p.spring, p.slip, p.stick, p.rattle, p.gust]) f(); for (const k of ['flour', 'milk', 'butter', 'ice']) p.slip(k); menus();
+  for (const what of ['toy', 'wood', 'wall'] as const) for (const power of [0, .3, 1, 4]) p.hit(power, what); p.land(); for (const s of SURFACES) p.land(s);
+}
+/** A two-minute race over every surface, 60 frames a second. */
+function race(kind: boolean | 'paper', seconds = 120) {
+  const on = [...SURFACES, 'none'] as const; audio.startEngine(kind); audio.startMusic(kind ? 'cosy' : 'kitchen'); let s = 0;
+  for (let i = 0; i < seconds * 60; i++) { page.currentTime = i / 60; const v = i % 900 < 60 ? 0 : 30 + 25 * Math.sin(i / 200); s += v / 60; audio.engineTick(v, 50, i % 700 < 90, i % 500 < 70 ? 1 : 0, i % 800 < 40, i % 3 ? { surface: on[Math.floor(i / 150) % 10], s, scrape: i % 1100 < 30 ? 1 : 0, ...(kind && { dive: Math.sin(i / 90) * 1.2, turn: Math.sin(i / 70), stall: i % 1300 < 100 ? 1 : 0 }) } : { surface: on[Math.floor(i / 150) % 10], s }); }
+}
+
+describe('sound files', () => {
+  beforeAll(() => fresh());
+  it('ships exactly the files the game plays', () => expect(files).toEqual(names));
+  it('credits every file with its source and licence', () => {
+    const rows = (readFileSync(`${dir}CREDITS.md`, 'utf8') as string).split('\n').filter(l => l.startsWith('|'));
+    for (const f of names) { const mine = rows.filter(r => r.split('|')[1].includes(f)); expect(mine.length, f).toBeGreaterThan(0); for (const r of mine) { expect(r, f).toMatch(/https:\/\//); expect(r, f).toMatch(/CC0|CC-BY/); expect(r, f).not.toMatch(/\bNC\b|\bND\b/); } }
+  });
+  it('stays within 3 MB', () => expect(files.reduce((n, f) => n + bytes(f).length, 0)).toBeLessThan(3e6));
+  it('leaves room around every loop, so its ends always meet', () => { for (const [n, turn] of Object.entries(audio.LOOPS)) { const d = length(`${n}.m4a`); expect(d, n).toBeGreaterThan(turn + .2); expect(d, n).toBeLessThan(turn + .45); } });
+  it('was measured in its present state', () => { for (const [n, turn] of Object.entries(audio.LOOPS)) { expect(measured[n].turn, n).toBeCloseTo(turn, 3); expect(measured[n].bytes, `${n}: run tools/sounds/check.py again`).toBe(bytes(`${n}.m4a`).length); } });
+});
+
+describe('playing them', () => {
+  it('loads everything and plays every sound with sensible numbers', async () => {
+    answer = true; await fresh(); audio.unlock(); await settle(); everything(); for (const m of MOODS) audio.startMusic(m); await settle(); expect(audio.loaded()).toEqual({ ready: names.length, failed: [] }); expect(started.length).toBeGreaterThan(60); expect(bad).toEqual([]);
+  });
+  it.each([['car', false], ['propeller plane', true], ['paper plane', 'paper']] as const)('runs a %s for two minutes and then stops every loop', async (_, kind) => {
+    answer = true; await fresh(); audio.unlock(); await settle(); made = 0; race(kind); audio.mood.lead = true; await settle(); expect(made / (120 * 60)).toBeLessThan(.5);
+    audio.stopMusic(); audio.stopEngine(); expect(started.filter(s => s.loop && !s.stopped)).toEqual([]); expect(bad).toEqual([]);
+  });
+  it('does not start a room or tune that was stopped while loading', async () => { answer = true; await fresh(); audio.unlock(); await settle(); started.length = 0; audio.startMusic('kitchen'); audio.stopMusic(); audio.stopRoom(); await settle(); expect(started).toEqual([]); });
+  it('carries on quietly when no file can be loaded', async () => { answer = false; await fresh(); audio.unlock(); everything(); await settle(); race(false, 20); await settle(); everything(); audio.stopMusic(); audio.stopEngine(); expect(audio.loaded().ready).toBe(0); expect(bad).toEqual([]); answer = true; });
+  it('stays silent with ?mute, whatever is pressed', async () => { answer = true; await fresh('?mute'); audio.unlock(); await settle(); expect(audio.toggleMute()).toBe(true); expect(audio.isMuted()).toBe(true); race(false, 5); everything(); expect(page.master!.gain.value).toBe(0); });
+  it('gives every mood a room and a tune of its own', async () => {
+    answer = true; await fresh(); audio.unlock(); await settle(); const heard: string[] = [];
+    for (const m of MOODS) { started.length = 0; audio.startMusic(m); await settle(); const now = started.filter(s => s.loop).map(s => s.name!); expect(now.length, m).toBe(2); heard.push(...now); } expect(new Set(heard).size).toBe(MOODS.length * 2);
+  });
+});
+
+describe('planes', () => {
+  type Ride = NonNullable<Parameters<Audio['engineTick']>[5]>;
+  /** What is sounding after a second of steady flight: each loop, how loud and how fast. */
+  function fly(k: number, boosting = false, ride: Ride = {}, skid = 0) {
+    for (let i = 0; i < 60; i++) { page.currentTime += 1 / 60; audio.engineTick(k * 50, 50, boosting, skid, false, { surface: 'none', load: 0, ...ride }); }
+    return started.filter(s => s.loop && !s.stopped && !/^(room|music)/.test(s.name!)).map(({ name, src }) => ({ name: name!, vol: (src!.to as Node).gain.value, rate: src!.playbackRate.value })).filter(l => l.vol > 0);
+  }
+  /** Loops that are unrelated to each other add up by power, so the mix swings by each one's swing times its share of the power. Rotor blades are felt as 8 to 25 beats a second. */
+  function chop(mix: ReturnType<typeof fly>) {
+    const all = mix.reduce((n, l) => n + l.vol ** 2 * measured[l.name].power, 0);
+    return Math.sqrt(mix.reduce((n, l) => n + (l.vol ** 2 * measured[l.name].power / all) ** 2 * measured[l.name].swing.reduce((m, a, i) => (i + 1) * l.rate >= 8 && (i + 1) * l.rate <= 25 ? m + a : m, 0), 0));
+  }
+  const start = async (kind: 'plane' | 'paper') => { answer = true; await fresh(); audio.unlock(); await settle(); audio.startEngine(kind); }, named = (mix: ReturnType<typeof fly>, n: string) => mix.find(l => l.name === n)!;
+  it('hums without chopping like a helicopter at any speed', async () => {
+    await start('plane'); let worst = 0;
+    for (let k = 0; k <= 1.4; k += .05) for (const boosting of [false, true]) for (const dive of [-1, 0, 1]) for (const turn of [0, 1]) worst = Math.max(worst, chop(fly(k, boosting, { dive, turn }, turn)));
+    expect(worst).toBeLessThan(.06); expect(worst).toBeGreaterThan(0); // the version with a separate blade sound reached .4
+  });
+  it('climbs in pitch with speed and in a dive, and thickens on boost', async () => {
+    await start('plane'); const slow = fly(.3), quick = fly(1), dive = fly(1, false, { dive: 1 }), climb = fly(1, false, { dive: -1 }), boost = fly(1, true), note = (m: typeof slow) => named(m, 'prop').rate;
+    expect(note(quick)).toBeGreaterThan(note(slow) * 1.2); expect(note(dive)).toBeGreaterThan(note(quick) * 1.1); expect(note(climb)).toBeLessThan(note(quick) * .9); expect(named(quick, 'rush').vol).toBeGreaterThan(named(slow, 'rush').vol * 2);
+    for (const n of ['prop', 'whir', 'rush']) expect(named(boost, n).vol, n).toBeGreaterThan(named(quick, n).vol * 1.2); for (const m of [slow, quick, dive, climb, boost]) expect(named(m, 'whir').rate).toBeCloseTo(note(m), 5);
+  });
+  it('gives the paper plane no motor, and a flutter only in tight turns and near a stall', async () => {
+    await start('paper'); const level = fly(1), tight = fly(1, false, { turn: 1 }), stall = fly(.45, false, { stall: 1 }); fly(1.3, true, { dive: 1 });
+    expect(started.filter(s => /^(motor|wheels|prop|whir|roll)/.test(s.name!))).toEqual([]); expect(named(level, 'flutter')).toBeUndefined(); expect(named(level, 'rustle').vol).toBeGreaterThan(0); for (const m of [tight, stall]) expect(named(m, 'flutter').vol).toBeGreaterThan(.1);
+  });
+});
+
+describe('menus', () => {
+  type Settings = typeof import('../src/settings'); const theme = () => started.filter(s => s.loop && !s.stopped && s.name!.startsWith('music')), ready = async (search = '') => { answer = true; await fresh(search); audio.unlock(); await settle(); started.length = 0; };
+  it('makes every sound from real recordings, and never the same way twice for the ones heard most', async () => {
+    await ready(); for (const n of MENUS) { started.length = 0; audio.play[n](); expect(started.length, n).toBeGreaterThan(0); expect(started.every(s => s.name), n).toBe(true); }
+    const rates = Array.from({ length: 12 }, () => { page.currentTime += 1; started.length = 0; audio.play.move(); return started[0].src!.playbackRate.value; }); expect(new Set(rates).size).toBeGreaterThan(8); expect(bad).toEqual([]);
+  });
+  it('is harmless before the first press', async () => { await fresh(); menus(); audio.suspend(true); audio.suspend(false); audio.menuMusic(true); audio.menuMusic(false); audio.stopMusic(); await settle(); expect(started).toEqual([]); expect(bad).toEqual([]); });
+  it('waits for a recording rather than beeping on the first press', async () => { answer = true; await fresh(); audio.unlock(); audio.play.click(); expect(started).toEqual([]); await settle(); expect(started.map(s => s.name)).toEqual([expect.stringMatching(/^press/)]); });
+  it('leaves out a sound whose recording comes much too late', async () => { answer = true; await fresh(); audio.unlock(); audio.play.click(); page.currentTime = 1; await settle(); expect(started).toEqual([]); });
+  it('goes quieter, not louder, when focus races through a menu', async () => {
+    await ready(); page.currentTime = 5; audio.play.move(); page.currentTime = 5.02; audio.play.move(); expect(started.length).toBe(1); page.currentTime = 5.12; audio.play.move(); expect(started.length).toBe(2); expect(level(started[1].src)).toBeLessThan(level(started[0].src) * .8);
+  });
+  it('raises the notes of three stars into a chord', async () => { await ready(); const note = ([1, 2, 3] as const).map(n => { started.length = 0; audio.play.star(n); return started.find(s => s.name === 'glock_low')!.src!.playbackRate.value; }); expect(note[1] / note[0]).toBeCloseTo(5 / 4, 1); expect(note[2] / note[0]).toBeCloseTo(3 / 2, 1); });
+  const own: Record<string, number> = { bar_f4: 349, bar_c5: 525, bar_g5: 783, bar_f6: 1395, glock_low: 1576 };
+  /** A sound's own volume, before the bus it goes to. */
+  const vol = (n: unknown): number => n instanceof Source || (n as Node).type ? vol((n as Node).to) : (n as Node).gain.value;
+  /** What one call starts: loudness of the busiest moment, the middle of its spectrum, and when the last of it ends. Sounds within a tenth of a second add up by power. */
+  function sum(f: () => void) {
+    page.currentTime += 5; const t0 = page.currentTime; started.length = 0; f(); const parts = started.map(s => { const m = measured[s.name!]; return { at: s.when - t0, p: 10 ** (m.loud / 10) * vol(s.src) ** 2, hz: m.centre * s.src!.playbackRate.value, end: s.when - t0 + (m.sec - s.from) / s.src!.playbackRate.value }; });
+    const all = parts.reduce((n, x) => n + x.p, 0); return { loud: 10 * Math.log10(Math.max(...parts.map(a => parts.reduce((n, b) => n + (b.at >= a.at && b.at < a.at + .1 ? b.p : 0), 0)))), hz: parts.reduce((n, x) => n + x.p * x.hz, 0) / all, end: Math.max(...parts.map(x => x.end)), first: Math.min(...parts.map(x => x.at)) };
+  }
+  it('keeps the everyday sounds short, even, low and quieter than the race', async () => {
+    await ready(); const p = audio.play, crash = sum(() => p.hit(.9)).loud, boost = sum(() => p.boost()).loud;
+    const small = { move: () => p.move(), click: () => p.click(), menuBack: () => p.menuBack(), on: () => p.toggle(true), off: () => p.toggle(false), open: () => p.open(), close: () => p.close(), swap: () => p.swap(), track: () => p.track(), locked: () => p.locked(), short: () => p.short(), page: () => p.page(), pay: () => p.pay(3) }, m = Object.fromEntries(Object.entries(small).map(([n, f]) => [n, sum(f)]));
+    for (const [n, x] of Object.entries(m)) { expect(x.first, n).toBeCloseTo(0, 5); expect(x.loud, n).toBeLessThan(Math.min(crash, boost) - 1); if (n !== 'page') expect(x.hz, n).toBeLessThan(1700); }
+    for (const n of ['move', 'click', 'on', 'off', 'menuBack']) expect(m[n].end, n).toBeLessThan(.2); const l = Object.entries(m).filter(([n]) => n !== 'move').map(([, x]) => x.loud); expect(Math.max(...l) - Math.min(...l)).toBeLessThan(8); expect(m.move.loud).toBeLessThan(m.click.loud - 3);
+  });
+  it('never plays a bar far from its own pitch, nor any note high enough to pierce', async () => {
+    await ready(); const p = audio.play; started.length = 0; menus(); for (const f of [p.count, p.go, p.gate, p.drift, p.miss, p.back, p.lap, p.win, p.lose]) f(); let heard = 0;
+    for (const s of started) { const hz = own[s.name!]; if (!hz) continue; const r = s.src!.playbackRate.value; heard++; expect(r, s.name).toBeGreaterThan(.64); expect(r, s.name).toBeLessThan(1.52); expect(hz * r, s.name).toBeLessThan(2110); } expect(heard).toBeGreaterThan(80);
+  });
+  it('climbs as more stars are caught and counted, and stops climbing in good time', async () => {
+    await ready(); for (const play of ['pickup', 'pay'] as const) { const hz = [0, 1, 2, 3, 4, 5, 6, 40].map(n => { started.length = 0; audio.play[play](n); const s = started.find(x => own[x.name!])!; return own[s.name!] * s.src!.playbackRate.value; }); for (let i = 1; i < 6; i++) expect(hz[i], `${play} ${i}`).toBeGreaterThan(hz[i - 1] * 1.05); expect(hz[7]).toBeCloseTo(hz[6], -1); }
+  });
+  it('makes a new vehicle the biggest moment in the garage, over in under two seconds', async () => {
+    await ready(); const b = sum(() => audio.play.bought()), s = sum(() => audio.play.short()), names = started.map(x => x.name); expect(b.loud).toBeGreaterThan(s.loud + 2); expect(names).not.toContain('thump'); started.length = 0; audio.play.bought(); expect(Math.max(...started.map(x => x.when)) - page.currentTime).toBeLessThan(.9);
+  });
+  it('plays one tune across all menus, from the first press until a race begins', async () => {
+    answer = true; await fresh(); audio.menuMusic(true); await settle(); expect(started).toEqual([]); audio.unlock(); await settle(); const [first] = theme(); expect(first).toBeDefined();
+    for (let i = 0; i < 3; i++) { audio.stopEngine(); audio.stopMusic(); audio.menuMusic(true); audio.unlock(); await settle(); } expect(theme()).toEqual([first]); expect(level(first.src)).toBeGreaterThan(0);
+    audio.startMusic('kitchen'); await settle(); expect(first.stopped).toBe(true); expect(theme().map(s => s.name)).toEqual(['music_kitchen']); audio.unlock(); await settle(); expect(theme().length).toBe(1);
+    audio.stopMusic(); audio.menuMusic(true); await settle(); expect(theme().map(s => s.name)).toEqual([first.name]); audio.menuMusic(false); expect(theme()).toEqual([]); expect(bad).toEqual([]);
+  });
+  it('keeps the menu tune silent with ?mute', async () => { await ready('?mute'); audio.menuMusic(true); await settle(); for (const s of theme()) expect(level(s.src)).toBe(0); });
+  it('obeys both volume sliders at once, and mute above them', async () => {
+    await ready(); const { change } = await import('../src/settings') as Settings; audio.startEngine(true); audio.startMusic('kitchen'); audio.engineTick(40, 50, false, 0, false, {}); await settle(); audio.play.click();
+    const of = (n: string) => level(started.find(s => s.name!.startsWith(n))!.src), now = () => [of('music_kitchen'), of('room_kitchen'), of('prop'), of('press')], full = now(); expect(Math.min(...full)).toBeGreaterThan(0);
+    change({ music: 0 }); expect(now()).toEqual([0, ...full.slice(1)]); change({ music: .8, effects: 0 }); expect(now()).toEqual([full[0], 0, 0, 0]);
+    change({ effects: .5 }); const half = now(); for (const i of [1, 2, 3]) expect(half[i] / full[i]).toBeCloseTo(.25, 5); audio.toggleMute(); expect(now()).toEqual([0, 0, 0, 0]); change({ effects: 1 }); expect(now()).toEqual([0, 0, 0, 0]); audio.toggleMute(); expect(now()[1]).toBeCloseTo(full[1], 5); expect(bad).toEqual([]);
+  });
+  it('starts at the saved volumes', async () => { answer = true; await fresh(); const { change } = await import('../src/settings') as Settings; change({ music: 0, effects: 0 }); audio.unlock(); await settle(); audio.play.click(); audio.menuMusic(true); await settle(); for (const s of started) expect(level(s.src), s.name).toBe(0); });
+  it('silences the race while paused, but not the buttons or the tune', async () => {
+    await ready(); audio.startEngine(true); audio.startMusic('kitchen'); audio.engineTick(40, 50, false, 0, false, {}); await settle(); audio.suspend(true); audio.play.click(); const of = (n: string) => level(started.find(s => s.name!.startsWith(n))!.src), tune = of('music_kitchen');
+    expect(of('prop')).toBe(0); expect(of('room_kitchen')).toBe(0); expect(of('press')).toBeGreaterThan(0); expect(tune).toBeGreaterThan(0); audio.suspend(false); expect(of('prop')).toBeGreaterThan(0); expect(of('music_kitchen')).toBeGreaterThan(tune);
+    audio.suspend(true); audio.stopEngine(); audio.startEngine(true); started.splice(0); audio.engineTick(40, 50, false, 0, false, {}); expect(of('prop')).toBeGreaterThan(0);
+  });
+});

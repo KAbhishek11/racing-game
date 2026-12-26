@@ -1,0 +1,39 @@
+import { Color } from 'three';
+import { AiCar, CAR_GRID, PlayerCar, bumpCars } from './car';
+import { AiPlane, PLANE_GRID, PlayerPlane, bumpPlanes } from './plane';
+import { clamp } from './path';
+import { Racer, World, noControls } from './racers';
+import { type Kind, Spec, flies, vehiclesFor } from './specs';
+
+export type Player = PlayerCar | PlayerPlane;
+export const makePlayer = (s: Spec, w: World): Player => flies(w.kind) ? new PlayerPlane(s, w, true) : new PlayerCar(s, w, true);
+export const makeRival = (s: Spec, w: World, skill: number, lane: number): Racer => flies(w.kind) ? new AiPlane(s, w, skill, lane) : new AiCar(s, w, skill, lane);
+export const bumpRacers = (racers: Racer[], onBump: (strength: number) => void) => (flies(racers[0].world.kind) ? bumpPlanes : bumpCars)(racers, onBump);
+
+/** How much a rival's lap time changes, in percent, for each point of speed, acceleration and handling above 7. Measured with `FAIR=1 npx vitest run test/vehicles.test.ts`. */
+const PACE: Record<Kind, [number, number, number]> = { car: [-.5, -.1, 0], plane: [-.43, -.07, -.03], paper: [-.44, 0, -.3] };
+/** Evens rivals out, so that a race is as hard whoever turns up. */
+const even = (s: Spec) => { const [a, b, c] = PACE[s.kind]; return 1 + (a * (s.speed - 7) + b * (s.accel - 7) + c * (s.handling - 7)) / 100; };
+
+/** Player first, lined up at the back of the grid. When a race carries on in a new vehicle, each starts `behind` units back at speed v. `harder` is added to every rival's skill. */
+export function makeField(mine: Spec, rivals: Spec[], w: World, behind?: number[], v = 24, harder = 0) {
+  const g = flies(w.kind) ? PLANE_GRID : CAR_GRID, player = makePlayer(mine, w), racers: Racer[] = [player, ...rivals.map((s, i) => makeRival(s, w, (g.skills[i] + harder) * even(s), g.lanes[i]))];
+  racers.forEach((r, i) => {
+    const slot = i ? i - 1 : 3; r.progress = behind ? -2 - behind[i] : -5 - slot * g.slot; r.lateral = (slot % 2 ? 1 : -1) * g.side;
+    if (r instanceof PlayerCar) r.safe = r.progress; if (r instanceof PlayerPlane) r.place(r.progress, r.lateral); else r.update(1e-5, 0, noControls(), r.progress);
+    r.v = behind ? clamp(v, 24, 44) : g.v0;
+  });
+  return { player, racers };
+}
+
+/** How different two paints look; under .12 or so they are hard to tell apart from behind. Oklab, with less weight on light and dark. */
+export function unlike(a: Spec, b: Spec) {
+  const [p, q] = [a, b].map(s => { const { r, g, b } = new Color(s.color), l = Math.cbrt(.4122 * r + .5363 * g + .0515 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), n = Math.cbrt(.0883 * r + .2817 * g + .63 * b); return [.6 * (.2105 * l + .7936 * m - .0041 * n), 1.978 * l - 2.4286 * m + .4506 * n, .0259 * l + .7828 * m - .8087 * n]; });
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+/** Three others of the same kind to race against, any of them, locked ones too: a look at what there is to save up for. No two in the race wear nearly the same colour. */
+export function rivalsFor(mine: Spec, random = Math.random): Spec[] {
+  const left = vehiclesFor(mine.kind).filter(s => s !== mine), all = [mine];
+  while (all.length < 4) { const ok = left.filter(s => all.every(o => unlike(s, o) > .12)), from = ok.length ? ok : left, s = from[Math.floor(random() * from.length)]; all.push(s); left.splice(left.indexOf(s), 1); }
+  return all.slice(1);
+}

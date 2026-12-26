@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import type { Corner } from '../src/ui/corners';
+import { type Memory, Lessons, type Sight } from '../src/ui/lessons';
+
+const bend = { from: 100, to: 130, dir: 1, grade: 3, angle: 90 } as Corner;
+const HANDS = { steer: 0, pitch: 0, drift: false, boost: false, brake: false, reset: false };
+const ROAD: Sight = { count: 0, time: 10, finish: false, ask: HANDS, v: 30, steer: 0, drifting: 0, stage: 0, boost: 0, boosting: false, offRoad: false, wrongWay: false, progress: 0, ghost: 0, wide: false, dist: Infinity, gate: 0, missed: 0, ring: Infinity, rise: 0, droop: 0, thumbs: false };
+
+/** A race in which the player drives on at 30 m/s unless told otherwise. */
+function race(kind: 'car' | 'plane' | 'paper', known: Partial<Memory> = {}) {
+  const memory: Memory = { done: [], again: [], shown: {}, ...known }; let saved = 0, at = 0; const l = new Lessons(kind, memory, () => { saved++; });
+  return { memory, get saved() { return saved; }, get now() { return l.now; }, run(seconds: number, s: Partial<Omit<Sight, 'ask'>> & { ask?: Partial<Sight['ask']> } = {}) { const seen: string[] = []; for (let t = 0; t < seconds - 1e-6; t += .05) { at += (s.v ?? 30) * .05; const n = l.tick(.05, { ...ROAD, progress: at, ...s, ask: { ...HANDS, ...s.ask } }); if (n && seen.at(-1) !== n.id) seen.push(n.id); } return seen; } };
+}
+
+describe('coach', () => {
+  it('teaches steering in the countdown, and only until the car has answered', () => {
+    const r = race('car'); expect(r.run(1, { count: 2, time: 0 })).toEqual(['steer']); r.run(1, { count: 1, time: 0, ask: { steer: 1 } }); expect(r.memory.done).toEqual([]);
+    r.run(.4, { time: .5, steer: .6, ask: { steer: 1 } }); expect(r.now?.good).toBe(true); expect(r.memory.done).toEqual(['steer']);
+    r.run(1.2, { time: 1 }); expect(r.now).toBeUndefined(); expect(race('car', { done: ['steer'] }).run(2, { count: 2, time: 0 })).toEqual([]);
+  });
+  it('takes a drift step by step, and praises only one that ends in a boost', () => {
+    const r = race('car', { done: ['steer'] }), hold = { ask: { steer: 1, drift: true }, steer: .8, drifting: 1, here: bend }; r.run(.1, { next: bend, dist: 35 }); expect(r.now).toMatchObject({ id: 'drift', dir: 1, step: 'start' });
+    r.run(.4, hold); expect(r.now?.step).toBe('hold'); r.run(.2, { here: bend }); expect(r.now).toMatchObject({ step: 'early', good: false });
+    r.run(.8, { ...hold, stage: 1 }); expect(r.now?.step).toBe('go'); r.run(.05, { here: bend, drifting: .6, boosting: true }); expect(r.now?.good).toBe(true); expect(r.memory.done).toContain('drift');
+  });
+  it('waits for a straight before offering the boost, and makes way for a bend', () => {
+    const r = race('car', { done: ['steer'] }); expect(r.run(1, { boost: .8, next: { ...bend, grade: 5 }, dist: 30 })).toEqual([]); expect(r.run(1, { boost: .8 })).toEqual(['boost']);
+    r.run(.1, { boost: .8, next: bend, dist: 36 }); expect(r.now?.id).toBe('drift');
+  });
+  it('gives up after a few offers in vain, and never talks over the finish', () => {
+    const r = race('car', { done: ['steer', 'drift'] }); let n = 0; for (let i = 0; i < 6; i++) if (r.run(12, { boost: .8 }).length) n++; expect(n).toBeLessThanOrEqual(3); expect(r.memory.shown.boost).toBe(3);
+    expect(race('car').run(2, { finish: true, boost: 1 })).toEqual([]);
+  });
+  it('reminds once of a full tank that is not being used', () => {
+    const r = race('car', { done: ['steer', 'boost', 'drift'] }); expect(r.run(11, { boost: 1 })).toEqual([]); expect(r.run(3, { boost: 1 })).toEqual(['boost']); r.run(20, { boost: 1 }); expect(r.memory.again).toEqual(['boost']); expect(r.run(30, { boost: 1 })).toEqual([]);
+  });
+  it('speaks of the brake only to somebody who keeps running wide', () => {
+    const r = race('car', { done: ['steer', 'drift', 'boost'] }), near = { next: bend, dist: 30 }; expect(r.run(1, near)).toEqual([]);
+    for (let i = 0; i < 2; i++) { r.run(.3, { here: { ...bend }, wide: true }); r.run(.5); } expect(r.run(1, near)).toEqual(['brake']);
+  });
+  it('puts being stuck before everything, unless the button on screen says so itself', () => {
+    const r = race('car', { done: ['steer'] }); r.run(1, { boost: .8 }); r.run(2, { boost: .8, offRoad: true }); r.run(1.5, { boost: .8, offRoad: true }); expect(r.now?.id).toBe('reset'); r.run(.05, { offRoad: true, ask: { reset: true } }); expect(r.now?.good).toBe(true);
+    expect(race('car', { done: ['steer'] }).run(5, { offRoad: true, thumbs: true })).toEqual([]);
+  });
+  it('teaches planes both pairs of keys, then rings, and paper planes the way out of a stall', () => {
+    const r = race('plane'); expect(r.run(1, { count: 2, time: 0 })).toEqual(['fly']); r.run(.6, { time: 1, steer: .6, ask: { steer: 1 } }); expect(r.now?.parts).toEqual({ steer: true, climb: false }); r.run(.5, { time: 1, ask: { pitch: 1 } }); expect(r.now?.good).toBe(true);
+    r.run(3, { ring: Infinity }); expect(r.run(1, { ring: 40 })).toEqual(['rings']); r.run(.05, { gate: 1, ring: 40 }); r.run(.05, { gate: 2, ring: 40 }); expect(r.now?.good).toBe(true);
+    const p = race('paper', { done: ['fly', 'rings'] }); expect(p.run(.2, { droop: .4 })).toEqual(['stall']); p.run(.5, { droop: .3, ask: { pitch: -1 } }); expect(p.memory.done).toContain('stall');
+  });
+  it('shows the way up or down to a ring that is higher or lower, on a phone too', () => {
+    const high = { ring: 40, rise: 9 }; for (const thumbs of [false, true]) { expect(race('plane', { done: ['fly', 'rings'] }).run(1, { ...high, thumbs })).toEqual(['climb']); expect(race('plane', { done: ['fly', 'rings'] }).run(1, { ring: 40, rise: 1, thumbs })).toEqual([]); }
+  });
+});

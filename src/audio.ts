@@ -1,0 +1,348 @@
+/**
+ * Real recordings, prepared by tools/sounds/build.py and credited in public/sounds/CREDITS.md.
+ * If a file cannot be loaded, that sound falls back to a simple synthesised one, or to silence.
+ */
+import type { SurfaceKind } from './path';
+import { onSettings, settings } from './settings';
+import { read, store } from './store';
+
+/** Everything but music runs through `effects`: sounds by way of `sfx`, which has the room's echo, or `dry`, which has none. `ride`, `air` and `score` are what a pause turns down. */
+let ctx: AudioContext | undefined, master: GainNode, effects: GainNode, sfx: GainNode, dry: GainNode, music: GainNode, ride: GainNode, air: GainNode, score: GainNode, noise: AudioBuffer, muted = read<number>('mute', 0) === 1;
+/** ?mute keeps the page silent for testing: nothing can turn it up, and the player's saved setting is left alone. */
+const silent = new URLSearchParams(location.search).has('mute');
+
+export type Surface = SurfaceKind | 'none';
+export type EngineKind = 'car' | 'plane' | 'paper';
+/** Optional detail for engineTick; every field has a sensible fallback. */
+export interface Ride {
+  /** What the wheels are on. */ surface?: Surface;
+  /** 0..1, how hard the motor is working (accelerating or climbing). Estimated from speed changes when omitted. */ load?: number;
+  /** 0..1, rubbing along a wall or lip. */ scrape?: number;
+  /** Distance along the track, so clicks land on the moulded joints. */ s?: number;
+  /** Planes, -1 climbing hard to 1 diving hard. */ dive?: number;
+  /** Planes, 0..1, how tightly it is turning. The skid setting is used when omitted. */ turn?: number;
+  /** Paper planes, 0..1, how far into a stall. Estimated from the speed when omitted. */ stall?: number;
+}
+
+/** Loops and the length in seconds of one turn. Each file repeats a little of itself at both ends; see build.py. */
+export const LOOPS = {
+  motor_low: 1.22408, motor_high: 5.1966, wheels_spin: 2.24048, prop: 4.2749, whir: 3.1032, rush: 4.59814, flutter: 3.4766, rustle: 3.5881, wind: 5.32027, skid: 1.19884, scrape: 2.1334,
+  roll_track: 2.15646, roll_table: 2.15646, roll_wood: 2.69619, roll_metal: 2.69619, roll_card: 2.69619, roll_soft: 2.4, roll_paper: 2.4, roll_stone: 2.1, roll_felt: 2.4,
+  room_kitchen: 14, room_cosy: 9.36157, room_attic: 14, room_garden: 14, room_seaside: 14, room_games: 14,
+  music_kitchen: 51.2, music_cosy: 46.08, music_attic: 44.30769, music_garden: 32, music_seaside: 32, music_games: 31.135125,
+};
+export const SHOTS = [
+  'knock1', 'knock2', 'knock3', 'knock4', 'slam1', 'slam2', 'wood1', 'wood2', 'wood3', 'table', 'tray', 'card1', 'card2', 'paper', 'cloth', 'joint1', 'joint2', 'clatter',
+  'boost1', 'boost2', 'pad1', 'pad2', 'jump1', 'jump2', 'fall', 'chirp1', 'chirp2', 'chirp3',
+  'spring1', 'spring2', 'slip1', 'slip2', 'stick1', 'stick2', 'crumbs1', 'crumbs2', 'gust1', 'gust2', 'glock_low', 'bell', 'bar_f4', 'bar_c5', 'bar_g5', 'bar_f6',
+  'tap1', 'tap2', 'tap3', 'tick1', 'tick2', 'tick3', 'press1', 'press2', 'let_go', 'toy1', 'toy2', 'drawer_out', 'drawer_in', 'thump', 'latch1', 'latch2', 'dull1', 'dull2', 'bead1', 'bead2',
+] as const;
+type LoopName = keyof typeof LOOPS; type ShotName = typeof SHOTS[number]; type Name = LoopName | ShotName;
+
+// ---- Loading ------------------------------------------------------------------------------------------------------
+interface Clip { buf: AudioBuffer; /** Where the sound itself begins; browsers leave different amounts of encoder silence. */ at: number }
+const bank = new Map<Name, Clip>(), asked = new Map<Name, Promise<void>>(), failed: Name[] = [];
+/** For checking a build: how many sounds are ready, and any that did not load. */
+export const loaded = () => ({ ready: bank.size - failed.filter(n => bank.has(n)).length, failed: [...failed] });
+
+function load(name: Name) {
+  let p = asked.get(name); if (p || !ctx) return p ?? Promise.resolve(); const c = ctx;
+  p = fetch(`${import.meta.env.BASE_URL}sounds/${name}.m4a`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => c.decodeAudioData(b)).then(buf => {
+    let at = 0; if (!(name in LOOPS)) { const d = buf.getChannelData(0), n = Math.min(d.length, buf.sampleRate * .15); let top = 0, i = 0; for (const v of d) top = Math.max(top, Math.abs(v)); while (i < n && Math.abs(d[i]) < top * .02) i++; at = i < n ? Math.max(0, i / buf.sampleRate - .001) : 0; }
+    bank.set(name, { buf, at });
+  }).catch(() => { failed.push(name); if (name in LOOPS && !name.startsWith('music')) bank.set(name, { buf: standIn(c, name as LoopName), at: 0 }); });
+  asked.set(name, p); return p;
+}
+/** A plain loop for one that did not load: a soft buzz for motors, filtered noise for everything else. */
+function standIn(c: AudioContext, name: LoopName) {
+  const n = Math.ceil(c.sampleRate * (LOOPS[name] + .25)), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0), hz = { motor_low: 700, motor_high: 1500, prop: 262, whir: 786 }[name as string], dull = name.startsWith('room') ? .02 : /^(wind|roll_soft|roll_felt)$/.test(name) ? .05 : .2, vol = name.startsWith('room') ? .03 : .1; let low = 0;
+  const turn = LOOPS[name], tuned = hz && Math.round(hz * turn) / turn; for (let i = 0; i < n; i++) { low += (noise.getChannelData(0)[Math.floor(i % (turn * c.sampleRate))] - low) * dull; const w = tuned ? 2 * Math.PI * tuned * i / c.sampleRate : 0; d[i] = tuned ? (Math.sin(w) + .4 * Math.sin(2 * w) + .2 * Math.sin(3 * w)) * .05 : low * vol; }
+  return buf;
+}
+
+/** Slider to gain. Ears judge loudness by ratios, so half way is a quarter of the power's amplitude (-12 dB) and sounds about half as loud. Music was balanced with its slider at .8. */
+const curve = (x: number, full = 1) => { const v = Math.min(1, Math.max(0, Number.isFinite(x) ? x : full)) / full; return v * v; };
+const MUSIC = .8, glide = (g: GainNode, v: number, tc = .02) => g.gain.setTargetAtTime(v, ctx!.currentTime, tc);
+onSettings(s => { if (ctx) { glide(music, curve(s.music, MUSIC)); glide(effects, curve(s.effects)); } });
+
+export function unlock() {
+  if (!ctx) {
+    ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = silent || muted ? 0 : .8;
+    const comp = ctx.createDynamicsCompressor(); master.connect(comp).connect(ctx.destination);
+    noise = ctx.createBuffer(1, ctx.sampleRate * 6, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const bus = (v: number, to: AudioNode) => { const g = ctx!.createGain(); g.gain.value = v; g.connect(to); return g; };
+    effects = bus(curve(settings.effects), master); sfx = bus(.9, effects); dry = bus(.9, effects); ride = bus(1, sfx); air = bus(1, effects); music = bus(curve(settings.music, MUSIC), master); score = bus(1, music);
+    // A short furnished-room echo, so everything sounds like it is happening indoors.
+    const len = Math.floor(ctx.sampleRate * .38), ir = ctx.createBuffer(2, len, ctx.sampleRate), wet = ctx.createGain(), conv = ctx.createConvolver();
+    for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); let low = 0; for (let i = 0; i < len; i++) { low += ((Math.random() * 2 - 1) - low) * (.55 - .4 * i / len); x[i] = low * Math.exp(-i / len * 6.5) * (i < 90 ? 0 : 1); } }
+    conv.buffer = ir; wet.gain.value = .5; sfx.connect(conv).connect(wet).connect(effects);
+    // Buttons first, as those are heard first. Rooms and music wait for a race.
+    void Promise.all([...PRESS, ...TICK, ...TAP].map(load)).then(() => { for (const n of [...MENU, ...SHOTS]) void load(n); for (const n in LOOPS) if (!/^(room|music)/.test(n)) void load(n as LoopName); });
+  }
+  if (ctx.state !== 'running') void ctx.resume();
+  menu();
+}
+// Nothing plays on from a tab or an app that has been put away.
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (ctx) void (document.hidden ? ctx.suspend() : ctx.resume()); });
+export const isMuted = () => silent || muted;
+export function toggleMute() { if (silent) return true; muted = !muted; store.set('mute', muted ? '1' : '0'); if (ctx) glide(master, muted ? 0 : .8); return muted; }
+/** Pausing: the vehicle and the room fall silent and the tune steps back, but buttons and the volume sliders can still be heard. */
+export function suspend(on: boolean) { if (!ctx) return; glide(ride, on ? 0 : 1, on ? .03 : .12); glide(air, on ? 0 : 1, .12); glide(score, on ? .5 : 1, .12); }
+
+// ---- Synthesised stand-ins ----------------------------------------------------------------------------------------
+function tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, when = 0) {
+  if (!ctx) return; const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(sfx); o.start(t); o.stop(t + dur + .02);
+}
+function hiss(f0: number, f1: number, q: number, dur: number, vol: number, when = 0, attack = 0) {
+  if (!ctx) return; const t = ctx.currentTime + when, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  if (attack) { g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); } else g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f).connect(g).connect(sfx); s.start(t, Math.random() * 5); s.stop(t + dur + .02);
+}
+/** A small hollow knock: a click plus a few short notes. */
+function clack(vol: number, when: number, pitch: number) { hiss(3400 * pitch, 1300 * pitch, .9, .028, .75 * vol, when); tone('sine', 760 * pitch, 715 * pitch, .075, .42 * vol, when); tone('sine', 210 * pitch, 95, .07, .5 * vol, when); }
+const bar = (f: number, vol: number, when: number) => { tone('sine', f, f, .34, vol, when); tone('sine', f * 3.93, f * 3.93, .07, vol * .35, when); };
+function standInShot(name: ShotName, vol: number, when: number, rate: number) {
+  const n = name.replace(/\d$/, ''), v = vol * .5;
+  if (/^(boost|pad|jump|fall|spring|gust)$/.test(n)) hiss(500 * rate, n === 'fall' ? 380 : 3200 * rate, .9, .55, v, when, .08);
+  else if (/^(glock|bar_|bell)/.test(name)) bar((BARS.find(b => b[0] === name)?.[1] ?? (name === 'bell' ? 2640 : 1576)) * rate, v * .7, when);
+  else if (/^(chirp|paper|cloth|slip|stick|crumbs)$/.test(n)) hiss(1500 * rate, 1100 * rate, 3, .12, v * .4, when);
+  else clack(v * (/^(joint|tick|press|let_go|bead|latch)$/.test(n) ? .5 : 1), when, rate * (/^(wood|table|card|thump|dull|drawer)/.test(n) ? .6 : 1));
+}
+
+// ---- One-shots ----------------------------------------------------------------------------------------------------
+const last: Record<string, number> = {};
+/** Heard in the menus, so fetched first. */
+const MENU = ['let_go', 'toy1', 'toy2', 'drawer_out', 'drawer_in', 'dull1', 'dull2', 'latch1', 'latch2', 'bar_f4', 'bar_c5', 'bar_g5', 'bar_f6', 'glock_low', 'paper', 'card1', 'card2', 'thump', 'bead1', 'bead2', 'slam1', 'bell'] as const;
+/** Optional tailoring of a take: no echo, filters in Hz, a slower start, an early end (seconds heard, faded out), how far in to begin. */
+interface Cut { dry?: boolean; lp?: number; hp?: number; rise?: number; end?: number; from?: number }
+/** Plays one of several takes, never the same take twice running, each a touch different in pitch. */
+function hit(names: readonly ShotName[], vol: number, when = 0, rate = 1, wander = .05, cut?: Cut) {
+  if (!ctx) return; const key = names[0]; let i = Math.floor(Math.random() * names.length); if (names.length > 1 && i === last[key]) i = (i + 1) % names.length; last[key] = i;
+  const clip = bank.get(names[i]), r = rate * (1 + (Math.random() - .5) * 2 * wander); const at = ctx.currentTime + when; if (clip) { shot(clip, vol, at, r, cut); return; }
+  // Still on its way, as on the very first press: a moment late is better than a beep. If it never comes, the stand-in does.
+  const p = asked.get(names[i]); if (!p || failed.includes(names[i])) { standInShot(names[i], vol, when, r); return; }
+  void p.then(() => { const c = bank.get(names[i]), late = ctx!.currentTime - at; if (late > .25) return; if (c) shot(c, vol, Math.max(at, ctx!.currentTime), r, cut); else standInShot(names[i], vol, Math.max(0, -late), r); });
+}
+function shot(clip: Clip, vol: number, at: number, rate: number, cut?: Cut) {
+  const c = ctx!, s = c.createBufferSource(), g = c.createGain(); s.buffer = clip.buf; s.playbackRate.value = rate; let n: AudioNode = s;
+  if (cut?.hp) { const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = cut.hp; n = n.connect(f); } if (cut?.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut.lp; n = n.connect(f); }
+  if (cut?.rise) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + cut.rise); } else g.gain.value = vol;
+  n.connect(g).connect(cut?.dry ? dry : sfx); s.start(at, clip.at + (cut?.from ?? 0));
+  if (cut?.end) { g.gain.setTargetAtTime(0, at + cut.end, .025); s.stop(at + cut.end + .2); }
+}
+const SOFT = ['knock1', 'knock2'] as const, HARD = ['knock3', 'knock4'] as const, SLAM = ['slam1', 'slam2'] as const, WOOD = ['wood1', 'wood2', 'wood3'] as const, CARD = ['card1', 'card2'] as const, JOINT = ['joint1', 'joint2'] as const;
+// The interface: knuckles on a table, a radio's button, wooden toys, a drawer, a latch, beads.
+const TICK = ['tick1', 'tick2', 'tick3'] as const, TAP = ['tap1', 'tap2', 'tap3'] as const, PRESS = ['press1', 'press2'] as const, TOY = ['toy1', 'toy2'] as const, DULL = ['dull1', 'dull2'] as const, BEAD = ['bead1', 'bead2'] as const;
+/** Four bars of a concert marimba, each with the pitch it was recorded at. */
+const BARS = [['bar_f4', 349], ['bar_c5', 525], ['bar_g5', 783], ['bar_f6', 1395]] as const;
+/** A wooden note, from whichever real bar is nearest. `hold` lays a hand on it after so many seconds, so quick notes stay quick. */
+const note = (f: number, vol: number, when = 0, hold?: number) => { const [name, hz] = BARS.reduce((a, b) => Math.abs(Math.log(f / b[1])) < Math.abs(Math.log(f / a[1])) ? b : a); hit([name], vol, when, f / hz, .001, { end: hold }); };
+/** A little light on top of a wooden note: a child's glockenspiel, kept low and soft so it never pierces. */
+const chime = (f: number, vol: number, when = 0, hold?: number) => hit(['glock_low'], vol, when, f / 1576, .001, { lp: 4500, end: hold });
+/** Runs up the bars, growing as it goes. */
+const run = (notes: number[], step: number, from: number, vol: number) => notes.forEach((f, i) => note(f, vol * (.75 + .5 * i / notes.length), from + i * step, .4));
+/** The steps that caught and counted stars climb: a five-note scale, so any of them sound well together. */
+const CLIMB = [784, 880, 1047, 1175, 1319, 1568, 1760];
+/** What a small toy sounds like touching down on each thing in the house. */
+function touch(on: SurfaceKind, vol: number, when = 0, rate = 1) {
+  switch (on) {
+    case 'track': hit(SOFT, vol, when, rate * .95); break;
+    case 'table': hit(['table'], vol, when, rate); break;
+    case 'wood': hit(WOOD, vol * .9, when, rate * .85); break;
+    case 'metal': hit(['tray'], vol * 1.1, when, rate); break;
+    case 'card': hit(CARD, vol, when, rate); break;
+    case 'book': hit(CARD, vol * .6, when, rate * 1.25); hit(['paper'], vol * .8, when, rate); break;
+    case 'stone': hit(['table'], vol, when, rate * 1.25); break;
+    case 'felt': case 'cloth': hit(['cloth'], vol * 1.2, when, rate); break;
+  }
+}
+
+export const play = {
+  // ---- Stars and the garage
+  /** A star caught on the track: a bead and two quick notes. n is how many in a row, so the notes climb. */
+  pickup: (n = 0) => { const i = Math.min(5, Math.max(0, Math.round(n) || 0)); hit(BEAD, .3, 0, 1.1); note(CLIMB[i], .5, 0, .09); note(CLIMB[i + 1], .5, .06, .2); chime(CLIMB[i + 1] * (i ? 1 : 2), .14, .06, .2); },
+  /** One star counted into the purse: beads on a string, n from 0. */
+  pay: (n = 0) => { const f = CLIMB[Math.min(6, Math.max(0, Math.round(n) || 0))]; hit(BEAD, .4, 0, f / 1120, .01); note(f, .13, 0, .06); },
+  /** A vehicle unlocked: the latch gives, the toy is set down on the table, and the bars run up to a warm chord. */
+  bought: () => { quieten(1.8); hit(['latch1'], .5); hit(['latch2'], .6, .11); hit(TOY, .6, .27, .95); hit(['thump'], .35, .272, 1.15); run([523, 659, 784, 1047], .08, .34, .5); [523, 784, 1047, 1319].forEach((f, i) => note(f, .5 - i * .05, .68 + i * .012, .75)); chime(1047, .16, .7); chime(1568, .16, .78); },
+  /** Not enough stars yet: two soft notes, down a step. No scolding. */
+  short: () => { hit(DULL, .3); note(392, .42, .01, .12); note(330, .42, .13, .22); },
+  /** Another vehicle comes on show: a wooden toy set down on the table, one end and then the other. */
+  swap: () => { hit(TOY, .5, 0, 1, .04); hit(TAP, .22, .05, .9); },
+
+  // ---- Buttons
+  click: () => hit(PRESS, .5), pick: () => { hit(PRESS, .5); hit(TAP, .3, .004, .85); note(784, .34, .015, .08); note(1047, .4, .085, .16); },
+  /** A switch in the settings: down and a little higher for on, back up and lower for off. */
+  toggle: (on: boolean) => { if (on) { hit(PRESS, .5, 0, 1.12, .03); hit(TICK, .2, .035, 1.05); } else hit(['let_go'], .5, 0, .86, .03); },
+  /** A panel over the page is a drawer: pulled out to its stop, and pushed home. */
+  open: () => { hit(PRESS, .2, 0, 1.05); hit(['drawer_out'], .6, 0, 1.06, .04, { from: .125 }); }, close: () => hit(['drawer_in'], .52, 0, 1, .04),
+
+  // ---- The race
+  count: () => { hit(TAP, .25, 0, .85); note(523, .7, 0, .4); note(1047, .16, 0, .3); }, go: () => { hit(TAP, .35); note(523, .4); [1047, 1319, 1568].forEach((f, i) => note(f, .55 - i * .1, i * .015)); chime(1047, .2, .01); },
+  boost: () => hit(['boost1', 'boost2'], .8), pad: () => { hit(['pad1', 'pad2'], .8); hit(SOFT, .3, 0, 1.2); },
+  /** power 0..1; what sets the timbre: another toy, the table's furniture, or the track wall. */
+  hit: (power = 1, what: 'toy' | 'wood' | 'wall' = 'toy') => {
+    const p = Math.min(1, Math.max(0, power)), v = .25 + p * .65, heavy = Math.max(0, p - .45) * 1.5;
+    hit(p < .4 ? SOFT : HARD, v * .8); if (heavy) hit(SLAM, heavy, .002, what === 'wall' ? 1.1 : 1);
+    if (what === 'wood') hit(WOOD, v * .9); else if (what === 'toy') hit(SOFT, v * .45, .05 + Math.random() * .02, 1.15);
+  },
+  drift: () => { note(784, .3, 0, .1); note(1175, .3, .08, .25); }, gate: () => { note(880, .55, 0, .12); note(1319, .5, .07, .3); chime(1319, .2, .07); }, miss: () => { hit(DULL, .4); note(392, .55, 0, .15); note(311, .55, .13, .35); },
+  jump: () => hit(['jump1', 'jump2'], .7),
+  /** Pass what the car came down on; card is the cereal-box ramp. */
+  land: (on: SurfaceKind = 'card') => { touch(on, .85); hit(HARD, .5, .004, .9); hit(SOFT, .35, .075); hit(SOFT, .16, .15, 1.12); },
+  fall: () => { hit(['fall'], .8); hit(['table'], .6, .72, .8); hit(['clatter'], .5, .73); hit(SOFT, .2, 1.02, 1.1); },
+  /** Spring pad; wading into honey; crumbs under the wheels; caught by moving air. */
+  spring: () => { hit(['spring1', 'spring2'], .85); hit(['jump1', 'jump2'], .35, .03, 1.2); }, stick: () => hit(['stick1', 'stick2'], .85), rattle: () => { hit(['crumbs1', 'crumbs2'], .8); hit(JOINT, .3, .05, .8); }, gust: () => hit(['gust1', 'gust2'], .8),
+  /** Losing grip. Pass what was spilt if known: flour is dry, ice squeaks, anything else is wet. */
+  slip: (on?: string) => { hit(on === 'flour' ? ['slip1'] : on === 'ice' ? ['chirp1', 'chirp2', 'chirp3'] : on ? ['slip2'] : ['slip1', 'slip2'], .8, 0, on === 'butter' ? .85 : 1); hit(['chirp1', 'chirp2', 'chirp3'], .15, .06, .8); },
+  /** The car is set back on the track by hand. */
+  back: () => { hit(CARD, .3, 0, 1.2); hit(SOFT, .5, .07); note(392, .35, .1, .12); note(587, .4, .2, .3); },
+  lap: () => { hit(['bell'], .6, 0, 1, .001, { lp: 5000 }); note(784, .4, .1, .15); note(1047, .4, .19, .4); },
+  win: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => { const t = i * .135 + Math.random() * .008, v = .85 + Math.random() * .15; note(f, .6 * v, t, i < 5 ? .3 : undefined); note(f * 2, .25 * v, t + .004, .25); }); note(1319, .35, .7); note(1568, .3, .72); chime(1047, .2, .7); hit(['bell'], .4, .82, 1, .001, { lp: 5000 }); },
+  lose: () => [523, 466, 392, 330].forEach((f, i) => note(f, .6, i * .21, i < 3 ? .22 : .7)),
+
+  // ---- Menus. All small wooden and plastic things, with a marimba for notes, tuned to C as the menu tune is, so any two may overlap.
+  /** Focus moves from one thing to another: a fingertip on wood. Quieter still while a key is held down. */
+  move: () => { if (!ctx) return; const gap = ctx.currentTime - moved; if (gap < .045) return; moved = ctx.currentTime; hit(TICK, gap < .2 ? .24 : .4, 0, 1, .06, { dry: true }); },
+  /** Back out of a screen: the button comes up, a step lower. */
+  menuBack: () => { hit(['let_go'], .34, 0, .92); hit(TAP, .28, .03, .8); },
+  /** Not yet: the latch is tried and holds. */
+  locked: () => { hit(['latch1'], .34); hit(DULL, .4, .05); hit(['latch1'], .22, .115, .9); hit(DULL, .34, .15, .85); },
+  /** A piece of toy track clicks into place: it touches, then snaps. */
+  track: () => { hit(TICK, .26, 0, .9); hit(TOY, .3, .06, 1.1); hit(PRESS, .26, .062, .95); },
+  /** The key turns, tick, tick, clunk, and two notes open up. */
+  unlock: () => { hit(TICK, .4); hit(TICK, .45, .08, .94); hit(['latch2'], .7, .18); hit(DULL, .35, .185); note(784, .4, .27, .12); note(1047, .45, .35, .4); chime(1047, .1, .35); },
+  /** A room lights up: a run up the bars, and a glint at the top. */
+  reveal: () => { quieten(1.1); hit(TAP, .25); run([523, 659, 784, 1047, 1319], .07, 0, .5); note(1047, .25, .37, .5); chime(1047, .16, .36); chime(1568, .13, .45); },
+  /** One of up to three stars: a stamp and a note. C, then E, then G, each a little bigger. */
+  star: (n: 1 | 2 | 3) => { const k = Math.min(3, Math.max(1, Math.round(n) || 1)), f = [1047, 1319, 1568][k - 1]; quieten(.8); hit(['thump'], .3 + k * .06, 0, 1.25); hit(TOY, .22, .002); note(f / 2, .4 + k * .06, .012, .45); note(f, .32 + k * .05, .015, .45); chime(f, .08 + k * .03, .015); if (k === 3) { note(1047, .3, .09, .5); chime(1047, .14, .12); } },
+  /** A big rubber stamp: down with all its weight, then the paper lets go. */
+  stamp: () => { quieten(.8); hit(['thump'], .85, 0, .95); hit(['slam1'], .22, .002, .9); hit(DULL, .45, .003, .85); hit(['paper'], .3, .16, .9, .05, { lp: 4000 }); },
+  /** The page turns between screens: a sheet lifts, sweeps past and lands. */
+  page: () => { hit(['paper'], .55, 0, .8, .05, { lp: 3200 }); hit(['paper'], .3, .07, .95, .05, { lp: 3800, rise: .04 }); hit(TAP, .14, .2, .8); },
+  /** A whole new house: the lock gives, a long run up, and the bars land together. */
+  house: () => { quieten(2.2); play.unlock(); run([392, 523, 659, 784, 1047, 1319], .08, .46, .42); hit(['thump'], .4, 1, 1.1); [392, 523, 784, 1047, 1319].forEach((f, i) => note(f, .42 - i * .03, 1 + i * .012)); chime(1047, .16, 1.01); chime(1568, .15, 1.1); },
+  /** 3, 2, 1 after a pause, stepping up; 0 is go. */
+  tick: (n: number) => { const f = n > 2 ? 523 : n > 1 ? 587 : n > 0 ? 659 : 1047; hit(TAP, .25, 0, .9, .01); note(f, .55, 0, n > 0 ? .3 : .6); if (n < 1) { note(523, .35, .003, .5); note(1568, .22, .02, .4); chime(1047, .14, .003); } },
+};
+let moved = -1;
+
+// ---- Vehicles -----------------------------------------------------------------------------------------------------
+/** A setting that is only sent to the audio thread when it has really changed. */
+interface Knob { p: AudioParam; v: number }
+const knob = (p: AudioParam, v: number): Knob => { p.value = v; return { p, v }; };
+function turn(k: Knob, x: number, tc: number, t: number) { if (Math.abs(x - k.v) > .002 + Math.abs(k.v) * .008 || (x === 0 && k.v !== 0)) { k.v = x; k.p.setTargetAtTime(x, t, tc); } }
+/** One looping recording. It starts the first time it is turned up, so sounds that never happen cost nothing. */
+interface Layer { name: LoopName; g: GainNode; vol: Knob; rate: number; src?: AudioBufferSourceNode; speed?: Knob; out: AudioNode }
+function layer(c: AudioContext, name: LoopName, out: AudioNode): Layer { const g = c.createGain(); g.connect(out); return { name, g, vol: knob(g.gain, 0), rate: 1, out }; }
+function spin(c: AudioContext, name: LoopName, at: AudioNode, rate = 1, from = Math.random()) {
+  const clip = bank.get(name); if (!clip) return; const s = c.createBufferSource(), L = LOOPS[name]; s.buffer = clip.buf; s.loop = true; s.loopStart = .1; s.loopEnd = .1 + L; s.playbackRate.value = rate; s.connect(at); s.start(0, .1 + from * L); return s;
+}
+function drive(l: Layer, vol: number, rate: number, t: number, tc = .06) {
+  if (!l.src) { if (vol < .002 || !ctx) return; l.src = spin(ctx, l.name, l.g, rate); if (!l.src) return; l.speed = knob(l.src.playbackRate, rate); }
+  turn(l.vol, vol < .002 ? 0 : vol, tc, t); if (vol >= .002) turn(l.speed!, rate, .05, t);
+}
+function drop(l: Layer, t: number, tc: number) { l.g.gain.setTargetAtTime(0, t, tc); const s = l.src; if (s) { s.onended = () => l.g.disconnect(); s.stop(t + tc * 7); } else l.g.disconnect(); }
+
+/** Wheels on each surface: the loop, its level, its speed, and a level that suits how noisy the thing is. */
+const ROLL: Record<SurfaceKind, { loop: LoopName; vol: number; rate: number }> = {
+  track: { loop: 'roll_track', vol: .5, rate: 1.05 }, table: { loop: 'roll_table', vol: .5, rate: .95 }, wood: { loop: 'roll_wood', vol: .6, rate: .85 }, metal: { loop: 'roll_metal', vol: .6, rate: 1 },
+  card: { loop: 'roll_card', vol: .62, rate: 1 }, book: { loop: 'roll_paper', vol: .45, rate: .95 }, cloth: { loop: 'roll_soft', vol: .5, rate: .85 }, felt: { loop: 'roll_felt', vol: .5, rate: 1 }, stone: { loop: 'roll_stone', vol: .5, rate: 1 },
+};
+interface Engine {
+  kind: EngineKind; out: GainNode; tone: BiquadFilterNode; bright: Knob; low: Layer; high: Layer; gears: Layer; prop: Layer; whir: Layer; rush: Layer; flutter: Layer; rustle: Layer; wind: Layer; skid: Layer; scrape: Layer; layers: Layer[];
+  roll?: Layer; on: Surface; since: number; v: number; t: number; load: number; dist: number; joint: number; rough: number; sliding: boolean; chirp: number;
+}
+let engine: Engine | undefined;
+
+/** Starts the vehicle's own sounds. Pass true for a propeller plane, 'paper' for a paper plane. */
+export function startEngine(which: boolean | EngineKind) {
+  stopEngine(); if (!ctx) return; const kind: EngineKind = which === true ? 'plane' : which === false ? 'car' : which, c = ctx, out = c.createGain(), tone = c.createBiquadFilter();
+  out.gain.value = 0; out.gain.setTargetAtTime(1.8, c.currentTime, .15); out.connect(ride); suspend(false); tone.type = 'lowpass'; tone.Q.value = .4; tone.connect(out); const bright = knob(tone.frequency, 1500);
+  const low = layer(c, 'motor_low', tone), high = layer(c, 'motor_high', tone), gears = layer(c, 'wheels_spin', tone), prop = layer(c, 'prop', tone), whir = layer(c, 'whir', tone), rush = layer(c, 'rush', tone), flutter = layer(c, 'flutter', out), rustle = layer(c, 'rustle', out), wind = layer(c, 'wind', out), skid = layer(c, 'skid', out), scrape = layer(c, 'scrape', out);
+  engine = { kind, out, tone, bright, low, high, gears, prop, whir, rush, flutter, rustle, wind, skid, scrape, layers: [low, high, gears, prop, whir, rush, flutter, rustle, wind, skid, scrape], on: 'none', since: 0, v: 0, t: c.currentTime, load: 0, dist: 0, joint: NaN, rough: 5, sliding: false, chirp: 0 };
+}
+export function engineTick(v: number, top: number, boosting: boolean, skid: number, air: boolean, ride: Ride = {}) {
+  if (!ctx || !engine) return; const e = engine, t = ctx.currentTime, dt = Math.min(.1, Math.max(.001, t - e.t)), sp = Math.abs(v), k = Math.min(1.35, sp / top), car = e.kind === 'car';
+  e.load += ((ride.load ?? Math.min(1, Math.max(0, (sp - e.v) / dt / 22))) - e.load) * Math.min(1, dt * 7); e.v = sp; e.t = t;
+  const go = Math.min(1, k * 8), push = 1 + e.load * .5 + (boosting ? .35 : 0), dive = Math.max(-1, Math.min(1, ride.dive ?? 0)), turning = Math.min(1, Math.max(skid, Math.abs(ride.turn ?? 0)));
+  if (car) {
+    // Two motors take over from each other with speed, with the gears of a real RC car on top. Wheels spinning free in the air let it race.
+    const m = Math.min(1, Math.max(0, (k - .25) / .6)), free = (boosting ? 1.12 : 1) * (air ? 1.18 : 1) * (1 - e.load * .05);
+    drive(e.low, (.09 + .23 * go) * Math.cos(m * 1.35) * push, (.42 + .62 * k) * free, t); drive(e.high, .27 * go * Math.sin(m * Math.PI / 2) * push, (.42 + .4 * k) * free, t); drive(e.gears, (.06 + .2 * k) * go * push, (.5 + .5 * k) * free, t);
+    turn(e.bright, 1300 + k * 2400 + e.load * 500 + (boosting ? 1200 : 0), .08, t);
+    drive(e.wind, .2 * k * k + (boosting ? .12 : 0), .75 + .75 * k, t, .1);
+  } else if (e.kind === 'plane') {
+    // One smooth hum, with a small motor tuned to it and always at the same speed so the two never beat, and air that grows with speed.
+    // The note climbs in a dive and sags in a climb. Boost brings in the motor, the air and the brighter end of the hum.
+    const note = (.7 + .36 * k + .16 * dive) * (boosting ? 1.1 : 1) * (1 - e.load * .03), fast = k * k;
+    drive(e.prop, (.24 + .23 * k) * push, note, t, .08); drive(e.whir, (.06 + .13 * k + (boosting ? .16 : 0)) * push, note, t, .1);
+    drive(e.rush, .06 + .32 * fast + Math.max(0, dive) * .12 * k + turning * .06 * k + (boosting ? .14 : 0), .75 + .3 * k + .15 * dive, t, .12); turn(e.bright, 1500 + k * 2400 + Math.max(0, dive) * 800 + (boosting ? 1600 : 0), .1, t);
+  } else {
+    // No motor: air over folded paper, a soft rustle, and edges that flutter when it turns tightly or is about to drop.
+    const stall = Math.min(1, ride.stall ?? Math.max(0, 1 - k / .5)) * go, shake = Math.min(1, Math.max(0, turning * 1.3 - .4) + stall);
+    drive(e.wind, .5 * k * k + (boosting ? .15 : 0), .75 + .6 * k + .2 * dive, t, .12); drive(e.rush, (.04 + .22 * k * k + Math.max(0, dive) * .1) * go + (boosting ? .12 : 0), .65 + .35 * k + .15 * dive, t, .12);
+    drive(e.rustle, (.05 + .07 * k + turning * .06) * go, .85 + .2 * k, t, .1); drive(e.flutter, shake * (.2 + .22 * k), .8 + .35 * k + .1 * turning, t, .08); turn(e.bright, 1800 + k * 2600 + Math.max(0, dive) * 800, .1, t);
+  }
+  // Rolling: each surface has its own recording, crossfaded, with a knock from each axle as it changes.
+  const on = car && !air ? ride.surface ?? 'track' : 'none';
+  if (on !== e.on && t - e.since > .05) {
+    if (e.roll) drop(e.roll, t, .035); e.roll = on === 'none' ? undefined : layer(ctx, ROLL[on].loop, e.out);
+    if (on !== 'none' && e.on !== 'none' && sp > 4) { const p = .22 + Math.min(1, k) * .4; touch(on, p); touch(on, p * .7, 2 / Math.max(12, sp), 1.06); }
+    e.on = on; e.since = t;
+  }
+  if (e.roll && e.on !== 'none') { const r = ROLL[e.on]; drive(e.roll, r.vol * Math.min(1, k * 1.1) * go, r.rate * (.55 + .6 * k), t, .04); }
+  const slide = car && !air ? Math.min(1, skid) : 0; drive(e.skid, slide * .4 * Math.min(1, k * 2), .85 + .2 * k + slide * .1, t, .05); drive(e.scrape, Math.min(1, ride.scrape ?? 0) * (.16 + k * .24), .6 + k * .2, t, .03);
+  const sliding = slide > (e.sliding ? .2 : .4); if (sliding && !e.sliding && sp > 8 && t - e.chirp > .6) { hit(['chirp1', 'chirp2', 'chirp3'], .3 + .2 * slide, 0, .9); e.chirp = t; } e.sliding = sliding;
+  // Wheels over the gaps between track pieces: front axle, then back.
+  e.dist += sp * dt; const j = Math.floor((ride.s ?? e.dist) / 30);
+  if (j !== e.joint) { if (on === 'track' && sp > 5 && e.joint === e.joint) { const p = .26 + k * .34; hit(JOINT, p); hit(JOINT, p * .75, 2 / Math.max(12, sp), 1.05); } e.joint = j; }
+  // Table boards and crumbs give bare wood an uneven rattle.
+  if ((on === 'table' || on === 'wood') && sp > 6 && (e.rough -= dt * sp) < 0) { e.rough = 6 + Math.random() * 16; hit(JOINT, .12 + k * .16, 0, .55 + Math.random() * .2); }
+}
+export function stopEngine() {
+  stopRoom(); if (!engine || !ctx) return; const e = engine, t = ctx.currentTime; engine = undefined; e.out.gain.cancelScheduledValues(t); e.out.gain.setTargetAtTime(0, t, .08);
+  for (const l of e.layers) drop(l, t, .08); if (e.roll) drop(e.roll, t, .08); setTimeout(() => { e.tone.disconnect(); e.out.disconnect(); }, 900);
+}
+
+// ---- Rooms and music ----------------------------------------------------------------------------------------------
+interface Bed { g: GainNode; src?: AudioBufferSourceNode; lp?: BiquadFilterNode }
+/** `clear` is when the last tune will have died away: the next one only starts to rise then, so two are never heard together. */
+let room: Bed | undefined, tune: Bed | undefined, clear = 0;
+/** Fades a loop in once it has loaded, unless it has been stopped by then. */
+function bed(name: LoopName, vol: number, rise: number, out: AudioNode, still: (b: Bed) => boolean, lp?: BiquadFilterNode, rate?: number): Bed {
+  const c = ctx!, b: Bed = { g: c.createGain(), lp }; b.g.gain.value = 0; if (lp) b.g.connect(lp).connect(out); else b.g.connect(out);
+  void load(name).then(() => { if (!still(b)) return; b.src = rate ? spin(c, name, b.g, rate, 0) : spin(c, name, b.g); b.g.gain.setTargetAtTime(vol, b === room ? c.currentTime : Math.max(c.currentTime, clear), rise); if (b === tune) lift(); }); return b;
+}
+function fade(b: Bed | undefined, tc: number) { if (!b || !ctx) return; const t = ctx.currentTime; b.g.gain.cancelScheduledValues(t); b.g.gain.setTargetAtTime(0, t, tc); const end = () => { b.g.disconnect(); b.lp?.disconnect(); }; if (b.src) { b.src.onended = end; b.src.stop(t + tc * 7); } else end(); }
+
+const endTune = (b: Bed | undefined, tc: number) => { if (b?.src) clear = Math.max(clear, ctx!.currentTime + tc * 4); fade(b, tc); };
+
+/** The house itself. Kitchen: old fridge, wall clock, faint birds. Cosy: an old clock. Attic: rain on the roof, a creak. Garden: blackbird. Seaside: waves and gulls. Games: a humming light, a far-off bell. Each has its own tune. */
+export type Mood = 'kitchen' | 'cosy' | 'attic' | 'garden' | 'seaside' | 'games';
+export function startRoom(which: Mood) { stopRoom(); if (ctx) room = bed(`room_${which}`, 1, .8, air, b => b === room); }
+export function stopRoom() { fade(room, .15); room = undefined; }
+
+/** The menus' own tune: the seaside one played softly, as if in the next room. Slowed from D to C, the key of the menu sounds, with the deep bass and the bright top taken off. */
+const MENU_TUNE = { name: 'music_seaside', vol: .12, hp: 130, lp: 1300, rate: 2 ** (-2 / 12) } as const; let wanted = false, theme: Bed | undefined;
+/** Say true on every menu screen: it plays on without a break from one to the next, waits for the first press if need be, and stops by itself when a race's music starts. */
+export function menuMusic(on: boolean) { wanted = on; if (on) { if (ctx) glide(score, 1, .12); menu(); } else { endTune(theme, .12); theme = undefined; } }
+function menu() {
+  if (!ctx || !wanted || theme) return; stopMusic(); const c = ctx, [hp, lp] = (['highpass', 'lowpass'] as const).map(type => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = MENU_TUNE[type === 'highpass' ? 'hp' : 'lp']; f.Q.value = .3; return f; }); lp.connect(music);
+  theme = bed(MENU_TUNE.name, MENU_TUNE.vol, .7, lp, b => b === theme, hp, MENU_TUNE.rate);
+}
+/** The menu tune makes way for a moment. */
+function quieten(sec: number) { if (!ctx || !theme?.src) return; const g = theme.g.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(MENU_TUNE.vol * .4, t, .06); g.setTargetAtTime(MENU_TUNE.vol, t + sec, .35); }
+
+const TUNE = .17; let lead = false;
+/** The last lap opens the music up and takes it a little louder and faster. */
+function lift() { if (!ctx || !tune?.src) return; const t = ctx.currentTime; tune.g.gain.setTargetAtTime(lead ? TUNE * 1.3 : TUNE, Math.max(t, clear), .5); tune.lp?.frequency.setTargetAtTime(lead ? 11000 : 2600, t, .5); tune.src.playbackRate.setTargetAtTime(lead ? 1.06 : 1, t, .4); }
+export const mood = { get lead() { return lead; }, set lead(on: boolean) { if (on !== lead) { lead = on; lift(); } } };
+export function startMusic(which: Mood) {
+  menuMusic(false); stopMusic(); if (!ctx) return; startRoom(which); lead = false; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = .3;
+  tune = bed(`music_${which}`, TUNE, .5, score, b => b === tune, lp);
+}
+export function stopMusic() { endTune(tune, .2); tune = undefined; }

@@ -3,3 +3,9 @@ node_modules/
 dist/
 .claude/
 *.blend1
+# Reference art belongs to its artists: keep it out of the public repo
+game astetics/
+tracks/
+vechicle design/
+tools/.cache/
+__pycache__/

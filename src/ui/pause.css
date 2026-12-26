@@ -1,0 +1,45 @@
+/* The race stands still, darkened from the left, with a plain menu on it. */
+.pause { position: absolute; inset: 0; pointer-events: auto; overflow: hidden; }
+.pause:not(.counting)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #120a14eb 0, #120a14b8 38%, #120a144d 72%, #120a1433); } .pause.reading::before { background: #120a14d9 !important; }
+body:has(.pause:not(.counting)) :is(.hud, #touch) { visibility: hidden; opacity: 0; } body:has(.pause:not(.counting)) #touch * { pointer-events: none; }
+
+.pause .side { position: absolute; inset: 0; padding: max(5vh, var(--edge-y)) max(4.500vw, var(--edge-x)); display: grid; align-items: center; justify-items: start; } .pause .main { display: flex; flex-direction: column; align-items: flex-start; }
+.pause .main .word { font-size: min(9vw, 18vh); margin-bottom: 4.500vh; }
+.pause .btn .glyph { font-size: .55em; margin-left: .5em; }
+.pause ul { list-style: none; padding: 0; margin-top: 2.400vh; display: grid; justify-items: start; }
+.pause .row, .pause .sure { display: flex; align-items: center; gap: .75em; min-height: min(8vh, 62px); padding: 0 .5em 0 .2em; font: 900 clamp(19px, max(1.9vw, 3vh), 30px)/1 var(--display); white-space: nowrap; }
+.pause .row { transition: transform .12s var(--out), color .12s; } .pause .row .ico { font-size: 1.05em; color: var(--dim); transition: color .12s; }
+.pause .row:focus-visible { outline-offset: 0; border-radius: 3px; } .by-key .pause .row:focus-visible, .by-key .pause .row:focus-visible .ico { color: var(--yellow); }
+@media (hover: hover) { .pause .row:hover { color: var(--yellow); transform: translateX(6px); } .pause .row:hover .ico { color: var(--yellow); } }
+.pause .sure { gap: 10px; font-size: clamp(17px, 1.7vw, 24px); } .pause .sure span { margin-right: 6px; } .pause .sure button { min-width: 56px; min-height: 44px; padding: 0 12px; border-radius: 3px; background: var(--glass); } .pause .sure .yes { background: #c9182b; }
+@media (hover: hover) { .pause .sure button:hover { background: var(--white); color: var(--ink); } }
+
+/* how the race stands */
+.pause .stand { position: absolute; right: max(3.4vw, var(--edge-x)); bottom: 5vh; display: flex; align-items: center; gap: 28px; padding: 20px 28px; }
+.pause .at { font: 900 76px/.8 var(--display); font-variant-numeric: proportional-nums; transform: skewX(-7deg); display: flex; align-items: flex-start; } .pause .at i { font-size: .36em; font-style: normal; line-height: .9; margin-left: .1em; }
+.pause .stand h3 { font: 900 21px/1 var(--display); margin-bottom: 11px; }
+.pause dl { display: flex; gap: 24px; font-size: 18px; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; } .pause dt { font-size: 14px; color: var(--dim); } .pause dd { margin: 0; }
+.pause .stand p { text-align: center; display: grid; gap: 7px; justify-items: center; font-size: 14px; white-space: nowrap; color: var(--dim); } .pause .cup { font-size: 38px; }
+
+.pause .board { position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%); width: min(80vw, 125vh); padding: 4vh 4vw; } .pause .board .ctl { max-height: 54vh; }
+.pause .how { position: absolute; inset: max(5vh, var(--edge-y)) max(4.500vw, var(--edge-x)); display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; } .pause .how[hidden] { display: none; } .pause .how .word { font-size: min(5.500vw, 11vh); }
+
+/* back in: nothing left but the count */
+.pause.counting button { position: absolute; inset: 0; width: 100%; outline: 0; }
+.pause .digit { position: absolute; left: 0; right: 0; top: 18%; text-align: center; font: 900 min(46vh, 56vw)/1 var(--display); font-variant-numeric: proportional-nums; color: var(--white); text-shadow: 0 0 .25em #120a1480; pointer-events: none; animation: pause-digit .4s var(--out) both; }
+@keyframes pause-digit { from { transform: skewX(-7deg) scale(1.4); opacity: 0; } to { transform: skewX(-7deg); opacity: 1; } }
+.pause.enter::before { animation: pause-in .2s; } .pause.enter .side, .pause.enter .stand { animation: pause-in .28s var(--out); } @keyframes pause-in { from { opacity: 0; } }
+
+@media (max-width: 1100px) and (orientation: landscape) { .pause .stand { gap: 18px; padding: 14px 20px; } .pause dl { gap: 16px; } .pause .at { font-size: 56px; } }
+@media (max-height: 460px) and (orientation: landscape) {
+  .pause .main .word { font-size: 14vh; margin-bottom: 12px; } .pause ul { margin-top: 8px; } .pause .row, .pause .sure { min-height: 44px; font-size: 17px; }
+  .pause .stand { padding: 11px 16px; gap: 14px; bottom: 16px; } .pause .at { font-size: 44px; } .pause .stand h3 { font-size: 16px; margin-bottom: 6px; } .pause dl { font-size: 14px; gap: 12px; } .pause .stand p { font-size: 13px; } .pause .cup { font-size: 26px; }
+  .pause .board { padding: 10px 3vw; top: 50%; left: auto; right: var(--edge-x); transform: translateY(-50%); width: 68vw; } .pause .board .ctl { max-height: 80vh; } .pause .how .word { font-size: 9vh; }
+}
+@media (orientation: portrait) {
+  .pause:not(.counting)::before { background: linear-gradient(0deg, #120a14f2 0, #120a14cc 52%, #120a1466 80%); }
+  .pause .side { align-items: end; } .pause .main .word { font-size: min(18vw, 11vh); margin-bottom: 3vh; } .pause .row, .pause .sure { min-height: 54px; font-size: 22px; }
+  .pause .stand { inset: max(3vh, var(--edge-y)) var(--edge-x) auto; flex-wrap: wrap; gap: 14px 20px; padding: 18px 20px; } .pause .at { font-size: 62px; } .pause dl { gap: 18px; font-size: 16px; } .pause .stand p { flex-basis: 100%; display: flex; align-items: center; gap: 12px; font-size: 15px; } .pause .stand p br { display: none; } .pause .cup { font-size: 30px; }
+  .pause .board { width: calc(100vw - 2 * var(--edge-x)); padding: 18px; } .pause .how .word { font-size: 13vw; }
+}
+@media (prefers-reduced-motion: reduce) { .pause .digit { animation: none; } .pause .row { transition: none; } }
