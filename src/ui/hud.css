@@ -66,6 +66,8 @@
 .pop { position: absolute; left: 50%; top: 19%; font: 900 clamp(26px, 3.6vw, 48px)/1 var(--display); color: var(--c, var(--yellow)); -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; white-space: nowrap; animation: popup .85s ease-out both; }
 @keyframes popup { 0% { transform: translate(-50%, 0) skew(-10deg) rotate(-4deg) scale(1.7); opacity: 0; } 16% { transform: translate(-50%, 0) skew(-10deg) rotate(-4deg) scale(1); opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(-50%, -34px) skew(-10deg) rotate(-4deg); opacity: 0; } }
 .pop.big { top: 30%; font-size: clamp(72px, 15vw, 200px); }
+/* in the air the first ring is right there: count above it, and be gone at once */
+.flying .pop.big { top: max(5%, 28px); font-size: clamp(52px, 8.500vw, 112px); } .flying .pop.go { animation-duration: .55s; }
 .pop.flag { color: var(--yellow); animation-duration: 1.45s; font-size: clamp(30px, 4.4vw, 60px); }
 .pop.flag::before, .pop.flag::after { content: ""; position: absolute; top: .12em; width: 1.6em; height: .8em; border: 3px solid var(--ink); background: repeating-conic-gradient(var(--ink) 0 25%, var(--white) 0 50%) 0 0 / .4em .4em; } .pop.flag::before { right: calc(100% + .3em); } .pop.flag::after { left: calc(100% + .3em); }
 .turn { display: none; }
@@ -104,7 +106,7 @@
 .is-touch .call svg { width: 46px; height: 46px; } .is-touch .call b { font-size: 44px; } .is-touch .call span { font-size: 15px; } .is-touch .say { font-size: 16px; } .is-touch .tools .glyph { display: none; }
 @media (max-width: 720px) and (orientation: portrait) {
   .hud .call, .hud .warn { top: calc(var(--pt) + 150px); } .is-touch .hud .turn { display: block; left: 50%; top: calc(var(--pt) + 150px); width: max-content; translate: -50% 0; font-size: 15px; animation: gone 3.500s forwards; }
-  .hud .say { position: fixed; right: auto; left: 50%; top: calc(var(--pt) + 262px); height: 44px; translate: -50% 0; } .hud .pop:not(.big) { top: calc(var(--pt) + 214px); }
+  .hud .say { position: fixed; right: auto; left: 50%; top: calc(var(--pt) + 262px); height: 44px; translate: -50% 0; } .hud .pop:not(.big) { top: calc(var(--pt) + 214px); } .hud.flying .pop.big { top: calc(var(--pt) + 196px); }
 }
 @keyframes gone { 85% { opacity: 1; } to { opacity: 0; visibility: hidden; } }
 @media (max-width: 1100px) { .place { font-size: 68px; } .speed { font-size: 50px; } }

@@ -41,8 +41,8 @@ def jet(v, c, r, L, shell=STEEL, lip=COPPER, mirror=True):
     """A plain exhaust for the smaller pipes, a third of the triangles of v.nozzle."""
     v.lathe(c, "-y", [(r * .8, -L * .9), (r * .94, -L * .3), (r, L * .2), (r, L)], shell, seg=16, mirror=mirror, ends=False)
     v.lathe(c, "-y", [(r, L * .94), (r * 1.08, L), (r * 1.08, L * 1.18), (r * .88, L * 1.24)], lip, seg=16, mirror=mirror, ends=False)
-    v.lathe(c, "-y", [(r * .88, L * 1.24), (r * .7, L * .3), (0, L * .3)][::-1], SOOT, seg=16, mirror=mirror, ends=False)
-    with v.on("glow"): v.lathe(c, "-y", [(r * .66, L * .33), (r * .3, L * .36)], STEEL, seg=14, mirror=mirror, ends=False)
+    v.lathe(c, "-y", [(r * .88, L * 1.24), (r * .7, L * .3), (0, L * .3)], SOOT, seg=16, mirror=mirror, ends=False, wound=True)
+    with v.on("glow"): v.lathe(c, "-y", [(r * .66, L * .33), (r * .3, L * .36)], STEEL, seg=14, mirror=mirror, ends=False, wound=True)
 
 
 def disc(x, y, r, n=18, sy=1): return [(x + math.cos(i / n * 2 * math.pi) * r, y + math.sin(i / n * 2 * math.pi) * r * sy) for i in range(n)]
@@ -53,7 +53,7 @@ def puddle():
     v = Vehicle("puddle", 21); v.glow = "#ffc21f"
     v.loft([(1.42, .33, .24, .84, .8, .75), (1.0, .43, .14, .92, .74, .7), (.3, .47, .1, .96, .7, .7), (-.5, .40, .14, .9, .66, .7), (-1.3, .2, .34, .76, .6, .75), (-2.05, .07, .5, .68, .7, .8)], SCARLET, sub=3)
     # motor: a cowl ring, seven finned pots behind it
-    v.lathe((0, 1.5, .54), "y", [(.37, -.16), (.43, -.12), (.45, .04), (.43, .15), (.385, .19), (.35, .15), (.34, 0)], SNOW, seg=26, ends=False); v.lathe((0, 1.5, .54), "y", [(.44, -.1), (.458, -.09), (.462, -.03), (.452, -.02)], SCARLET, seg=26, ends=False); v.lathe((0, 1.42, .54), "y", [(.36, -.04), (.35, .02), (.2, .1), (.17, .22), (0, .24)], GUN, seg=20)
+    v.lathe((0, 1.5, .54), "y", [(.37, -.16), (.43, -.12), (.45, .04), (.43, .15), (.385, .19), (.35, .15), (.34, -.07)], SNOW, seg=26, ends=False); v.lathe((0, 1.5, .54), "y", [(.44, -.1), (.458, -.09), (.462, -.03), (.452, -.02)], SCARLET, seg=26, ends=False); v.lathe((0, 1.42, .54), "y", [(.36, -.04), (.35, .02), (.2, .1), (.17, .22), (0, .24)], GUN, seg=20)
     for i in range(7):
         m = at(0, 1.55, .54) @ rot("Y", i * 360 / 7 + 13)
         v.lathe((0, 0, .1), "z", [(.05, .03), (.076, .05), (.052, .08), (.076, .11), (.052, .14), (.072, .19), (0, .22)], ("#9aa0a8", .34, 1, 0), seg=8, m=m); v.rod((.055, .07, .15), "z", .012, .17, CHROME, seg=5, bev=0, m=m)
@@ -114,7 +114,7 @@ def biscuit():
         foot, head = Vector((.27, (.62, .06)[f], .22)), Vector((.3, (.98, .4)[f], 1.19)); v.pipe([tuple(Vector((.24, (.75, .25)[f], .62))), tuple(head)], .024, DARKWOOD, mirror=True)
         for a, b in ((foot, posts[1.0, f][1]), (head, posts[1.0, f][0]), (posts[1.0, f][0], posts[1.8, f][1]), (posts[1.0, f][1], posts[1.8, f][0])): v.pipe([tuple(a), tuple(b)], .010, TWINE, seg=4, sub=1, mirror=True)
     # open cockpit with somebody in it
-    v.lathe((0, -.1, .655), "z", [(.2, 0), (.215, .03), (.19, .05), (.165, .03), (.16, -.02)], SEAT, seg=20, ends=False); v.lathe((0, -.1, .64), "z", [(.165, .01), (0, .012)], SOOT, seg=16, ends=False)
+    v.lathe((0, -.1, .655), "z", [(.2, 0), (.215, .03), (.19, .05), (.165, .03), (.16, -.02)], SEAT, seg=20, ends=False); v.lathe((0, -.1, .64), "z", [(.165, .01), (0, .012)], SOOT, seg=16, ends=False, wound=True)
     v.lathe((0, -.12, .87), "z", [(.05, -.2), (.13, -.13), (.105, -.1), (.125, -.03), (.128, .02), (.1, .09), (.05, .125), (0, .13)], ("#7a4a22", .6, 0, .2), seg=16); v.lathe((.05, 0, .89), "y", [(.045, -.02), (.05, .01), (.035, .018), (0, .018)], CHROME, seg=12, mirror=True); v.lathe((0, -.12, .89), "z", [(.127, -.018), (.133, -.01), (.133, .01), (.127, .018)], RUBBER, seg=16, ends=False)
     v.pipe([(.1, -.2, .74), (0, -.26, .73), (-.06, -.42, .8), (-.03, -.62, .77), (-.1, -.8, .82)], .035, RED, seg=6, sub=2)
     with v.on("glass"): v.slab([(-.17, 0), (.17, 0), (.12, .17), (-.12, .17)], -.008, .008, PLASTIC, m=at(0, .14, .66) @ rot("X", 62))
@@ -124,7 +124,7 @@ def biscuit():
     # the biscuit: crimped edge, pricked with a fork, iced on both sides
     c, R = (-1.92, .92), .43; v.slab([(c[0] + math.cos(i / 40 * 2 * math.pi) * R * (1 + .04 * math.cos(i * math.pi / 2)), c[1] + math.sin(i / 40 * 2 * math.pi) * R * (1 + .04 * math.cos(i * math.pi / 2))) for i in range(40)], -.055, .055, BAKED, plane="yz", bev=.03)
     v.lathe((.048, c[0], c[1]), "x", [(.335, 0), (.33, .012), (.31, .018), (0, .02)], paint("#e3ab5e", .62, 0), seg=20, mirror=True); v.slab([(-2.1, .42), (-1.3, .5), (-1.62, .66), (-2.02, .62)], -.035, .035, VARNISH, plane="yz")
-    for i in range(10): a = i / 10 * 2 * math.pi; v.lathe((.066, c[0] + math.cos(a) * .25, c[1] + math.sin(a) * .25), "x", [(.024, .004), (0, .003)], ("#6b3c14", .8, 0, 0), seg=8, mirror=True, ends=False)
+    for i in range(10): a = i / 10 * 2 * math.pi; v.lathe((.066, c[0] + math.cos(a) * .25, c[1] + math.sin(a) * .25), "x", [(.024, .004), (0, .005)], ("#6b3c14", .8, 0, 0), seg=8, mirror=True, ends=False, wound=True)
     t = v.wing(round_tip(.05, .92, -1.45, -1.95, .2), .5, .06, CLOTH, bev=.025); v.slab([(.1, -1.97), (.8, -1.97), (.76, -2.12), (.1, -2.12)], -.016, .016, VARNISH, m=t, mirror=True); v.rod((.43, -1.45, .5), "x", .036, .74, DARKWOOD, seg=8, mirror=True);
     # fireworks tied to the sides
     v.lathe((.42, -.55, .36), "y", [(.115, -.5), (.12, -.49), (.12, .38), (.135, .39), (.075, .56), (0, .7)], RED, seg=18, mirror=True)

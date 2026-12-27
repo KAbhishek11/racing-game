@@ -11,7 +11,6 @@ body[data-screen="title"] .backdrop img { filter: blur(9px) brightness(.9); tran
 :is(.h-row, .h-goal, .h-race)::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 3px; background: var(--glass); transition: background .14s; }
 :is(.h-row, .h-goal, .h-race):active { transform: scale(.97); } :is(.h-row, .h-goal, .h-race):focus-visible { outline: 0; } :is(.h-row, .h-goal, .h-race):focus-visible::before { outline: 4px solid var(--cyan); outline-offset: 3px; }
 @media (hover: hover) { :is(.h-row, .h-goal, .h-race):hover::before { background: #2b1f30e0; } }
-.h-new { position: absolute; right: -9px; top: -9px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--yellow); color: var(--ink); font: 900 15px/1 var(--display); box-shadow: 0 2px 6px #0007; }
 
 .h-side { grid-area: side; justify-self: start; align-self: start; display: grid; gap: 8px; margin-top: clamp(6px, 2.4vh, 26px); padding-left: 3px; }
 .h-row { gap: .7em; white-space: nowrap; width: clamp(190px, 17vw, 340px); min-height: clamp(38px, 6vh, 66px); padding: 0 1em; font: 900 clamp(16px, 1.35vw, 27px)/1 var(--display); } .h-row em { margin-left: auto; font: 700 .82em/1 var(--hud); font-style: normal; color: var(--dim); }
@@ -27,7 +26,7 @@ body[data-screen="title"] .backdrop img { filter: blur(9px) brightness(.9); tran
 .h-go .btn { min-height: clamp(62px, 10vh, 88px); } .h-go .go { min-width: clamp(190px, 17vw, 270px); font-size: clamp(30px, 3vw, 48px); padding-block: 0; } .h-go .go .ico { font-size: .72em; } .h-go .btn.alt { padding-inline: 1.2em; }
 
 /* The name, also on the very first loading screen. */
-.wordmark { display: block; } .wordmark svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 .3vh 1.2vh #0a060c80); }
+.wordmark { display: block; width: 100%; height: auto; user-select: none; }
 .load.boot .wordmark { transform: none; width: min(56vw, 84vh); }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -27,18 +27,18 @@ class Car(Vehicle):
         self.lathe((0, 0, 0), "z", prof + [(r * .5, L * .84), (r * .45, L)], color, seg=6, m=m, mirror=mirror, ends=False)
 
     def nozzle(self, c, r, length, shell=STEEL, mirror=True, seg=14):
-        L = length / 2; deep = -L * .55; go = lambda prof, mat, n=seg: self.lathe(c, "-y", prof, mat, seg=n, mirror=mirror, ends=False)
+        L = length / 2; deep = -L * .55; go = lambda prof, mat, n=seg, **k: self.lathe(c, "-y", prof, mat, seg=n, mirror=mirror, ends=False, **k)
         go([(r * .7, -L), (r * .87, -L * .82), (r * .9, L * .2), (r, L * .96)], shell); go([(r, L * .96), (r * 1.06, L * 1.02), (r * 1.06, L * 1.24), (r * .9, L * 1.28)], COPPER)
-        go([(0, deep), (r * .62, deep), (r * .9, L * 1.28)], SOOT); go([(r * .26, deep), (0, L * .75)], GUN, 8)
-        with self.on("glow"): go([(r * .6, deep + .012), (r * .27, deep + .02)], STEEL)
+        go([(r * .9, L * 1.28), (r * .62, deep), (0, deep)], SOOT, wound=True); go([(r * .26, deep), (0, L * .75)], GUN, 8)
+        with self.on("glow"): go([(r * .6, deep + .012), (r * .27, deep + .02)], STEEL, wound=True)
 
     def wheels(self, xf, yf, rf, wf, xr, yr, rr, wr, hub, body=.4, spokes=5, spring=RED, front=None, seg=24):
         """front: half width of the body at the front axle, where it differs from the back."""
         self.hub, self.rr, self.wr = hub, rr, wr; r, w = rr, wr; h = w / 2; c = tuple(WHEEL_AT); q = lambda *p: [(a * r, b * h) for a, b in p]
         with self.on("wheel"):
             self.lathe(c, "x", q((.70, -.86), (.80, -.98), (.985, -.62), (.995, 0), (.985, .62), (.80, .98), (.70, .86)), ("tyre",) + RUBBER, seg=seg, ends=False)
-            self.lathe(c, "x", q((.71, -.9), (.71, .84), (.73, .92), (.68, .95), (.64, .82), (.58, .02)), hub, seg=seg, ends=False)
-            self.lathe(c, "x", q((.70, -.6), (0, -.7)), PLASTIC, seg=10, ends=False); self.lathe(c, "x", q((.60, .04), (0, .04)), PLASTIC, seg=14, ends=False)
+            self.lathe(c, "x", q((.66, -.6), (.71, -.9), (.71, .84), (.73, .92), (.68, .95), (.64, .82), (.58, .02)), hub, seg=seg, ends=False)
+            self.lathe(c, "x", q((0, -.7), (.70, -.6)), PLASTIC, seg=10, ends=False, wound=True); self.lathe(c, "x", q((.60, .04), (0, .04)), PLASTIC, seg=14, ends=False, wound=True)
             for i in range(spokes):
                 for s in (-1, 1): self.box((h * .52, s * r * .07, r * .42), (h * .34, r * .075, r * .54), hub, r=("X", s * 9), m=Matrix.Translation(WHEEL_AT) @ rot("X", i * 360 / spokes), bev=0)
             self.lathe(c, "x", q((.21, .1), (.21, .66), (.09, .8), (.07, .97), (0, 1.0)), GUN, seg=8, ends=False)
@@ -82,7 +82,7 @@ def knobs(v, n, r, w, size):
 
 def lamp(v, c, r, mirror=True):
     v.lathe(c, "y", [(0, -r * .9), (r * .95, -r * .45), (r, r * .3), (r * .86, r * .3)], CHROME, seg=11, mirror=mirror, ends=False)
-    v.lathe(c, "y", [(r * .86, r * .1), (0, r * .4)], LENS, seg=11, mirror=mirror, ends=False)
+    v.lathe(c, "y", [(r * .86, r * .3), (0, r * .5)], LENS, seg=11, mirror=mirror, ends=False, wound=True)
 
 
 # ----------------------------------------------------------------
@@ -92,10 +92,10 @@ def mudpup():
     # ladder frame and the muddy skirt
     for y in (.95, -1.0): v.box((0, y, .54), (.7, .09, .08), GUN, bev=0)
     v.box((.3, 0, .55), (.09, 2.45, .1), PLASTIC, bev=0, mirror=True)
-    v.loft([(1.2, .40, .62, .76, .97, .92), (.4, .5, .60, .78, .97, .92), (-.5, .5, .60, .78, .97, .92), (-1.24, .42, .64, .78, .97, .92)], MUD, sub=1, bev=.02)
+    v.loft([(1.2, .37, .62, .76, .97, .92), (.75, .38, .61, .77, .97, .92), (.3, .41, .60, .78, .97, .92), (.1, .5, .60, .78, .97, .92), (-.5, .5, .60, .78, .97, .92), (-1.24, .42, .64, .78, .97, .92)], MUD, sub=1, bev=.02)
     v.box((0, .62, .5), (.3, .34, .22), GUN); v.lathe((0, -.6, .46), "z", [(0, -.16), (.15, -.1), (.15, .1), (0, .16)], GUN, seg=10)
     # hood with a snub nose, cab, open bed
-    v.loft([(1.34, .36, .80, 1.0, .8, .95), (1.18, .46, .75, 1.09, .8, .95), (.72, .5, .75, 1.14, .82, .95), (.3, .5, .75, 1.17, .85, .95)], LIME, sub=1)
+    v.loft([(1.34, .36, .80, 1.0, .8, .95), (1.18, .46, .75, 1.09, .8, .86), (.72, .5, .75, 1.14, .82, .8), (.3, .5, .75, 1.17, .85, .84)], LIME, sub=1)
     v.loft([(.36, .5, .75, 1.13, .9, .95), (-.36, .52, .75, 1.13, .9, .95)], LIME, sub=1)
     v.cockpit([(.5, .33, 1.08, 1.17, .85, 1), (.22, .41, 1.08, 1.48, .74, 1), (-.24, .41, 1.08, 1.52, .76, 1), (-.4, .40, 1.08, 1.46, .8, 1)], LIME, (.4, .2, -.36), ORANGE, .42, 1.2)
     v.slab([(-.33, -.4), (.33, -.4), (.32, .22), (-.32, .22)], 1.5, 1.57, SHELL, bev=.03)
@@ -112,7 +112,7 @@ def mudpup():
     # roll cage, lamps on the hoop, spare tyre in the bed
     v.pipe([(-.46, -.52, .85), (-.45, -.52, 1.42), (-.34, -.52, 1.6), (.34, -.52, 1.6), (.45, -.52, 1.42), (.46, -.52, .85)], .036, CHROME, sub=2, seg=7)
     v.pipe([(.4, -.52, 1.52), (.42, -.9, 1.36), (.44, -1.22, 1.08)], .03, CHROME, mirror=True, seg=6, sub=2); v.pipe([(-.42, -.88, 1.37), (.42, -.88, 1.37)], .027, CHROME, seg=6)
-    for x in (.11, .30): v.lathe((x, -.49, 1.69), "y", [(0, -.08), (.075, -.045), (.088, .04), (.075, .04), (0, .055)], BLACK, seg=11, mirror=True, ends=False); v.lathe((x, -.49, 1.69), "y", [(.072, .045), (0, .06)], LENS, seg=11, mirror=True, ends=False)
+    for x in (.11, .30): v.lathe((x, -.49, 1.69), "y", [(0, -.08), (.075, -.045), (.088, .04), (.075, .04), (0, .055)], BLACK, seg=11, mirror=True, ends=False); v.lathe((x, -.49, 1.69), "y", [(.072, .045), (0, .06)], LENS, seg=11, mirror=True, ends=False, wound=True)
     m = at(0, -1.0, 1.02) @ rot("X", 24); v.lathe((0, 0, 0), "z", [(.16, -.08), (.29, -.09), (.31, 0), (.28, .09), (.16, .08)], RUBBER, seg=18, m=m, ends=False); v.lathe((0, 0, 0), "z", [(.17, .06), (.08, .03), (.06, .08), (0, .08)], SHELL, seg=12, m=m, ends=False)
     # stacks, exhausts, and a tail with a white tip
     v.pipe([(.4, -.44, .80), (.55, -.45, .95), (.55, -.45, 1.22), (.58, -.52, 1.33)], .042, CHROME, mirror=True, sub=2, seg=7)
@@ -180,7 +180,7 @@ def noodle():
     v.pipe([(-.52, 1.5, .25), (-.2, 1.52, .19), (.2, 1.52, .19), (.52, 1.5, .25)], .028, CHROME, seg=6, sub=2); lamp(v, (.25, 1.02, .56), .075); v.pipe([(.15, .96, .42), (.25, .99, .5)], .016, CHROME, mirror=True)
     v.pipe([(.17, .7, .36), (.34, 1.2, .3), (.46, 1.44, .26)], .02, CREAM, mirror=True, seg=6, sub=2)
     v.vent((.08, 1.0, .575), .07, .26, 6); v.bolts([(.1, 1.36, .485), (.13, .78, .6), (.24, -.7, .75)], r=.016); v.lathe((0, 1.78, .415), "y", [(0, -.06), (.018, -.04), (.018, .03), (0, .07)], CHROME, seg=8)
-    v.fender(.56, 1.5, .27, .2, 20, 160, AQUA, .04, 5); v.pipe([(.42, 1.5, .3), (.45, 1.5, .5)], .014, CHROME, mirror=True)
+    v.fender(.56, 1.5, .32, .2, 24, 156, AQUA, .04, 5); v.pipe([(.42, 1.5, .3), (.475, 1.5, .61)], .014, CHROME, mirror=True)
     v.wheels(.57, 1.5, .245, .17, .755, -.84, .585, .47, CREAM, body=.3, spokes=8, spring=ORANGE, front=.16, seg=27)
     # paint: noodles, of course
     for x, ph in ((.05, 0), (.10, 1.6), (0, 3.1)): stripe(v, "top", [(x * (1 if i % 2 else .7) + .035 * math.sin(i * 1.9 + ph), 1.86 - i * .1) for i in range(13)], .022, "#efe3c4", True)
@@ -213,6 +213,7 @@ def starhopper():
     for y in (-.6, -1.08): v.slab([(-.26, .56), (.26, .56), (.19, .76), (-.19, .76)], -.04, .04, GUN, m=at(0, y, 0) @ rot("X", 90), bev=.015)
     v.pipe([(.24, -.5, .66), (.33, -.72, .74), (.24, -.98, .84)], .026, GOLD, mirror=True)
     # long guards over the wheels, dipping at both ends, with sun panels let into them
+    v.lift = .04      # clear of the tyres when a wheel rides up
     v.slab([(-1.52, .60), (-1.36, .765), (-1.2, .80), (1.26, .80), (1.42, .765), (1.6, .58), (1.6, .55), (1.40, .72), (1.24, .755), (-1.2, .755), (-1.34, .72), (-1.52, .57)], .62, .96, SHELL, plane="yz", mirror=True, bev=.014)
     v.slab([(-1.53, .60), (-1.36, .775), (-1.2, .812), (1.26, .812), (1.42, .775), (1.61, .58), (1.61, .54), (1.40, .70), (1.24, .73), (-1.2, .73), (-1.34, .70), (-1.53, .56)], .955, .985, GOLD, plane="yz", mirror=True, bev=0)
     for y0, y1 in ((1.10, .42), (.34, -.34), (-.42, -1.10)):
@@ -220,6 +221,7 @@ def starhopper():
         for k in range(1, 4): v.box((.785, y0 + (y1 - y0) * k / 4, .819), (.24, .008, .003), STEEL, bev=0, mirror=True)
         v.box((.785, (y0 + y1) / 2, .819), (.008, y0 - y1 - .04, .003), STEEL, bev=0, mirror=True)
     for y in (1.3, .62, -.56, -1.28): v.pipe([(.4, y, .5), (.54, y, .72), (.66, y, .765)], .026, GOLD, mirror=True, seg=5, sub=2)
+    v.lift = 0
     # nose: lamps, sample scoop; mast and dish
     for x in (.12, .23): lamp(v, (x, 1.66 - x * .35, .47), .052)
     v.slab([(-.5, 1.5), (.5, 1.5), (.36, 1.9), (-.36, 1.9)], .13, .17, GOLD, bev=.014); v.pipe([(.3, 1.6, .16), (.28, 1.5, .28)], .024, STEEL, mirror=True)

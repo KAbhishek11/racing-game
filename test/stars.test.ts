@@ -50,6 +50,10 @@ describe.each(legs)('stars in $id', ({ w, count }) => {
       const far = new Stars(w, count, 7); for (const s of far.list) { me.progress = s.at; me.pos.copy(s.foot).addScaledVector(s.right, 6); expect(far.tick(dt, me, 0, 0)).toBe(0); }
     }
   });
+  if (air) it('is caught all the same by a plane whose shown distance still trails after a cut', () => {
+    const { player: me } = makeField(SPECS.find(s => s.kind === w.kind)!, [], w), st = new Stars(w, count, 7); let got = 0;
+    for (const s of st.list) { (me as PlayerPlane).place(s.at, 0); me.pos.copy(s.foot); me.progress = s.at - 60; got += st.tick(DT, me, 0, 0); } expect(got).toBe(count); st.dispose();
+  });
 });
 
 /** Whole races by one person who pays no attention to the stars. */

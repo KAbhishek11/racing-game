@@ -24,6 +24,9 @@ describe('opening rooms and houses', () => {
     g.finish('kitchen', 3); expect(g.houseCups(0)).toEqual({ list: [1, 1, 1, 1], cups: 4, gold: 0, of: 4 }); expect(g.houseState(0)).toBe('done'); expect(g.houseOpen(1)).toBe(true); expect(g.open()).toContain('sewing'); expect(g.houseOpen(2)).toBe(false);
     expect(g.freshHouse(1)).toBe(true); g.sawHouse(1); expect(g.freshHouse(1)).toBe(false);
   });
+  it('opens no house after the last one', async () => {
+    const g = await game(); for (const r of g.RACES) g.finish(r.id, 1); expect(g.houseOpen(2)).toBe(true); expect(g.houseOpen(3)).toBe(false); expect(g.houseState(2)).toBe('gold');
+  });
   it('never takes a room away from an older save', async () => {
     const g = await game({ sewing: 5 }); expect(g.houseOpen(1)).toBe(true); expect(g.open()).toContain('sewing');
     const old = await game({ best0: '80' }); expect(old.open()).toEqual(['dining', 'living', 'bedroom']); expect(old.cup(0)).toBe(1);

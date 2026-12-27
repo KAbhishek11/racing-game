@@ -165,9 +165,9 @@ def shell(r):
     gable(1, r); gable(-1, r)
     for x in TRUSSES: truss(x, r)
     chimney(r)
-    # Bulbs on twisted flex, looped over a tie beam's nail; clothes line and cobwebs
+    # Bulbs on twisted flex, looped over a tie beam's nail (the first one hangs aside there, clear of the planes); clothes line and cobwebs
     for x, z in ((-6, 6), (-150, 36)):
-        h = KNEE + (Z - abs(z)) / RUN * RISE - 4; add('room', 'rubber', tube([(x, h, z), (x + .4, (h + 58) / 2, z), (x, 56, z)], .28, 5), '#3a2c22'); add('room', 'satin', lathe([(0, 0), (1.5, 0), (1.7, .5), (1.4, 3), (.6, 4), (0, 4.2)], 14).at(x, 52, z), '#2b2320')
+        h = KNEE + (Z - abs(z)) / RUN * RISE - 4; add('room', 'rubber', tube([(x, h, z), (x + (3.5 if z == 6 else .4), (h + 58) / 2, z + (6.3 if z == 6 else 0)), (x, 56, z)], .28, 5), '#3a2c22'); add('room', 'satin', lathe([(0, 0), (1.5, 0), (1.7, .5), (1.4, 3), (.6, 4), (0, 4.2)], 14).at(x, 52, z), '#2b2320')
         add('room', 'glow', lathe([(0, 0), (1.2, .5), (1.75, 1.8), (1.5, 3.2), (.8, 4.4), (.7, 5)], 22).at(x, 47.4, z), '#ffd9a0', .1); add('room', 'satin', lathe([(1.4, 3.6), (7.6, 0), (7.8, .1), (1.6, 4.1)], 40).at(x, 51.8, z), '#3f5a50')
     webs(r)
 

@@ -1,39 +1,55 @@
 import './street.css';
 import { HOUSES, RACES } from '../races';
-import { play } from '../audio';
-import { finalOf, houseCups, houseOpen, houseState, nextRace, played } from '../progress';
+import { play, unlock } from '../audio';
+import { finalOf, houseCups, houseOpen, houseState, played, raceOpen, racesIn, nextRace, won } from '../progress';
 import { purse } from '../purse';
 import { cupRow } from './cup';
 import { calm, mount, onDo } from './dom';
 import { icon } from './icons';
 import { purseChip } from './purse';
+import { beach } from './places/beach';
+import { family } from './places/family';
+import { grandma } from './places/grandma';
+import { street as place } from './places/street';
+import { onRest, placeView, type Thing, warm } from './places/view';
 
+const INSIDE = [family, grandma, beach];
 /** What opens a house: a cup in the last race of the one before. */
-const key = (i: number) => RACES[finalOf(i - 1)].title;
-const sign = (i: number) => `<span class="st-sign" aria-hidden="true">Win a cup in the<br>${key(i)}</span>`;
+const key = (i: number) => `Win a cup in the ${RACES[finalOf(i - 1)].title}`;
 /** How far a house has been won, in words. */
 const score = (i: number) => { const c = houseCups(i), s = houseState(i); return `${c.cups} of ${c.of} cups${s === 'gold' ? ', all gold' : s === 'done' ? `, ${c.gold || 'none'} gold` : ''}`; };
-const say = (i: number) => `${HOUSES[i].name}, ${houseState(i) === 'shut' ? `locked. Win a cup in the ${key(i)} to open it.` : score(i)}`;
+/** What waits inside. */
+const ahead = (i: number) => { const n = racesIn(i).find(r => raceOpen(r) && !won(r)); return n === undefined ? score(i) : `${played() ? 'Next' : 'Start here'}: ${RACES[n].title}`; };
 
-function house(i: number, next: number, fresh: boolean) {
-  const { name } = HOUSES[i], s = houseState(i), shut = s === 'shut', pic = (f: string, c: string) => `<img class="${c}" src="${import.meta.env.BASE_URL}map/${f}.webp" alt="" draggable="false">`, r = RACES[nextRace()];
-  return `<button class="st-house s-${s}${i === next ? ' next' : ''}${fresh ? ' fresh' : ''}" data-do="${i}"${i === next ? ' data-first' : ''} aria-label="${say(i)}">
-    <span class="st-pic">${shut || fresh ? pic(`house${i}_shut`, 'st-shut') : ''}${shut ? '' : pic(`house${i}`, 'st-open')}${shut || fresh ? `<span class="st-lock">${icon('lock')}</span>` : ''}</span>
-    <span class="st-label"><b>${name}</b>${shut ? '' : `<span class="st-cups">${cupRow(houseCups(i).list)}<span>${score(i)}</span></span>`}${shut ? sign(i) : i === next ? `<span class="st-next" aria-hidden="true">${played() ? 'Next' : 'Start here'}: ${r.title}</span>` : ''}</span></button>`;
-}
+/** The street: pick a house. A house in `fresh` has just been opened, and its light goes on here. `at` is the house to have selected. */
+export function street(p: { fresh: number[]; at?: number }, h: { open: (house: number) => void; back: () => void; settings: () => void; saw: (house: number) => void }) {
+  const show = new Set(calm() ? [] : p.fresh); let sel = p.fresh.at(-1) ?? p.at ?? RACES[nextRace()].house, was = -1, down = -1e4, finger = false, gone = false;
+  const thing = (i: number): Thing => ({ act: String(i), first: i === sel, shut: !houseOpen(i), say: `${HOUSES[i].name}, ${houseOpen(i) ? score(i) : `locked. ${key(i)} to open it.`}`,
+    plate: `<b>${HOUSES[i].name}</b>${houseOpen(i) ? `<span class="st-cups">${cupRow(houseCups(i).list)}<small>${houseCups(i).cups} of ${houseCups(i).of}</small></span>` : `<small class="st-key">${icon('lock')}<span>${key(i)}</span></small>`}` });
+  const root = mount(`<main class="screen street" data-layer><header><button class="ib" data-do="back" data-back aria-label="Back">${icon('back')}</button><h1 class="word">Pick a house</h1><div class="st-corner">${purseChip(purse())}<button class="ib" data-do="settings" aria-label="Settings">${icon('gear')}</button></div></header>
+    <i data-place></i><div class="st-go" data-keep><div class="plate st-what"></div><button class="btn st-enter" data-do="enter"></button></div></main>`);
+  const view = placeView(root, place, HOUSES.map((_, i) => thing(i)), true), what = root.querySelector('.st-what')!, enter = root.querySelector('.st-enter')!;
 
-/** The street: pick a house. A house in `fresh` has just been opened, and its unveiling plays here. */
-export function street(p: { fresh: number[] }, h: { open: (house: number) => void; back: () => void; saw: (house: number) => void }) {
-  const next = p.fresh.at(-1) ?? RACES[nextRace()].house, show = calm() ? [] : p.fresh;
-  const root = mount(`<main class="screen street" data-layer><header><button class="ib" data-do="back" data-back aria-label="Back">${icon('back')}</button><h1 class="word">Pick a house</h1>${purseChip(purse())}</header>
-    <div class="st-row">${HOUSES.map((_, i) => house(i, next, show.includes(i))).join('')}</div></main>`);
+  function choose(i: number) {
+    if (gone) return; sel = i; const open = houseOpen(i); view.select(i); if (open) warm(INSIDE[i]);
+    what.innerHTML = `<span><b>${HOUSES[i].name}</b><small>${open ? ahead(i) : key(i)}</small></span>${open ? cupRow(houseCups(i).list) : ''}`;
+    enter.innerHTML = open ? `Enter${icon('next')}` : `${icon('lock')}Locked`; enter.classList.toggle('alt', !open); enter.setAttribute('aria-label', open ? `Enter ${HOUSES[i].name}` : `${HOUSES[i].name} is locked. ${key(i)} to open it.`);
+  }
   // Watched to the end, or walked in on: either way it need not play again.
   const left = new Set(p.fresh), saw = (i: number) => { if (left.delete(i)) h.saw(i); };
-  if (show.length) { setTimeout(() => { if (root.isConnected) play.house(); }, 500); setTimeout(() => { if (root.isConnected) show.forEach(saw); }, 2300); } else p.fresh.forEach(saw);
-  onDo(root, (w, b) => {
-    if (w === 'back') return h.back();
-    if (houseOpen(+w)) { saw(+w); return h.open(+w); }
-    // Locked: the padlock rattles, and what is still to be done steps forward.
-    play.locked(); b.classList.remove('told'); void b.offsetWidth; b.classList.add('told');
+  function go(i: number) {
+    choose(i); if (!houseOpen(i)) { play.locked(); view.again(i, 'no'); return; }
+    saw(i); gone = true; unlock(); play.pick(); view.push(i, () => { if (root.isConnected) h.open(i); });
+  }
+  choose(sel); view.tidy();
+  if (show.size) { show.forEach(i => view.spot(i).classList.add('wake')); setTimeout(() => { if (root.isConnected && !gone) play.house(); }, 500); setTimeout(() => { if (root.isConnected) show.forEach(saw); }, 2300); } else p.fresh.forEach(saw);
+
+  root.addEventListener('pointerdown', e => { was = sel; down = performance.now(); finger = e.pointerType !== 'mouse'; }, true);
+  onRest(root, choose); root.addEventListener('focusin', e => { const s = (e.target as Element).closest<HTMLElement>('[data-spot]'); if (s && (document.body.classList.contains('by-key') || performance.now() - down > 900)) choose(+s.dataset.spot!); });
+  root.addEventListener('click', e => { if (!e.detail) { was = sel; finger = false; } }, true); // keys and gamepad: moving there has chosen it already
+  onDo(root, w => {
+    if (gone) return; if (w === 'back') return h.back(); if (w === 'settings') return h.settings(); if (w === 'enter') return go(sel);
+    // A finger cannot point first, and the plate has already said all there is to know: one tap goes in.
+    const i = +w; if (finger || was === i || !houseOpen(i)) go(i); else { choose(i); play.move(); }
   });
 }

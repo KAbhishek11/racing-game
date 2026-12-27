@@ -4,7 +4,7 @@ import { type Memory, Lessons, type Sight } from '../src/ui/lessons';
 
 const bend = { from: 100, to: 130, dir: 1, grade: 3, angle: 90 } as Corner;
 const HANDS = { steer: 0, pitch: 0, drift: false, boost: false, brake: false, reset: false };
-const ROAD: Sight = { count: 0, time: 10, finish: false, ask: HANDS, v: 30, steer: 0, drifting: 0, stage: 0, boost: 0, boosting: false, offRoad: false, wrongWay: false, progress: 0, ghost: 0, wide: false, dist: Infinity, gate: 0, missed: 0, ring: Infinity, rise: 0, droop: 0, thumbs: false };
+const ROAD: Sight = { count: 0, time: 10, finish: false, ask: HANDS, v: 30, steer: 0, drifting: 0, stage: 0, boost: 0, boosting: false, offRoad: false, wrongWay: false, progress: 0, ghost: 0, wide: false, dist: Infinity, gate: 0, missed: 0, ring: Infinity, rise: 0, off: 0, lined: false, droop: 0, thumbs: false };
 
 /** A race in which the player drives on at 30 m/s unless told otherwise. */
 function race(kind: 'car' | 'plane' | 'paper', known: Partial<Memory> = {}) {
@@ -47,6 +47,13 @@ describe('coach', () => {
     r.run(3, { ring: Infinity }); expect(r.run(1, { ring: 40 })).toEqual(['rings']); r.run(.05, { gate: 1, ring: 40 }); r.run(.05, { gate: 2, ring: 40 }); expect(r.now?.good).toBe(true);
     const p = race('paper', { done: ['fly', 'rings'] }); expect(p.run(.2, { droop: .4 })).toEqual(['stall']); p.run(.5, { droop: .3, ask: { pitch: -1 } }); expect(p.memory.done).toContain('stall');
   });
+  it('teaches small taps to line up and holding on to turn, and the tight turn only after both', () => {
+    const r = race('plane', { done: ['fly', 'rings'] }); expect(r.run(.5, { ring: 60, off: .2 })).toEqual(['line']); expect(r.now?.dir).toBe(1);
+    r.run(.15, { ring: 50, off: .15, ask: { steer: 1 } }); r.run(.1, { ring: 48, off: .1 }); expect(r.now?.good).toBe(false); r.run(.1, { ring: 46, off: .05, lined: true }); expect(r.now?.good).toBe(true); expect(r.memory.done).toContain('line');
+    r.run(3); expect(r.run(.3, { gate: 1, ring: 90, off: -1 })).toEqual(['bend']); expect(r.now?.dir).toBe(-1); r.run(.6, { gate: 1, ring: 80, off: -.6, ask: { steer: -1 } }); r.run(.1, { gate: 1, ring: 70, off: -.1, ask: { steer: -1 } }); expect(r.now?.good).toBe(true);
+    r.run(3, { gate: 1 }); expect(r.run(.3, { gate: 2, ring: 90, off: 1 })).toEqual(['turn']); expect(race('plane', { done: ['fly', 'rings', 'line'] }).run(1, { ring: 90, off: 1 })).toEqual(['bend']);
+  });
+  it('says nothing about lining up to somebody who already is, or to a car', () => { const near = { ring: 60, off: .1 }; expect(race('plane', { done: ['fly', 'rings'] }).run(1, { ...near, lined: true })).toEqual([]); expect(race('car', { done: ['steer'] }).run(1, near)).toEqual([]); });
   it('shows the way up or down to a ring that is higher or lower, on a phone too', () => {
     const high = { ring: 40, rise: 9 }; for (const thumbs of [false, true]) { expect(race('plane', { done: ['fly', 'rings'] }).run(1, { ...high, thumbs })).toEqual(['climb']); expect(race('plane', { done: ['fly', 'rings'] }).run(1, { ring: 40, rise: 1, thumbs })).toEqual([]); }
   });

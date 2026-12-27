@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { spec } from './specs';
+import { Feet, Ground, feet } from './ground';
+import { berth } from './berth';
+import type { World } from './racers';
 import { RIGS as CARS_A } from './rigs/cars_a';
 import { RIGS as CARS_B } from './rigs/cars_b';
 import { RIGS as PLANES_A } from './rigs/planes_a';
@@ -42,7 +45,7 @@ function applyPaint(root: THREE.Object3D) {
 /** Tier 0 drops the clearcoat layer. Safe to call before loading and mid-race. */
 export function setVehicleQuality(tier: number) {
   spare = [2, 3, 6][tier] ?? 6; if (coated === tier > 0) return;
-  coated = tier > 0; cache.forEach(applyPaint); live.forEach(m => applyPaint(m.root));
+  coated = tier > 0; cache.forEach(applyPaint); live.forEach(m => m.repaint());
 }
 
 /** Stand-in for a model that would not load: a plain folded paper plane. */
@@ -117,24 +120,67 @@ function plumeMaterial(color: string) {
   return m;
 }
 
+const spans = new Map<string, { half: THREE.Vector3; mid: number }>(), stance = new Map<string, Feet>(), up = new THREE.Vector3(), pt = new THREE.Vector3(), tip = new THREE.Quaternion(), tilt = new THREE.Euler();
+const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 export class Model {
-  root = new THREE.Group(); private wheels: { o: THREE.Object3D; front: boolean; r: number }[] = [];
+  root = new THREE.Group(); private wheels: { o: THREE.Object3D; front: boolean; r: number; y: number }[] = [];
   private props: THREE.Object3D[] = []; private flames: THREE.Mesh[] = []; private spin = 0; private power = 0;
+  private body: THREE.Object3D; private own: THREE.Material[] = []; private seen = 1;
   constructor(public id: string, color: string) {
-    const body = (cache.get(id) ?? plain(color)).clone(true); this.root.add(body); live.add(this);
-    body.traverse(o => { const m = /^wheel_(f|r)/.exec(o.name); if (o.name.startsWith('prop')) this.props.push(o); if (m) { o.rotation.order = 'YXZ'; this.wheels.push({ o, front: m[1] === 'f', r: Math.max(.25, o.position.y) }); } });
+    const body = (cache.get(id) ?? plain(color)).clone(true); this.root.add(body); this.body = body; live.add(this);
+    body.traverse(o => { const m = /^wheel_(f|r)/.exec(o.name); if (o.name.startsWith('prop')) this.props.push(o); if (m) { o.rotation.order = 'YXZ'; this.wheels.push({ o, front: m[1] === 'f', r: Math.max(.25, o.position.y), y: o.position.y }); } });
     for (const [x, y, z, s] of FLAMES[id] ?? []) for (const sx of x ? [-1, 1] : [1]) {
       const f = new THREE.Mesh(plume, plumeMaterial(color)); f.position.set(x * sx, y, z); f.userData.s = s; f.visible = false; f.renderOrder = 2;
       this.flames.push(f); this.root.add(f);
     }
   }
+  repaint() { applyPaint(this.body); if (this.own.length) this.fades(); }
+  /** Gives this one paint of its own, so that it can fade while others of its kind stay solid. Call it before the race is compiled. */
+  fades() {
+    const old = this.own, mine = new Map<THREE.Material, THREE.Material>();
+    this.body.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const from = m.material as THREE.Material; let to = mine.get(from);
+      if (!to) { mine.set(from, to = from.clone()); to.userData.full = from.userData.full ?? from.opacity; if (!to.transparent) { to.transparent = to.forceSinglePass = true; to.depthWrite = true; } } // depth is still written, so it hides its own far side
+      m.material = to; });
+    this.own = [...mine.values()]; old.forEach(m => m.dispose()); this.fade(this.seen);
+  }
+  /** 1 is solid, 0 not there. Its shadow stays. Only after fades(). */
+  fade(k: number) { this.seen = k; for (const m of this.own) m.opacity = m.userData.full * k; }
+  private rest = [0, 0, 0]; private h: number[] = []; get feet() { let f = stance.get(this.id); if (!f) stance.set(this.id, f = feet(cache.get(this.id) ?? this.body)); return f; }
+  /**
+   * Stands a car on the ground with all its wheels. First put `root` on the road's line at `s`, at its height in a jump; this then moves and tips it a little.
+   * `lean`: how far it is already rolled on purpose, which stays. `loose`: off the road or in the air, where it is only kept from sinking in. `dt`: time for its springs to follow, or 0 for at once.
+   */
+  stand(g: Ground, s: number, lean = 0, loose = false, dt = 0) {
+    const { wheels, belly } = this.feet, { position: at, quaternion: q } = this.root, h = this.h; if (!wheels.length) return; up.set(0, 1, 0).applyQuaternion(q);
+    const reach = (x: number, z: number) => g.gap(pt.set(x, 0, z).applyQuaternion(q).add(at), s, up);
+    // Under its middle, and a little before and behind, where a tyre is .2 of its radius higher; .13 as an edge may also lie between.
+    let n = 0, mean = 0, mz = 0, high = 0; wheels.forEach((w, i) => { let t = NaN; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const y = reach(w.x + a * .42 * w.w, w.z + b * .6 * w.r) - (b ? w.r * .13 : 0) - w.y; if (y === y && !(t > y)) t = y; } h[i] = t; if (t === t) { n++; mean += t; mz += w.z; high = Math.max(high, t); } });
+    let to = [0, 0, 0]; if (loose) to[0] = high; else if (n) {
+      mean /= n; mz /= n; let zz = 0, zh = 0, xx = 0, xh = 0; wheels.forEach((w, i) => { if (h[i] !== h[i]) return; const z = w.z - mz, y = h[i] - mean; zz += z * z; zh += z * y; xx += w.x * w.x; xh += w.x * y; });
+      const b = zz > .1 ? zh / zz : 0; to = [mean - b * mz, b, xx > .1 ? xh / xx - lean : 0];
+    }
+    const r = this.rest, k = dt ? damp(26, dt) : 1; for (let i = 0; i < 3; i++) r[i] += (to[i] - r[i]) * k;
+    // The springs give this much; past it the whole car goes up. So does it if its underside would touch.
+    let lift = 0; const flat = (x: number, z: number) => r[0] + r[1] * z + r[2] * x; wheels.forEach((w, i) => { if (h[i] === h[i]) lift = Math.max(lift, h[i] - flat(w.x, w.z) - .1); });
+    for (let i = 0; i < belly.length; i++) { const b = belly[i], t = reach(b[0], b[2]); if (t === t) lift = Math.max(lift, t + .015 - b[1] - flat(b[0], b[2])); }
+    r[0] += Math.min(lift, 1.2);
+    this.wheels.forEach((w, i) => { const f = wheels[i], t = h[i] - flat(f.x, f.z); w.o.position.y = w.y + (loose ? Math.min(.1, Math.max(0, t)) || 0 : t === t ? Math.max(-.16, Math.min(.1, t)) : 0); });
+    at.addScaledVector(up, r[0]); q.multiply(tip.setFromEuler(tilt.set(-Math.atan(r[1]), 0, Math.atan(r[2]))));
+  }
+  private away = new THREE.Vector3(); private span?: { half: THREE.Vector3; mid: number };
+  /** Keeps the wings of a plane, once `root` is where it flies, out of walls and furniture. */
+  clear(w: World, time: number, dt: number) {
+    const { root } = this; if (!this.span) { let h = spans.get(this.id); if (!h) { const b = new THREE.Box3().setFromObject(cache.get(this.id) ?? this.body, true); spans.set(this.id, h = { half: new THREE.Vector3(Math.max(b.max.x, -b.min.x), (b.max.y - b.min.y) / 2, Math.max(b.max.z, -b.min.z) * .85), mid: (b.max.y + b.min.y) / 2 }); } this.span = h; }
+    // Measured from the middle of its height: fins and pilots stand up far more than anything hangs down, and it may still fly low.
+    this.away.lerp(berth(w, pt.set(0, this.span.mid, 0).applyQuaternion(root.quaternion).add(root.position), root.quaternion, this.span.half, time, up), damp(16, dt)); root.position.add(this.away);
+  }
   tick(dt: number, v: number, steer: number, boosting: boolean, idle = .28) {
     this.spin -= v * dt;
-    for (const w of this.wheels) w.o.rotation.set(this.spin / w.r, w.front ? -steer * .42 : 0, 0);
+    for (const w of this.wheels) w.o.rotation.set(this.spin / w.r, w.front ? -steer * (this.wheels.length < 3 ? .16 : .36) : 0, 0);
     for (const p of this.props) p.rotation.z -= dt * (boosting ? 46 : 14 + v * .4); // propellers, in nodes called prop…
     this.power += ((boosting ? 1.5 : idle * Math.min(1, v / 20)) - this.power) * Math.min(1, dt * 12);
-    const p = this.power * (.86 + Math.random() * .28);
+    const p = this.power * (.86 + Math.random() * .28) * this.seen;
     for (const f of this.flames) { f.visible = p > .03; const s = f.userData.s as number; f.scale.set(s * (.65 + p * .45), s * (.65 + p * .45), s * p); }
   }
-  dispose() { live.delete(this); this.root.removeFromParent(); setTimeout(tidy); }
+  dispose() { live.delete(this); this.own.forEach(m => m.dispose()); this.root.removeFromParent(); setTimeout(tidy); }
 }

@@ -163,7 +163,7 @@ export class Hud {
     c.save(); c.translate(...spot(p.pos)); c.rotate(this.heading(p.progress)); if (touch) c.scale(.85, .85); c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, 6.500); c.lineTo(-3, 0); c.lineTo(-6, -6.500); c.closePath(); c.lineWidth = 6.500; c.stroke(); c.lineWidth = 3; c.strokeStyle = '#fffdf5'; c.stroke(); c.fillStyle = p.spec.color; c.fill(); c.restore();
   }
   pop(text: string, color = '#ffd21f', big = false) {
-    const box = ui().querySelector('.pops'); if (!box) return; const e = document.createElement('div'), flag = text === 'Final lap!'; e.className = `pop${big ? ' big' : ''}${flag ? ' flag' : ''}`; e.style.setProperty('--c', color); e.textContent = text;
+    const box = ui().querySelector('.pops'); if (!box) return; const e = document.createElement('div'), flag = text === 'Final lap!'; e.className = `pop${big ? ' big' : ''}${flag ? ' flag' : ''}${text === 'Go!' ? ' go' : ''}`; e.style.setProperty('--c', color); e.textContent = text;
     if (!big) box.querySelectorAll('.pop:not(.big)').forEach(x => x.remove()); box.append(e); setTimeout(() => e.remove(), flag ? 1500 : 900);
   }
 }

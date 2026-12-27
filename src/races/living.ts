@@ -1,4 +1,4 @@
-import { Layout, box, cyl, gate } from '../layout';
+import { Layout, box, cyl, gate, hoops } from '../layout';
 import { Path, PathDef, V } from '../path';
 import { Collider } from '../racers';
 
@@ -13,6 +13,11 @@ export const LIVING: PathDef = {
     [-42, 61, 2], [-66, 67, -14], [-90, 71, -14], [-107, 66, 4], [-104, 53, 28], [-90, 42, 46], [-66, 35, 53],
   ],
 };
+/** The hoops of a lap: x, y, z, radius. */
+const HOOPS: Parameters<typeof hoops>[1] = [
+  [3.6, 25.3, 60.6, 8.4], [87.7, 37, 48.8, 8.5], [75.4, 34.7, -35.4, 8.2], [-48.9, 45.1, -67.3, 8.2], [-99.8, 9.7, -10.7, 8.2],
+  [-35.5, 10.7, 19.2, 8.2], [74.6, 10.9, 9, 7.6], [52.7, 47.1, 68.1, 8.3], [-70.2, 70.1, -16.4, 7.9], [-105, 45.1, 39.3, 8.2],
+];
 export const ROOM = { x: 130, y: 92, z: 96 };
 /** Wooden railway on the floor, the balloon hanging from the ceiling and the ceiling fan. room_living.py builds them from these. */
 const RAIL = { x: -58, z: 50, r: 15 }, BALLOON = { x: -86, z: 12, string: 34 }, FAN = { x: -4, z: 26 };
@@ -57,10 +62,9 @@ export function layout(): Layout {
 
   const g = (x: number, y: number, z: number, r: number, more = {}) => gate(path, x, y, z, r, more);
   const gates = [
-    g(38, 27, 57, 6.5), g(108.6, 47, 6, 6.5), g(67, 36, -34.5, 6.2), g(-4, 32, -60, 6, { sway: { by: [0, 3.6, 0], time: 3.4 } }), g(-96, 46, -82, 6), g(-98, 12.5, 6, 6),
-    g(-88, 14.4, 55, 6), g(0, 8, 0, 5.4), g(100, 17, 32, 6), g(65, 42, 71, 6.5), g(21, 58, 51, 6.5), g(-54, 64, -7, 6.5), g(-107, 64, 8, 6.5, { sway: { by: [6, 0, 0], time: 4.6 } }), g(-66, 35, 53, 6.5),
+    ...hoops(path, HOOPS),
     g(108.8, 49, 20, 4.4, { gold: [4, 14] }), // up in the breeze from the tilted window
-    g(-58, 13, 50, 4, { gold: [0, -6.4] }), // inside the ring of rails: slip in between two passes of the train
+    g(-58, 13, 50, 4, { gold: [0, -6.4], face: [45, 0] }), // inside the ring of rails: slip in between two passes of the train
     g(-4, 60, 27, 4.2, { gold: [14, 8.6] }), // right under the fan blades, against the downdraught
   ].sort((a, b) => a.s - b.s);
   return { id: 'living', sun: [1, .62, .42], windows: [{ wall: 130, y0: 22, y1: 88, z0: -8, z1: 62 }],

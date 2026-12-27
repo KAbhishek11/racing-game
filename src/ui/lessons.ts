@@ -1,8 +1,8 @@
 import type { Kind } from '../specs';
 import type { Corner } from './corners';
 
-/** What there is to learn. `fly` is steering with both pairs of keys, `turn` the tight turn of planes, `gust` the boost of a paper plane. */
-export type Lesson = 'steer' | 'fly' | 'climb' | 'drift' | 'turn' | 'boost' | 'gust' | 'brake' | 'rings' | 'stall' | 'reset';
+/** What there is to learn. `fly` is steering with both pairs of keys, `line` small taps to line up with a ring, `bend` holding the key to turn, `turn` the tight turn, which is an extra, `gust` the boost of a paper plane. */
+export type Lesson = 'steer' | 'fly' | 'climb' | 'line' | 'bend' | 'drift' | 'turn' | 'boost' | 'gust' | 'brake' | 'rings' | 'stall' | 'reset';
 /** Kept between races. done: knows how. again: was reminded once, never more. shown: how often it was offered in vain. */
 export interface Memory { done: Lesson[]; again: Lesson[]; shown: Partial<Record<Lesson, number>> }
 /** Everything the coach can see of the player in one frame. */
@@ -12,14 +12,14 @@ export interface Sight {
   v: number; steer: number; drifting: number; stage: number; boost: number; boosting: boolean;
   offRoad: boolean; wrongWay: boolean; progress: number; ghost: number; /** Leaning on the outside edge of a bend. */ wide: boolean;
   /** Bend being driven, and the next one with the distance to it. */ here?: Corner; next?: Corner; dist: number;
-  /** Rings passed or missed so far, missed in a row, distance to the next and how far above the plane it is. */ gate: number; missed: number; ring: number; rise: number;
+  /** Rings passed or missed so far, missed in a row, distance to the next and how far above the plane it is. */ gate: number; missed: number; ring: number; rise: number; /** How far to the right of the nose the next ring is, in radians, and whether the plane is heading through it. */ off: number; lined: boolean;
   /** How far a paper plane is into a stall. */ droop: number;
   /** The reset button is on screen under a thumb, and points itself out. */ thumbs: boolean;
 }
 /** What to show. step: for a drift, not yet, holding, or worth letting go; parts: which halves of `fly` are done. */
 export interface Prompt { id: Lesson; dir: -1 | 1; good: boolean; step: 'start' | 'hold' | 'go' | 'early'; parts: { steer: boolean; climb: boolean } }
 
-const PLAN: Record<Kind, Lesson[]> = { car: ['reset', 'steer', 'brake', 'drift', 'boost'], plane: ['reset', 'fly', 'rings', 'turn', 'climb', 'boost'], paper: ['reset', 'stall', 'fly', 'rings', 'turn', 'climb', 'gust'] };
+const PLAN: Record<Kind, Lesson[]> = { car: ['reset', 'steer', 'brake', 'drift', 'boost'], plane: ['reset', 'fly', 'rings', 'line', 'bend', 'climb', 'boost', 'turn'], paper: ['reset', 'stall', 'fly', 'rings', 'line', 'bend', 'climb', 'gust', 'turn'] };
 /** Seconds of praise, of quiet between two prompts, and the longest one stays up. */
 const PRAISE = .9, REST = 1.1, LONG = 9;
 /** Offers in vain before a lesson is dropped, in one race and ever. */
@@ -30,8 +30,8 @@ const real = (c?: Corner, most = 4): c is Corner => !!c && c.dir !== 0 && c.grad
 export class Lessons {
   now?: Prompt;
   private t = 0; private rest = 0; private corner?: Corner; private tries: Partial<Record<Lesson, number>> = {}; private last?: Sight;
-  /** Seconds each thing has been done for. */ private did = { steer: 0, climb: 0, drift: 0, turn: 0, burn: 0, brake: 0, dive: 0 };
-  private rings = 0; private stuck = 0; private at = 0; private still = 0; private over = 0; private overAt?: Corner; private full = 0; private bends = 0; private bendAt?: Corner; /** Seconds since the bend of a prompt went by, and since steering alone was learnt. */ private left = 0; private half = 0;
+  /** Seconds each thing has been done for. */ private did = { steer: 0, climb: 0, drift: 0, turn: 0, burn: 0, brake: 0, dive: 0, hold: 0 };
+  private rings = 0; /** Flying: seconds since the last short tap and since a key was held for long, a ring well off to the side still being turned to, and how often each has worked. */ private tap = 9; private long = 9; private wide = false; private taps = 0; private turns = 0; private stuck = 0; private at = 0; private still = 0; private over = 0; private overAt?: Corner; private full = 0; private bends = 0; private bendAt?: Corner; /** Seconds since the bend of a prompt went by, and since steering alone was learnt. */ private left = 0; private half = 0;
   constructor(kind: Kind, readonly memory: Memory, private save: (m: Memory) => void) { this.plan = PLAN[kind]; }
   private plan: Lesson[];
 
@@ -53,7 +53,7 @@ export class Lessons {
   private open(id: Lesson, s: Sight) {
     this.tries[id] = (this.tries[id] ?? 0) + 1; this.t = 0; this.corner = s.next;
     if (this.knows(id)) { this.memory.again.push(id); this.save(this.memory); }
-    this.now = { id, dir: this.corner?.dir === -1 ? -1 : 1, good: false, step: 'start', parts: { steer: this.did.steer > .5, climb: this.did.climb > .4 } }; this.left = 0;
+    if (id === 'line') this.taps = 0; if (id === 'bend') this.turns = 0; this.now = { id, dir: /line|bend|turn/.test(id) ? s.off < 0 ? -1 : 1 : this.corner?.dir === -1 ? -1 : 1, good: false, step: 'start', parts: { steer: this.did.steer > .5, climb: this.did.climb > .4 } }; this.left = 0;
   }
   /** Being stuck comes before anything; a boost can wait for the next straight if a bend is coming up. */
   private urgent(id: Lesson, s: Sight) { const late = /boost|gust|climb/.test(id) && !this.did.burn, i = this.plan.indexOf(id); return this.plan.some((l, j) => j < i && (l === 'reset' || late) && this.right(l, s)); }
@@ -74,7 +74,9 @@ export class Lessons {
     const soon = s.dist < reach * 1.7 && s.dist > reach * .25;
     switch (l) {
       case 'drift': return real(s.next) && soon && s.v > 18 && !s.drifting;
-      case 'turn': return !s.thumbs && real(s.next, 3) && soon; // plain steering makes every bend, and on a phone the hint would cover the next hoop
+      case 'line': return !s.lined && Math.abs(s.off) > .06 && Math.abs(s.off) < .3 && s.ring > 22 && s.ring < reach * 2.2;
+      case 'bend': return Math.abs(s.off) > .45 && Math.abs(s.off) < 1.6 && s.ring > 25;
+      case 'turn': return this.knows('line') && this.knows('bend') && !tries && Math.abs(s.off) > .85 && s.ring > 20; // plain steering makes every turn, so this comes last
       case 'brake': return this.over >= 2 && real(s.next) && s.dist < reach * 1.5 && s.dist > reach * .5 && s.v > 24;
       case 'rings': return s.ring > 4 && s.ring < reach * 2.4;
       case 'climb': return Math.abs(s.rise) > 2.4 && s.ring > 8 && s.ring < reach * 1.8;
@@ -88,7 +90,9 @@ export class Lessons {
       case 'steer': case 'fly': return true;
       case 'reset': return this.stuck > 0;
       case 'stall': return s.droop > .03 || this.did.dive > 0;
-      case 'drift': case 'turn': return !s.offRoad && (!!s.drifting || s.here === this.corner || s.next === this.corner || this.left < .6);
+      case 'line': return s.ring > 12 && Math.abs(s.off) < .5;
+      case 'bend': case 'turn': return Math.abs(s.off) > .2 || this.did.hold > 0;
+      case 'drift': return !s.offRoad && (!!s.drifting || s.here === this.corner || s.next === this.corner || this.left < .6);
       case 'brake': return s.next === this.corner || this.did.brake > 0;
       case 'rings': return true;
       case 'climb': return s.ring > 3;
@@ -110,7 +114,7 @@ export class Lessons {
     if (d.steer > .5) out.push('steer'); if (d.climb > .4) out.push('climb');
     // Half of flying is enough if the other half is not needed yet: climbing has a lesson of its own.
     if (d.steer > .5) { if (n === 'fly') this.half += dt; if (d.climb > .4 || this.half > 3.5) out.push('fly'); }
-    if (n === 'drift' || n === 'turn') this.left = s.here === this.corner || s.next === this.corner ? 0 : this.left + dt;
+    if (n === 'drift') this.left = s.here === this.corner || s.next === this.corner ? 0 : this.left + dt;
 
     // The slide dies away slowly after letting go; the stage drops at once, and that is when the boost comes.
     if (d.drift > .5 && was.stage > 0 && !s.stage && s.boosting && !s.offRoad) out.push('drift'); d.drift = s.drifting && !s.offRoad ? d.drift + dt : 0;
@@ -122,6 +126,11 @@ export class Lessons {
     d.brake = s.ask.brake && s.v < was.v ? d.brake + dt : 0; if (d.brake > .25) out.push('brake');
     d.dive = s.droop > .03 && s.ask.pitch < -.3 ? d.dive + dt : 0; if (d.dive > .35) out.push('stall');
     if (s.gate > was.gate && !s.missed && s.ghost <= was.ghost) this.rings++; if (this.rings >= 2) out.push('rings');
+    // A tap that ends lined up, and a key held until a ring to the side has come round to the front.
+    const h = Math.sign(s.ask.steer) === Math.sign(was.ask.steer) && Math.abs(s.ask.steer) > .3; if (!h && d.hold > 0 && d.hold < .32) this.tap = 0; else this.tap += dt;
+    if (s.lined && !was.lined && s.gate === was.gate && this.tap < .5) { this.taps++; this.tap = 9; } if (this.taps >= (n === 'line' ? 1 : 3)) out.push('line');
+    if (s.gate !== was.gate) this.wide = false; if (Math.abs(s.off) > .45) this.wide = true; else if (this.wide && Math.abs(s.off) < .25) { this.wide = false; if (this.long < .4) this.turns++; } if (this.turns >= (n === 'bend' ? 1 : 3)) out.push('bend');
+    d.hold = h ? d.hold + dt : 0; this.long = d.hold > .3 ? 0 : this.long + dt;
 
     // Bends taken without a drift, and bends run too wide.
     if (real(s.here) && this.bendAt !== s.here) { this.bendAt = s.here; this.bends++; } else if (!s.here) this.bendAt = undefined;

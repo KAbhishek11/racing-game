@@ -1,5 +1,5 @@
 import { type Art, type Ctx, fill, grain, oval, poly, random, serif } from '../art';
-import { Layout, box, cyl, gate } from '../layout';
+import { Layout, box, cyl, gate, hoops } from '../layout';
 import { Path, PathDef } from '../path';
 import { Collider } from '../racers';
 
@@ -16,11 +16,6 @@ export const BALCONY: PathDef = {
     [12, 60, -24], [42, 57, -37], [72, 52, -27], [88, 48, -1], [81, 48, 29], [58, 53, 49], [28, 63, 56], [-5, 74, 56], [-37, 83, 55], [-72, 88, 55], [-109, 90, 51], [-131, 90, 41],
   ],
 };
-/** x, y, z, radius. */
-const RINGS: [number, number, number, number][] = [
-  [-140, 86, -32, 6.6], [-70, 80, -95, 6.8], [42, 55, -90, 6.2], [102, 42, -66, 6.4], [157, 62, 5, 6.6], [111, 49, 97, 6.6], [42, 34, 107, 6.2], [-9, 47, 37, 6.6], [42, 57, -37, 6.4], [81, 48, 29, 6.4], [-37, 83, 55, 6.8],
-];
-
 /** Things that stay put, shared by the physics and tools/blender/room_balcony.py. */
 export const TUB = { x: 32, z: 58, r: 20, h: 27 }, GRILL = { x: 152, z: -23, r: 13, h: 34 }, PALM = { x: 42, z: 6 }, TABLE = { x: -84, z: 97 };
 const LINES = [42, 102], LINE_Y = 82;
@@ -50,8 +45,13 @@ export function layout(): Layout {
   c.push(cyl(TABLE.x - 9, TABLE.z + 6, 3.6, UP + 34, UP + 47), cyl(160, 23, 1.8, 13, 20), cyl(X - 2, 72, 6, 30, 45));
   c.push(cyl(TABLE.x + 8, TABLE.z + 9, 2, UP + 34, UP + 43), cyl(TABLE.x + 1, TABLE.z - 13, 2, UP + 34, UP + 43), box(-181, UP, -58, 9, 74, 28), box(-181, UP, 26, 9, 74, 28), box(TUB.x - 24.6, 0, TUB.z, 9, 5.6, 17)); // glasses, open doors, step of the tub
 
-  const gates = [...RINGS.map(([x, y, z, r], i) => gate(path, x, y, z, r, i === 7 ? { sway: { by: [0, 7, 0], time: 6 } } : {})),
-    gate(path, 5, 66, -93, 4.6, { gold: [11, -9] }), gate(path, 153, 65, 42, 4.6, { gold: [-9, 14] }), gate(path, 12, 60, -24, 4.6, { gold: [-10, 10] })].sort((a, b) => a.s - b.s);
+  const gates = [
+    ...hoops(path, [
+      [-139, 86, 12, 8.5], [-46, 78, -91, 8.5], [62, 57, -84, 8.5], [147, 48, -37, 8], [137, 59, 77, 8],
+      [32, 38, 103, 8], [-2, 56, -13, 8, { by: [0, 3, 0], time: 8 }], [90, 49, 5, 8], [-19, 76, 56, 8.5],
+    ]),
+    gate(path, 5, 66, -93, 5, { gold: [11, -9] }), gate(path, 153, 65, 42, 5, { gold: [-9, 14] }), gate(path, 42, 57, -37, 5, { gold: [-2, 4] }),
+  ].sort((a, b) => a.s - b.s);
   return { id: 'balcony', sun: [1, .62, .36], windows: [{ wall: X + 34, y0: -20, y1: 420, z0: -420, z1: 420 }],
     world: { kind: 'paper', path, laps: 3, colliders: c, gates, bounds: { x: X, y: 190, z: Z },
       movers: [
@@ -60,11 +60,12 @@ export function layout(): Layout {
         { id: 'spinner', r: 0, h: 0, move: { k: 'spin', at: [6, 13, 126], time: 2.2 } },
       ],
       winds: [
-        { min: [GRILL.x - 20, 20, GRILL.z - 24], max: [GRILL.x + 20, 120, GRILL.z + 34], push: [0, 12, 0] }, // hot air off the barbecue
-        { min: [EDGE, 4, -10], max: [16, 90, 90], push: [0, 10, 0] }, // sea wind turned up by the wall
-        { min: [TUB.x - 24, 30, TUB.z - 24], max: [TUB.x + 26, 96, TUB.z + 24], push: [0, 11, 0] }, // steam off the tub
-        { min: [35, 8, 77], max: [162, 90, 131], push: [-9, 2, 0], time: 7 }, // gusts along the sea rail
-        { min: [-184, 40, -70], max: [-98, 112, 23], push: [-6, 0, 0], time: 5 }, // and under the awning, towards the house
+        { min: [GRILL.x - 20, 20, GRILL.z - 24], max: [GRILL.x + 20, 120, GRILL.z + 34], push: [0, 4, 0] }, // hot air off the barbecue
+        { min: [EDGE, 4, 36], max: [28, 64, 96], push: [0, 11, 0] }, // sea wind turned up by the wall
+        { min: [TUB.x - 24, 30, TUB.z - 34], max: [TUB.x + 46, 96, TUB.z + 24], push: [0, 10, 0] }, // steam off the tub
+        { min: [-90, 70, 28], max: [EDGE - 4, 100, 76], push: [0, 3, 0] }, // sun-warmed tiles
+        { min: [35, 8, 77], max: [162, 90, 131], push: [-3, 0, 0], time: 7 }, // gusts along the sea rail
+        { min: [-184, 40, -70], max: [-98, 112, 23], push: [-2, 0, 0], time: 5 }, // and under the awning, towards the house
       ] } };
 }
 

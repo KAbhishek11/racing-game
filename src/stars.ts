@@ -87,13 +87,14 @@ export class Stars {
   /** Moves and draws them, and returns how many the player picked up in this frame. `time` is the race clock, `now` runs on in pauses. */
   tick(dt: number, p: Racer, _time: number, now: number): number {
     if (!this.begun || this.was.distanceToSquared(p.pos) > 144) this.was.copy(p.pos); this.begun = true; let n = 0; // put back on the course: no sweeping across the room
+    const on = Math.max(p.progress, p.reached); // progress trails a plane that has cut a corner; what it flies through there counts all the same
     for (let i = this.first; i < this.list.length; i++) {
-      const s = this.list[i], d = s.at - p.progress; if (d > 14) break; if (this.is[i] === Is.Caught) this.age[i] += dt;
+      const s = this.list[i], d = s.at - on; if (d > 14) break; if (this.is[i] === Is.Caught) this.age[i] += dt;
       if (this.is[i] === Is.Caught && this.age[i] > FLY || this.is[i] === Is.Waiting && d < -14) this.is[i] = Is.Gone;
       if (this.is[i] === Is.Waiting && !p.finish && this.near(s, p.pos)) { this.is[i] = Is.Caught; n++; }
     }
     while (this.first < this.list.length && this.is[this.first] === Is.Gone) this.first++;
-    this.was.copy(p.pos); this.draw(now, p.progress, p.pos); return n;
+    this.was.copy(p.pos); this.draw(now, on, p.pos); return n;
   }
   /** Whether the way from the last frame to this one came close enough. Height matters less than aim. */
   private near(s: Star, to: THREE.Vector3) {

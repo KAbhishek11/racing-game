@@ -1,0 +1,39 @@
+/* A place on the whole screen, with things in it to choose. view.ts builds it; street.css and map.css add what is their own. Classes start with pv-. */
+.pv { position: fixed; inset: 0; z-index: -1; overflow: hidden; container-type: size; background: linear-gradient(180deg, #54607a, #c98f6c 46%, #4b4a3c 47%, #26271f); }
+/* as big as the screen needs, like object-fit: cover; everything on it is placed in hundredths of the picture */
+.pv-fit { --w: max(100cqw, 100cqh * var(--r)); position: absolute; width: var(--w); height: calc(var(--w) / var(--r)); left: calc(50cqw - var(--w) / 2); top: calc(50cqh - var(--w) / var(--r) / 2); }
+/* on whole pixels, so that the picture and the pieces laid over it (cat.ts) are never moved apart by rounding */
+@supports (width: round(1px, 1px)) { .pv-fit { width: round(up, var(--w), 1px); height: round(up, var(--w) / var(--r), 1px); left: round(50cqw - var(--w) / 2, 1px); top: round(50cqh - var(--w) / var(--r) / 2, 1px); } }
+.pv img { position: absolute; display: block; max-width: none; } .pv-fit > img { inset: 0; width: 100%; height: 100%; } .pv-lit { opacity: 0; } .is-there .pv-lit { opacity: 1; transition: opacity .3s; } .is-bare .pv-off, .is-bare .pv-lit, .is-bare .pv-dark img { visibility: hidden; }
+.pv-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #120a1480, #120a1400 22%), linear-gradient(0deg, #120a1470, #120a1400 28%); }
+
+/* the sleeping cat, cat.ts: what moves, over the picture that holds her; it lies under everything that is locked or chosen */
+.pv-cat { position: absolute; pointer-events: none; visibility: hidden; } .is-there .pv-cat.is-there { visibility: visible; } .pv-cat canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; }
+.pv-cat.is-there .pv-breath { animation: pv-breath 3.5s ease-in-out infinite; } .pv-cat.is-busy .pv-breath { visibility: hidden; } @keyframes pv-breath { 0%, 8%, 100% { opacity: 0; } 46%, 54% { opacity: 1; } }
+
+.pv-spot { position: absolute; pointer-events: none; }
+/* no z-index: the shade has to lie over it too, or the patch shows */
+.pv-dark { position: absolute; overflow: hidden; -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat; mask: var(--cut) 0 0 / 100% 100% no-repeat; }
+.pv-dark img { opacity: 0; } .is-shut .pv-dark img { opacity: 1; } .pv-dim, .pv-warm { position: absolute; inset: 0; opacity: 0; } .pv-dim { background: #120a14; transition: opacity .2s; } .pv-warm { background: #ff9a3c; }
+.is-bare .pv-dark { background: #e9b872; } .is-bare .is-shut .pv-dark { background: #3b3f4c; }
+.pv-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 2; opacity: 0; transition: opacity .16s; } .pv-line polygon { fill: none; stroke: var(--white); stroke-linejoin: round; vector-effect: non-scaling-stroke; } .pv-line .halo { stroke-width: clamp(6px, .75vw, 11px); stroke-opacity: .26; } .pv-line .edge { stroke-width: clamp(2px, .24vw, 3.5px); }
+.is-sel .pv-line { opacity: 1; } .by-key .pv-spot:has(.pv-hit:focus-visible) .pv-line .edge { stroke: var(--cyan); stroke-width: 5px; }
+#ui .pv-hit { position: absolute; display: block; outline: none; z-index: 2; }
+.pv-lock { position: absolute; z-index: 3; left: 50%; top: 46%; width: 2em; height: 2em; margin: -1em; font-size: clamp(17px, 2cqw, 38px); display: none; place-items: center; border-radius: 50%; background: #140c17d9; } .is-shut .pv-lock, .wake .pv-lock { display: grid; }
+
+/* the dark slanted plate of the home page */
+.plate { position: relative; isolation: isolate; color: var(--white); text-align: left; } .plate::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 3px; background: var(--glass); transition: background .16s; }
+.plate b { font: 900 1em/1.08 var(--display); } .plate small { font: 700 clamp(13px, 1vw, 16px)/1.2 var(--hud); color: var(--dim); }
+.pv-plate { position: absolute; z-index: 3; width: max-content; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; } .is-sel .pv-plate::before { background: #1d1222eb; } @media (hover: hover) { .pv-spot:hover .pv-plate::before { background: #2b1f30e6; } }
+
+/* refused: the padlock rattles and the plate shakes its head; the picture stays where it is */
+.no .pv-plate { animation: pv-no .36s linear; } .no .pv-lock { animation: pv-rattle .36s linear; } @keyframes pv-no { 20% { margin-left: -14px; } 45% { margin-left: 12px; } 70% { margin-left: -7px; } }
+.rattle .pv-lock { animation: pv-rattle .34s linear; } @keyframes pv-rattle { 0%, 100% { transform: none; } 25%, 65% { transform: scale(1.12) rotate(-9deg); } 45%, 85% { transform: scale(1.12) rotate(9deg); } }
+/* The light goes on: two warm flickers, then it stays. --at is when, so that a screen can put it on the beat of its sound. */
+.wake .pv-dark img { animation: pv-light .95s var(--at, 0s) linear both; } @keyframes pv-light { 0% { opacity: 1; } 7% { opacity: .3; } 16% { opacity: .92; } 34% { opacity: .85; } 42% { opacity: .15; } 54% { opacity: .5; } 100% { opacity: 0; } }
+.wake .pv-warm { animation: pv-warm .95s var(--at, 0s) linear both; } @keyframes pv-warm { 0% { opacity: 0; } 7% { opacity: .34; } 16%, 34% { opacity: .05; } 42% { opacity: .38; } 100% { opacity: 0; } }
+.wake .pv-lock { animation: pv-open .45s var(--at, 0s) both; } @keyframes pv-open { to { opacity: 0; transform: scale(1.8); } }
+
+/* going in: everything that is not the picture steps back */
+.is-going { pointer-events: none; } .is-going > :not(.pv), .is-going .pv-plate, .is-going .pv-line, .is-going .pv-lock { opacity: 0; transition: opacity .18s; } #ui .is-going button { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .pv, .pv * { animation: none !important; transition: none !important; } .wake .pv-lock { display: none; } .pv .pv-cat.is-there .pv-breath { animation: pv-breath 3.5s ease-in-out infinite !important; } }

@@ -1,6 +1,5 @@
-"""The three houses of the street screen, built as detailed models on their own plots and rendered with a clear background.
+"""The three houses, built as detailed models on their own plots. street.py sets them into the street, the dollhouse files open them up; run alone it shows one of them.
   OUT=/tmp/claude-502/street tools/blend.sh tools/blender/houses.py <0,1,2> [width=300] [samples=24]   pictures to $TMPDIR/house<n>.png
-  python3 tools/blender/houses.py pack [folder]                                                       those to public/map as webp, sharp and hidden
 x runs along the street, y away from it, z up, about a metre to the unit. All three share one camera and one sun, so they can stand side by side."""
 import math, os, sys
 import numpy as np
@@ -9,28 +8,6 @@ W, D, FRONT = 12.4, 9.8, -4.9
 FRAME, RATIO = 16.6, 1.0      # width of the picture in units, height to width
 AZ, EL = math.radians(30), math.radians(26)
 
-
-def pack(src):
-    from PIL import Image, ImageFilter
-    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/map'); os.makedirs(out, exist_ok=True)
-    for i in range(3):
-        f = f'{src}/house{i}.png'
-        if not os.path.exists(f): continue
-        im = Image.open(f).convert('RGBA'); a = np.asarray(im).astype(np.float32) / 255
-        pre = lambda q: Image.fromarray((np.clip(q, 0, 1) * 255).astype(np.uint8))
-        for q in (86, 82, 78, 74, 68):
-            im.save(f'{out}/house{i}.webp', quality=q, method=6, alpha_quality=90)
-            if os.path.getsize(f'{out}/house{i}.webp') < 120e3: break
-        print(i, q, os.path.getsize(f'{out}/house{i}.webp'))
-        if not i: continue
-        # Hidden: light and dark survive, colour and detail do not.
-        a[..., :3] *= a[..., 3:]; s = pre(a).resize((250, round(250 * im.height / im.width)), Image.LANCZOS).filter(ImageFilter.GaussianBlur(3.7)); b = np.asarray(s).astype(np.float32) / 255
-        al = b[..., 3:]; c = b[..., :3] / np.maximum(al, 1e-3); y = np.clip((c @ np.array([.3, .59, .11], np.float32)) * 1.3 - .06, 0, 1)[..., None]
-        ramp = np.array([[.10, .05, .20], [.27, .12, .54], [.56, .37, .86]], np.float32); t = y * 2; k = np.clip(t - 1, 0, 1); tone = (ramp[0] * (1 - np.clip(t, 0, 1)) + ramp[1] * np.clip(t, 0, 1)) * (1 - k) + ramp[2] * k
-        al = np.clip((al - .12) * 1.35, 0, 1); pre(np.concatenate([tone * .85 + c * .15 * tone * 2, al], -1)).save(f'{out}/house{i}_shut.webp', quality=70, method=6); print(i, 'shut', os.path.getsize(f'{out}/house{i}_shut.webp'))
-
-
-if sys.argv[1:2] == ['pack']: pack(sys.argv[2] if len(sys.argv) > 2 else '/tmp/claude-502/street'); sys.exit()
 
 import bpy
 from mathutils import Matrix, Vector
@@ -370,8 +347,6 @@ def grandma():
     box('cream', 1.2, -1.9, 2.42, 2.6, .14, .18); [tube('cream', [(x + s * .06, -1.9, 2.0), (x + s * .12, -1.9, 2.25), (x + s * .34, -1.9, 2.42)], .025, 6) for x, s in ((.05, 1), (.5, -1), (.5, 1), (1.74, -1), (1.74, 1), (2.42, -1))]; rail((1.74, -1.9, .45), (2.42, -1.9, .45), .75, 'cream', .11); rail((2.45, -1.9, .45), (2.45, -.6, .45), .75, 'cream', .11)
     plate('cream', [(-.15, -2.15, 2.6), (2.65, -2.15, 2.6), (2.65, Y0, 3.0), (-.15, Y0, 3.0)], (0, 0, .05)); tiles('roof', (-.15, -2.15, 2.67), (1, 0, 0), (0, 1.65, .4), 2.8, 1.7, shape='scale'); lantern(.6, -.7, 1.8); lantern(1.66, -.7, 1.8)
     with at(2.05, -1.15, .5, rz=-.6): box('dkwood', 0, 0, .3, .48, .46, .05); [box('dkwood', -.2 + i * .1, .22, .35, .05, .03, .62, rx=-.18) for i in range(5)]; box('dkwood', 0, .33, .93, .5, .05, .09); [tube('dkwood', [(s * .23, -.42 + t * .17, .05 + .025 * (t - 2.5) ** 2 * .5) for t in range(6)], .022, 6) for s in (-1, 1)]; [box('dkwood', a * .2, b * .19, .06, .045, .045, .26) for a in (-1, 1) for b in (-1, 1)]; box('violet', 0, -.02, .35, .42, .4, .07, bev=.03); ball('pink', .1, -.08, .5, .09)
-    # cat on the step
-    with at(.72, -2.2, .37, rz=-2.2): ball('orange', 0, 0, .14, .12, 1.25); ball('orange', .08, 0, .34, .085); [cyl('orange', (.08, s * .05, .39), (.08, s * .06, .47), .03, .004, 6) for s in (-1, 1)]; tube('orange', [(-.1, 0, .04), (-.2, .1, .04), (-.16, .22, .05)], .028, 6); [cyl('foam', (.1, s * .05, .12), (.12, s * .05, 0), .025) for s in (-1, 1)]
     # conservatory
     a0, a1, b0, b1, h = 2.75, 5.75, -.3, 3.0, 2.2; rh = 1.25; mx, my = (a0 + a1) / 2, (b0 + b1) / 2; bricks('brick', a0, a1, b0, b1, 0, .5); box('cream', mx, my, .5, a1 - a0 + .16, b1 - b0 + .16, .08); box('paving', mx, my, .56, a1 - a0 - .1, b1 - b0 - .1, .04)
     C = [(a0, b0), (a1, b0), (a1, b1), (a0, b1)]; r0, r1 = (mx - .5, my), (mx + .5, my); Z = h + .1

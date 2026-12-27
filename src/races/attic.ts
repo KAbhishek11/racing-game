@@ -1,6 +1,6 @@
 import { Art, Ctx, age, burst, fill, grain, oval, plane, poly, random, serif, small } from '../art';
 import { C, dots, lettering, rays } from '../kit';
-import { Layout, box, cyl, gate } from '../layout';
+import { Layout, box, cyl, gate, hoops } from '../layout';
 import { Path, PathDef } from '../path';
 import { Collider, Mover, Wind } from '../racers';
 
@@ -21,9 +21,10 @@ export const ATTIC: PathDef = {
     [-172, 68, 3], [-181, 59, -16], [-176, 48, -37], [-156, 37, -48], [-128, 25, -49], [-98, 18, -49], [-70, 16, -43], [-51, 18, -26], [-47, 22, 0], [-38, 26, 25], [-17, 28, 40],
   ],
 };
-const HOOPS: [number, number, number, number][] = [
-  [25, 27.5, 42, 6.5], [136, 37, 32, 6.4], [104, 27, -23, 6], [22, 12.5, -47, 5.6], [-16, 29, -10, 6.2], [58, 56, 28, 6.4], [122.5, 80.5, 1, 6.4],
-  [55, 81, -24, 6], [-24, 82, 16, 6], [-80, 79, -16, 6], [-135, 77, 15.5, 6], [-181, 59, -16, 6.4], [-118, 22.5, -49, 6], [-48.5, 20.5, -12, 6.2],
+/** The hoops of a lap: x, y, z, radius. */
+const HOOPS: Parameters<typeof hoops>[1] = [
+  [118.1, 31.3, 41.2, 8.1], [128.5, 32.4, -22, 8.5], [-.8, 19.5, -43.5, 8.5], [17.9, 41.4, 24.5, 8.5], [100, 71, 26, 8],
+  [25.8, 78.4, -22.5, 8.2], [-102.5, 78, -10.2, 8.3], [-168, 63, -8, 8], [-113.6, 23, -52.2, 8.2], [0, 28.3, 36.3, 8.5],
 ];
 
 export function layout(): Layout {
@@ -56,10 +57,10 @@ export function layout(): Layout {
   c.push(box(22, 0, -47, 15, 6, 8), box(22, 0, -71, 15, 12, 13));
 
   const gates = [
-    ...HOOPS.map(([x, y, z, r], i) => gate(path, x, y, z, r, i === 9 ? { sway: { by: [0, 5, -3], time: 5 } } : {})),
+    ...hoops(path, HOOPS),
     gate(path, 78, 29, 42, 5.6, { gold: [17, -8] }),       // down into the mouth of the trunk
     gate(path, 5, 42, 20, 5.6, { gold: [-14, -6] }),       // over the saddle of the rocking horse
-    gate(path, -180, 55, -25, 5.6, { gold: [15, -19] }),   // through the brass bed, between its ends
+    gate(path, -150, 34, -49, 5.6, { gold: [-10, -14] }),  // low along the eaves, past the foot of the brass bed
   ].sort((a, b) => a.s - b.s);
   const train = (phase: number, id: string): Mover => ({ id, r: 3.4, h: 8, phase, move: { k: 'circle', at: [22, 1, -47], r: 24, time: 9 } });
   const movers: Mover[] = [
