@@ -1,6 +1,6 @@
 import { Art, Ctx, burst, cloth, fill, oval, plane, poly, racer, random, serif, small } from '../art';
 import { C, INK, dots, lettering, rays } from '../kit';
-import { Layout, box, cyl, gate } from '../layout';
+import { Layout, box, cyl, gate, hoops } from '../layout';
 import { At, Path, PathDef } from '../path';
 import { Collider, World } from '../racers';
 import { trackLayout } from '../track';
@@ -51,7 +51,10 @@ export const FLIGHT: PathDef = {
     [-72, 92, 8], [-100, 89, -1], [-124, 84, 1], [-141, 77, 16], [-143, 70, 36], [-128, 64, 50], [-104, 60, 49], [-80, 58, 41], [-56, 57, 37], [-34, 56.5, 36],
   ],
 };
-const HOOPS: [number, number, number, number][] = [[40, 63, 33, 6.4], [114, 81, 4, 6.4], [166, 71, 68, 6.4], [96, 67, 100, 6.4], [-40, 75, 88, 6], [-134, 68, 68, 6.4], [-155, 62, -16, 6.4], [-72, 60, -94, 6.2], [-8, 64, -95, 6.2], [97, 86, -56, 6.4], [24, 98, 0, 6], [-24, 97, 0, 6], [-124, 84, 1, 6.4], [-80, 58, 41, 6]];
+const HOOPS: Parameters<typeof hoops>[1] = [
+  [-4, 59.6, 36.2, 8.3], [154.3, 78.6, 13.3, 8], [96.6, 67.2, 96, 8], [-80.3, 76.4, 87.3, 8.5, { by: [0, 4, 0], time: 7 }], [-145.7, 60.8, -28.9, 8.5],
+  [-78.6, 56.3, -101.3, 7.9], [75.3, 75.6, -82.9, 8.4], [72.3, 94.3, 11.6, 7.6], [-105, 88.2, -1.4, 8.3], [-92.2, 59, 52.8, 8.3],
+];
 export const ROOM = { x: 200, y: 140, z: 135 };
 
 /** Things standing on the table: x, z, radius, height. */
@@ -86,8 +89,8 @@ function solids(road: Path): Collider[] {
   c.push(box(-62, 0, -116, 104, 20, 34), box(-62, 20, -128, 104, 20, 12), box(-112, 20, -116, 9, 10, 34), box(-12, 20, -116, 9, 10, 34), cyl(8, -118, 9, 0, 24), cyl(8, -118, 9, 34, 50), box(140, 0, -104, 34, 20, 34), box(149, 20, -113, 34, 22, 12));
   // Sideboard, surfboard, plants
   c.push(box(52, 0, 122, 96, 42, 24), box(82, 42, 126, 16, 15, 12), box(28, 42, 126, 16, 10, 12), box(-104, 0, 131, 22, 108, 6), cyl(178, 114, 9, 0, 22), cyl(178, 114, 17, 26, 74), cyl(182, -118, 8, 0, 20), cyl(182, -118, 14, 24, 60));
-  // Lamps over the table, bunting, ceiling beams
-  for (const x of [-48, 0, 48]) c.push(cyl(x, 0, 9.5, 92, 106), cyl(x, 0, .6, 106, 140));
+  // Lamps over the table, a little wider than their cane rims for tall planes banking past; bunting, ceiling beams
+  for (const x of [-48, 0, 48]) c.push(cyl(x, 0, 10.3, 92, 106), cyl(x, 0, .6, 106, 140));
   for (const [z, y] of [[-128, 100], [-114, 88], [-100, 82], [-86, 82], [-72, 88], [-58, 100]]) c.push(box(-8, y - 6, z, 2, 8, 14));
   return [...c, ...trackLayout(road).colliders];
 }
@@ -136,9 +139,9 @@ export const ART: Record<string, Art> = {
 
 export function layout(): Layout {
   const road = new Path(FINAL), path = new Path(FLIGHT), colliders = solids(road);
-  const gates = HOOPS.map(([x, y, z, r]) => gate(path, x, y, z, r, x === 166 ? { sway: { by: [0, 0, 5], time: 5 } } : x === 97 ? { sway: { by: [0, 5, 0], time: 6 } } : {}));
+  const gates = hoops(path, HOOPS);
   gates.push(gate(path, 138, 81, 5, 5.6, { gold: [-9, 6] }), gate(path, -157, 64, 16, 5.6, { gold: [8, 8] }), gate(path, 0, 98, -14.4, 5.6, { gold: [9, 9] }));
-  const toy: World['movers'] = [{ id: 'mouse', r: 1.9, h: 4, move: { k: 'slide', a: [-46, T, -23.5], b: [-46, T, -46], time: 9, face: true } }];
+  const toy: World['movers'] = [{ id: 'mouse', r: 1.9, long: 1.2, h: 4, move: { k: 'slide', a: [-46, T, -23.5], b: [-46, T, -46], time: 9, face: true } }];
   const drift: World['movers'] = [
     { id: 'balloonR', r: 6, h: 14, tip: [0, -7, 0], move: { k: 'slide', a: [82, 62, 84], b: [74, 88, 82], time: 9 } },
     { id: 'balloonY', r: 6, h: 14, tip: [0, -7, 0], phase: .4, move: { k: 'slide', a: [24, 66, 109], b: [40, 90, 107], time: 11 } },

@@ -271,11 +271,10 @@ def stairs():
     for s in (-1, 1): on('land', 107 + s * 18.4, [('walnut', grain(box(6, 34, .9, .35, 1)).at(0, 7.6, .4), '#fff4ea')], .5, page='stair')
     face('spandrel', [(14, 0), (FOOT, HALF), (FOOT, high(FOOT)), (14, high(14))])
     for a, b in ((18, 33), (37, 52), (56, 68)): field('spandrel', [(a, low(a) + 6), (b, low(b) + 6), (b, high(b) - 10), (a, high(a) - 10)])
-    # Window seat with a buttoned cushion, two pillows and the cat
+    # Window seat with a buttoned cushion and two pillows; the cat who sleeps on it is not part of the room (src/cat)
     W(box(10, 7.6, 58, .3, 1), x=125, y=HALF, z=-58, w=.7); [W(box(.9, 5, 12, .35, 1), '#fff4ea', .4, x=119.8, y=HALF + 1.4, z=-58 + i * 14) for i in (-1.5, -.5, .5, 1.5)]; W(box(11, 1, 58.6, .3, 1), x=124.8, y=HALF + 7.2, z=-58)
     add('stair', 'velvet', cushion(9.8, 2.8, 57, .8, 8, .4).at(125, HALF + 8.1, -58), '#4f6f62', 1)
     for z, c, s, t in ((-81, '#b9674a', 12, (-.35, -PI / 2 + .3, .1)), (-73, '#d8b56c', 10.5, (-.45, -PI / 2 - .2, -.12))): add('stair', 'velvet', pillow(s, 4.6).at(124.6, HALF + 10.6 + s * .44, z, rx=t[0], ry=t[1], rz=t[2]), c, .7, 80)
-    cat(124, HALF + 10.8, -44)
     # Scarf dropped over the landing rail
     nx, nz = 12, 38; g = over(9, nx, nz, 112, [(-12.2, 45), (-12.7, 64.2), (-17.3, 64.2), (-17.8, 51)], .35)
     s = drape(g, [box(60, 2.4, 3.6, .9, 2).at(110, 60.8, -15), box(60, 12, 1.8, .3, 1).at(110, 48.6, -15)], frames=60, slack=.04, stiff=.4, gap=.3, mass=.5, pin=[i + (nx + 1) * 21 for i in (2, 6, 10)]); k = np.arange(len(s.v)) // (nx + 1); r = np.isin(k % 14, (1, 2, 5))[:, None]
@@ -292,14 +291,6 @@ def over(w, nx, nz, x, prof, wave):
     p = np.array(prof, float); L_ = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
     def fn(u, v, _): q = v * L_[-1]; return (x + u, np.interp(q, L_, p[:, 1]) + .1 * math.sin(u * 1.1), np.interp(q, L_, p[:, 0]) + wave * math.sin(u * 1.3 + v * 2))
     return sheet(w, 1, nx, nz, fn)
-
-
-def cat(x, y, z):
-    """Ginger cat asleep in a ring, nose under tail."""
-    P = [((math.cos(a) * 2.5, 2.1 + .3 * math.sin(a), math.sin(a) * 3.9), (2.1, 2.2 - .25 * abs(math.sin(a)), 2.5), 0) for a in np.linspace(.5, 4.9, 8)] + [((0, 1.8, 0), (2.6, 1.7, 3.6), 0)]
-    P += [((-1.2, 2.5, 5), (1.75, 1.6, 1.7), 0), ((-2.5, 2.1, 5.1), (.9, .8, 1), 0)] + [((-.8, 4, 5 + s * 1.05), (.35, .85, .55), .1) for s in (-1, 1)] + [((-3.6 + i * .12, .9, 3.6 - i * 1.05), (.85, .8, .95), 0) for i in range(6)]
-    b = blob(P, .33, 5, 2000); v = b.v; s = np.sin(np.arctan2(v[:, 2], v[:, 0]) * 11 + .5 * np.sin(v[:, 1] * 2)) > .45; pale = (v[:, 0] < -2.9) & (v[:, 2] > 4)
-    put('stair', [('wool', b, np.where(pale[:, None], lin('#f3e2c6'), np.where(s[:, None], lin('#b0652c'), lin('#dc9850'))))] + [('satin', tube([(-2.5, 2.9, 5.1 + q * .85), (-2.75, 2.65, 5.1 + q * 1.05), (-2.5, 2.7, 5.1 + q * 1.35)], .09, 4), '#4a2a18') for q in (-1, 1)] + [('satin', ball(.28, 8, 6).at(-3.4, 2.1, 5.1), '#c9756a')], .9, x=x, y=y, z=z)
 
 
 # ---------------------------------------------------------------- the hall

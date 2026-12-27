@@ -39,16 +39,16 @@ export function limits(w: World): Limits {
 // ---------------------------------------------------------------- moving obstacles
 /** Solid movers. Where each one is now, and, so rivals can plan, where on the road it will be at any moment of its cycle. */
 class Moving {
-  list: Mover[]; at: THREE.Vector3[]; vel: THREE.Vector3[]; private t = -1;
-  private cycle: { time: number; s: Float32Array; d: Float32Array; on: Uint8Array }[];
+  list: Mover[]; at: THREE.Vector3[]; vel: THREE.Vector3[]; /** Which way the long ones point. */ dir: THREE.Vector3[]; private t = -1;
+  private cycle: { time: number; s: Float32Array; d: Float32Array; /** Half its width across the road. */ half: Float32Array; on: Uint8Array }[];
   constructor(w: World) {
     const p = w.path, q = V(), r = new THREE.Quaternion(), tip = V(); this.list = w.movers.filter(m => m.r > 0);
-    this.at = this.list.map(() => V()); this.vel = this.list.map(() => V());
+    this.at = this.list.map(() => V()); this.vel = this.list.map(() => V()); this.dir = this.list.map(() => V());
     this.cycle = this.list.map(m => {
-      const n = m.move.k === 'still' ? 1 : 96, time = m.move.k === 'still' ? 1 : m.move.time, c = { time, s: new Float32Array(n), d: new Float32Array(n), on: new Uint8Array(n) };
+      const n = m.move.k === 'still' ? 1 : 96, time = m.move.k === 'still' ? 1 : m.move.time, c = { time, s: new Float32Array(n), d: new Float32Array(n), half: new Float32Array(n), on: new Uint8Array(n) };
       for (let i = 0; i < n; i++) {
-        moverPose(m, i / n * time, q, r, tip); const near = p.nearest(tip).i, o = p.pos[near]; tip.sub(o);
-        c.s[i] = near * p.ds; c.d[i] = tip.dot(p.right[near]); c.on[i] = +(Math.abs(c.d[i]) < p.hw[near] + m.r + 1 && Math.abs(tip.dot(p.tan[near])) < m.r + 3 && tip.y < 1.2 && tip.y + m.h > .1);
+        moverPose(m, i / n * time, q, r, tip); const near = p.nearest(tip).i, o = p.pos[near], wide = m.r + (m.long ?? 0) * Math.abs(tmp.set(0, 0, 1).applyQuaternion(r).dot(p.right[near])); tip.sub(o); c.half[i] = wide;
+        c.s[i] = near * p.ds; c.d[i] = tip.dot(p.right[near]); c.on[i] = +(Math.abs(c.d[i]) < p.hw[near] + wide + 1 && Math.abs(tip.dot(p.tan[near])) < m.r + 3 && tip.y < 1.2 && tip.y + m.h > .1);
       }
       return c;
     });
@@ -56,23 +56,25 @@ class Moving {
   /** Moves everything to race time t. Every car asks, only the first one in a step does the work. */
   to(t: number) {
     if (t === this.t) return; const dt = t - this.t; this.t = t;
-    for (let i = 0; i < this.list.length; i++) { const v = this.vel[i].copy(this.at[i]); moverPose(this.list[i], t, tmp, quat, this.at[i]); if (dt > 0 && dt < .1) v.sub(this.at[i]).multiplyScalar(-1 / dt); else v.set(0, 0, 0); }
+    for (let i = 0; i < this.list.length; i++) { const v = this.vel[i].copy(this.at[i]); moverPose(this.list[i], t, tmp, quat, this.at[i]); this.dir[i].set(0, 0, 1).applyQuaternion(quat); if (dt > 0 && dt < .1) v.sub(this.at[i]).multiplyScalar(-1 / dt); else v.set(0, 0, 0); }
   }
   /** Fills in `spot` with where mover i will be on the road at time t. False if it is not on it. */
-  spot(i: number, t: number) { const c = this.cycle[i], n = c.s.length, u = t / c.time, k = Math.min(n - 1, Math.floor((u - Math.floor(u)) * n)); spot.s = c.s[k]; spot.d = c.d[k]; return c.on[k] === 1; }
+  spot(i: number, t: number) { const c = this.cycle[i], n = c.s.length, u = t / c.time, k = Math.min(n - 1, Math.floor((u - Math.floor(u)) * n)); spot.s = c.s[k]; spot.d = c.d[k]; spot.half = c.half[k]; return c.on[k] === 1; }
 }
-const spot = { s: 0, d: 0 }, tmp = V(), quat = new THREE.Quaternion(), moving = new WeakMap<World, Moving>();
+const spot = { s: 0, d: 0, half: 0 }, tmp = V(), quat = new THREE.Quaternion(), moving = new WeakMap<World, Moving>();
 const movingIn = (w: World) => { let m = moving.get(w); if (!m) moving.set(w, m = new Moving(w)); return m; };
 
 // ---------------------------------------------------------------- reading the road ahead
 /** Everything worth steering round, or towards, on the next stretch: sideways centre, half width, cost of driving over it. Reused, never allocated. */
 const seen = { n: 0, at: new Float32Array(24), half: new Float32Array(24), cost: new Float32Array(24) };
 const note = (at: number, half: number, cost: number) => { if (seen.n < 24) { seen.at[seen.n] = at; seen.half[seen.n] = half; seen.cost[seen.n++] = cost; } };
+/** The moving ones among them: how far off, where across the road, half width. */
+const block = { n: 0, ds: new Float32Array(4), at: new Float32Array(4), half: new Float32Array(4) };
 /** Whether a driver notices thing j on this lap: chance, but the same every time. */
 const spots = (j: number, sharp: number, who: number, lap: number) => { const x = Math.sin((j + 1) * 12.99 + who * 78.2 + lap * 37.7) * 43758.5; return x - Math.floor(x) < sharp; };
 /** Looks about 1.6 seconds ahead. `sharp`, 0 to 1, is how likely the driver is to notice each thing on this lap; movers are always seen. */
 function look(w: World, s: number, v: number, t: number, sharp: number, who: number, lap: number) {
-  const p = w.path, m = movingIn(w), far = 10 + v * 1.45; seen.n = 0; s = p.wrap(s);
+  const p = w.path, m = movingIn(w), far = 10 + v * 1.45; seen.n = block.n = 0; s = p.wrap(s);
   for (let j = 0; j < p.patches.length; j++) {
     const q = p.patches[j], c = PATCHES[q.kind], ds = p.delta(s, q.s) - q.len / 2; if (ds > far || ds < -q.len || v < c.safe || !spots(j, sharp, who, lap)) continue;
     note(q.d, q.w, (Math.max(0, c.slip) * 6 + c.drag * 22 + c.shake * 2) * (1 - Math.max(0, ds) / far * .5));
@@ -81,7 +83,7 @@ function look(w: World, s: number, v: number, t: number, sharp: number, who: num
   for (let j = 0; j < m.list.length; j++) {
     const v1 = Math.max(12, v); if (!m.spot(j, t)) { if (!m.spot(j, t + .8)) continue; }
     const eta = clamp(p.delta(s, spot.s) / v1, 0, 2); if (!m.spot(j, t + eta)) continue; // where it will be by the time we get there
-    const ds = p.delta(s, spot.s); if (ds > -2 - m.list[j].r && ds < far) note(spot.d, m.list[j].r + .5, 26 * (1 - Math.max(0, ds) / far * .5));
+    const ds = p.delta(s, spot.s); if (ds > -2 - m.list[j].r && ds < far) { note(spot.d, spot.half + .5, 26 * (1 - Math.max(0, ds) / far * .5)); if (ds > 0 && block.n < 4) { block.ds[block.n] = ds - m.list[j].r; block.at[block.n] = spot.d; block.half[block.n++] = spot.half; } }
   }
 }
 /** Cost of driving down line d past everything seen. */
@@ -96,14 +98,20 @@ export function clearLine(c: PlayerCar) {
 // ---------------------------------------------------------------- cars
 /** Pull of gravity in the air and take-off speed of a power 1 spring pad: about two thirds of a second, two car heights up. */
 const GRAVITY = 40, SPRING = 13;
-/** Radius of a car against a moving obstacle. */
+/** Radius of a car against a moving obstacle, seen from the side. */
 const BODY = 1.15;
+/** How far each model reaches from its middle: nose, tail and half its width. Measured from the .glb files. */
+const SIZE: Record<string, [number, number, number]> = {
+  tigertail: [1.7, 1.42, 1.06], plumcrunch: [1.4, 1.44, 1.02], gumbrick: [1.37, 1.32, .94], bluezipper: [1.78, 1.62, .9], mudpup: [1.65, 1.6, .96],
+  tinrocket: [1.72, 1.6, .98], noodle: [2.01, 1.75, .98], nightowl: [1.62, 1.6, .85], sundae: [1.67, 1.58, .99], starhopper: [1.9, 1.62, .98],
+};
+const sizeOf = (r: Racer) => SIZE[r.spec.id] ?? [1.7, 1.6, 1];
 
 /** What the player and the rivals share: flying off spring pads, spills under the wheels and knocks from moving things. */
 export abstract class Car extends Racer {
   airborne = false; /** Height above the road. */ alt = 0; /** 0 to 1: how much grip a spill has taken. */ slick = 0;
   readonly lim = limits(this.world); protected movers = movingIn(this.world);
-  protected vy = 0; protected airTime = 0; protected hitWait = 0; protected contact = 0;
+  protected vy = 0; protected airTime = 0; protected hitWait = 0; protected contact = 0; private way = 0;
 
   /** Throws the car up if it crossed a spring pad between s0 and s0 + ds. */
   protected spring(s0: number, ds: number, slope: number) {
@@ -131,17 +139,28 @@ export abstract class Car extends Racer {
   protected knocked(dt: number, time: number) {
     const m = this.movers, p = this.world.path; if (!m.list.length) return 0; m.to(time); let hard = 0, touch = false;
     if (!this.ghost) for (let j = 0; j < m.list.length; j++) {
-      const q = m.at[j], big = m.list[j].r + BODY, dx = this.pos.x - q.x, dz = this.pos.z - q.z, d2 = dx * dx + dz * dz;
+      const q = m.at[j], rad = m.list[j].r, long = m.list[j].long ?? 0, ox = this.pos.x - q.x, oz = this.pos.z - q.z; let dx = ox, dz = oz; if (dx * dx + dz * dz > (rad + long + 2.6) ** 2) continue;
+      if (long) { const a = m.dir[j], k = clamp(dx * a.x + dz * a.z, -long, long); dx -= a.x * k; dz -= a.z * k; }
+      // The bumper is further out than the doors: find the point of the car nearest to it.
+      const [nose, tail, half] = sizeOf(this), fwd = tmp.set(0, 0, -1).applyQuaternion(this.quat), ahead = -dx * fwd.x - dz * fwd.z, beside = dx * fwd.z - dz * fwd.x, gap = Math.hypot(ahead - clamp(ahead, -tail, nose), beside - clamp(beside, -half, half));
+      const d2 = dx * dx + dz * dz, big = Math.max(rad + BODY, Math.sqrt(d2) + rad - gap);
       if (d2 > big * big || this.pos.y > q.y + m.list[j].h || this.pos.y + 1.1 < q.y) continue;
       const i = p.index(this.progress), r = p.right[i], t = p.tan[i], d = Math.sqrt(d2) + 1e-4, nx = dx / d, nz = dz / d, side = nx * r.x + nz * r.z, along = nx * t.x + nz * t.z, u = m.vel[j];
-      const mid = this.lateral - side * d, er = this.isPlayer ? this.lim.reach[1][i] : p.hw[i] - 1, el = this.isPlayer ? this.lim.reach[0][i] : er, right = er - (mid + big), left = el + (mid - big); // space left on either side of it; the player may be pushed onto the shoulder
-      let way = Math.abs(side) > .12 ? Math.sign(side) : right > left ? 1 : -1; if ((way > 0 ? right : left) < 0 && (way > 0 ? left : right) > 0 && Math.abs(side) < .6) { way = -way; if (along < 0) this.v = Math.min(this.v, 9); }
+      const aside = ox * r.x + oz * r.z, wide = rad + long * Math.abs(m.dir[j].x * r.x + m.dir[j].z * r.z), mid = this.lateral - aside, er = this.isPlayer ? this.lim.reach[1][i] : p.hw[i] - 1, el = this.isPlayer ? this.lim.reach[0][i] : er, right = er - (mid + wide + half), left = el + (mid - wide - half); // space left on either side of it; the player may be pushed onto the shoulder
+      if (!this.way) { // picks a side once, and sticks to it: behind something that walks across, rather than along in front of it
+        const past = aside - (u.x * r.x + u.z * r.z) * .25; this.way = Math.abs(past) > .3 ? Math.sign(past) : right > left ? 1 : -1;
+        if ((this.way > 0 ? right : left) < 0 && (this.way > 0 ? left : right) > 0 && Math.abs(side) < .6) { this.way = -this.way; if (along < 0) this.v = Math.min(this.v, 9); }
+      }
+      const way = Math.abs(side) > .6 ? Math.sign(side) : this.way, need = long && Math.abs(side) < .6 ? wide + half - way * aside : big - d;
       const closing = (u.x - t.x * this.v - r.x * this.slide) * nx + (u.z - t.z * this.v - r.z * this.slide) * nz; touch = true;
-      if (!this.hitWait && closing > 3) { hard = clamp(closing / 34, .2, 1); if (along < -.25) this.v *= 1 + along * .5 * hard; this.hitWait = .7; }
-      if (along < -.35) this.v = Math.max(Math.min(this.v, d < big - .5 ? 6 : 13), this.v - (d < big - .5 ? 260 : 90) * dt); else if (along > .5) this.v = Math.max(this.v, Math.min(30, u.x * t.x + u.z * t.z));
-      const to = this.lateral + way * Math.min(big - d + .05, 25 * dt); this.lateral = Math.abs(to) > (to > 0 ? er : el) && Math.abs(to) > Math.abs(this.lateral) ? this.lateral : to; this.shoved(way * 5);
+      if (!this.hitWait && closing > 3) { hard = clamp(closing / 34, .2, 1); if (along < -.25) this.v *= 1 + along * .45 * hard; this.hitWait = .7; }
+      if (along < -.35) { const deep = d < big - .5; this.v = Math.max(Math.min(this.v, deep ? 6 : 13), this.v - (deep ? 260 : 90) * dt); } else if (along > .5) this.v = Math.max(this.v, Math.min(30, u.x * t.x + u.z * t.z));
+      const was = this.lateral, to = was + way * Math.min(need + .05, (this.isPlayer ? 30 : 34) * dt); this.lateral = Math.abs(to) > (to > 0 ? er : el) && Math.abs(to) > Math.abs(this.lateral) ? this.lateral : to; this.shoved(way * 5);
+      if (this.isPlayer) continue; // a rival stops short of it, and slips off its end when there is no room beside it
+      if (along < -.35 && big - d > .3) this.v = Math.min(this.v, Math.max(2, u.x * t.x + u.z * t.z)); else if (this.lateral !== was) continue;
+      const by = Math.min(big - d, 30 * dt) * (Math.abs(along) > .35 ? along : along < 0 ? -.6 : .6); this.progress += by; this.pos.addScaledVector(t, by);
     }
-    this.contact = touch ? this.contact + dt : Math.max(0, this.contact - dt); if (this.contact > .9) { this.ghost = 1; this.contact = 0; } // pinned: let it through
+    if (!touch) this.way = 0; this.contact = touch ? this.contact + dt : Math.max(0, this.contact - dt); if (this.contact > (this.isPlayer ? .9 : 2)) { this.ghost = 1; this.contact = 0; } // pinned: let it through
     return hard;
   }
   /** Sideways speed picked up from a knock. */
@@ -182,7 +201,7 @@ export class AiCar extends Car {
     target = this.traffic(target, ahead, time);
     target = Math.max(target, this.lim.hold[i] * .8);
     if (this.alt <= 0) this.v += clamp(target - this.v, -40 * dt, this.tune.accel * (this.boosting ? 2 : 1) * dt);
-    const before = this.lateral, edge = Math.max(.5, p.hw[i] - 1.1);
+    const before = this.lateral, edge = Math.max(.5, this.lim.soon[i] - 1.1); // the nose gets to a narrow place before its middle does
     this.lateral += this.weave(dt, p.k[i]) * dt; if (Math.abs(this.lateral) > edge) this.lateral += clamp(Math.sign(this.lateral) * edge - this.lateral, -14 * dt, 14 * dt);
     const s0 = p.wrap(this.progress), slope = p.tan[i].y * this.v, ds = this.v * dt / Math.max(.4, 1 - p.k[i] * this.lateral);
     this.progress += ds; this.fall(dt, slope, p.loop[i] === 1); this.spring(s0, ds, slope);
@@ -225,6 +244,9 @@ export class AiCar extends Car {
       }
       if (cost < best) { best = cost; pick = c; }
     }
+    // Something is still in the way: no faster than leaves time to get round it.
+    const [nose, , half] = sizeOf(this);
+    for (let q = 0; q < block.n; q++) { const side = pick < block.at[q] ? -1 : 1, aside = block.half[q] + half + .3 - (this.lateral - block.at[q]) * side; if (aside > 0) target = Math.min(target, Math.max(4, (block.ds[q] - nose - .5) * 8 / aside)); }
     // Held up at walking pace for too long, by whatever: slip through.
     this.jam = this.v < 6 && time > 4 && !this.finish ? this.jam + dtOf(this, time) : 0; if (this.jam > 1.5) { this.ghost = 1.6; this.jam = 0; }
     this.want = pick; return target;
@@ -469,28 +491,41 @@ export class PlayerCar extends Car {
   }
 }
 
-/** Length and width at which two cars touch. */
-const LONG = 2.7, WIDE = 1.95;
-/** Keeps cars apart. They ease each other sideways, with the rival doing most of the moving. onBump gets real knocks only, with a strength of 0 to 1. */
+const fa = V(), fb = V(), ra = V(), rb = V(), off = V(), out = V();
+/** How deep two cars stand in each other, 0 if they are apart. `out` is then the shortest way out for a. */
+function clash(a: Racer, b: Racer) {
+  const [an, at, aw] = sizeOf(a), [bn, bt, bw] = sizeOf(b), al = (an + at) / 2, bl = (bn + bt) / 2;
+  fa.set(0, 0, -1).applyQuaternion(a.quat); fb.set(0, 0, -1).applyQuaternion(b.quat); ra.set(1, 0, 0).applyQuaternion(a.quat); rb.set(1, 0, 0).applyQuaternion(b.quat);
+  off.subVectors(a.pos, b.pos).addScaledVector(fa, an - al).addScaledVector(fb, bl - bn); const cos = Math.abs(fa.dot(fb)), sin = Math.abs(fa.dot(rb)); let least = Infinity;
+  const along = (n: THREE.Vector3, reach: number) => { const d = off.dot(n), deep = reach - Math.abs(d); if (deep < least) { least = deep; out.copy(n).multiplyScalar(d < 0 ? -1 : 1); } };
+  along(ra, aw + bw * cos + bl * sin); along(rb, bw + aw * cos + al * sin); along(fa, al + bl * cos + bw * sin); along(fb, bl + al * cos + aw * sin);
+  return Math.max(0, least);
+}
+/** Keeps cars apart. The rival does nearly all of the moving, so that they never stand in each other and the player hardly feels it. onBump gets real knocks only, with a strength of 0 to 1. */
 export function bumpCars(racers: Racer[], onBump: (strength: number) => void) {
   for (const r of racers) r.pack = racers;
   for (let i = 0; i < racers.length; i++) for (let j = i + 1; j < racers.length; j++) {
     const a = racers[i], b = racers[j], p = a.world.path;
     if (a.ghost || b.ghost || Math.abs(((a as Car).alt ?? 0) - ((b as Car).alt ?? 0)) > 1.1) continue; // one can fly over another
-    const long = LONG, wide = WIDE;
     const ds = p.delta(p.wrap(b.progress), p.wrap(a.progress)), dl = a.lateral - b.lateral;
-    if (Math.abs(ds) > long || Math.abs(dl) > wide) continue;
+    if (Math.abs(ds) > 4.5 || Math.abs(dl) > 4) continue;
+    const deep = clash(a, b); if (!deep) continue;
+    const k = p.index(a.progress), t = p.tan[k], r = p.right[k], on = out.dot(t), over = out.dot(r), nose = Math.abs(on) > Math.abs(over);
     const back = ds > 0 ? b : a, front = ds > 0 ? a : b, fresh = a.now - (a.knocks.get(b) ?? -9) > 1.2;
-    let knock = 1;
     // Nose to tail counts the speed difference, side by side counts how fast they came together.
-    knock = clamp(((Math.abs(ds) / long > Math.abs(dl) / wide ? back.v - front.v : (b.slide - a.slide) * Math.sign(dl)) - 4) / 14, 0, 1);
+    const knock = clamp(((nose ? back.v - front.v : (b.slide - a.slide) * Math.sign(dl)) - 5) / 13, 0, 1);
     const roomy = (a.lateral + b.lateral > 0) === a.isPlayer ? 1 : -1, dir = Math.abs(dl) > .2 ? Math.sign(dl) : roomy; // dead in line: the rival takes the wider side
-    const apart = Math.min(12, (wide - Math.abs(dl)) * 12 + 1.5) * a.step, edge = p.widthAt(a.progress) - 1; let left = apart;
-    const move = (r: Racer, s: number, k: number) => { const was = r.lateral; if (was * s < edge) r.lateral = s * Math.min(edge, was * s + k); left -= Math.abs(r.lateral - was); }; // never off the road
-    const first = a.isPlayer ? b : a, second = first === a ? b : a, way = first === a ? dir : -dir, share = second.isPlayer ? .85 : .5;
-    move(first, way, apart * share); move(second, -way, Math.max(0, left)); // whatever the first has no room for, the second does
+    const apart = Math.min(12, deep * 12 + 1.5) * a.step, most = 30 * a.step, edge = p.widthAt(a.progress) - 1; let left = apart;
+    const move = (r: Racer, s: number, k: number) => { const was = r.lateral; if (was * s < edge) r.lateral = s * Math.min(edge, was * s + k); const by = r.lateral - was; r.pos.addScaledVector(p.right[p.index(r.progress)], by); left -= Math.abs(by); return Math.abs(by); }; // never off the road
+    /** Puts a rival outside the other car: aside if that is the short way, or else forwards or back. */
+    const part = (r: Racer, s: number, share: number) => {
+      const aside = Math.min(most, Math.abs(over) * deep * share), got = move(r, s, Math.max(aside, apart * Math.min(.85, share))); // out of room at the side: drops back or gets ahead
+      const by = clamp((r === a ? on : -on) * deep * share, -most, most) + (r === front ? 1 : -1) * Math.min(most, Math.max(0, aside - got)); r.progress += by; r.pos.addScaledVector(t, by);
+    };
+    const first = a.isPlayer ? b : a, second = first === a ? b : a, way = first === a ? dir : -dir;
+    part(first, way, second.isPlayer ? 1 : .5); if (second.isPlayer) move(second, -way, Math.max(0, left)); else part(second, -way, .5); // whatever the first has no room for, the second does
     // The one behind lifts off; a rival just ahead of the player is nudged along instead.
-    if (back.v > front.v) { if (back.isPlayer && Math.abs(ds) > 1) { front.v = back.v + 1; if (fresh) back.v *= .98; } else if (!back.isPlayer) back.v = front.v - 1; else front.v -= 20 * a.step; }
+    if (back.v > front.v) { if (back.isPlayer && Math.abs(ds) > 1) { front.v = back.v + 1; if (fresh) back.v *= .98; } else if (!back.isPlayer) back.v = Math.max(front.v, nose ? 0 : back.v - 60 * a.step); else front.v -= 20 * a.step; }
     if (knock > 0 && fresh && (a.isPlayer || b.isPlayer)) { a.knocks.set(b, a.now); onBump(knock); }
   }
 }

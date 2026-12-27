@@ -1,6 +1,6 @@
-import { Layout, box, cyl, gate } from '../layout';
+import { Layout, box, cyl, gate, hoops } from '../layout';
 import { Path, PathDef } from '../path';
-import type { Collider, Gate } from '../racers';
+import type { Collider } from '../racers';
 import { Art, Ctx, age, cloth, fill, grain, herb, hill, oval, poly, random, serif, tree } from '../art';
 
 /** Along the gallery, down both flights, once round the hall at knee height and once more on warm air up to the gallery. */
@@ -27,7 +27,7 @@ export function layout(): Layout {
   // Gallery on two columns, with its balustrade; newel posts
   c.push(box(-58, TOP - 8, -78.5, 144, 8, 43), box(-58, TOP, -57, 144, 15, 2), cyl(-104, -60, 3, 0, 88), cyl(-10, -60, 3, 0, 88));
   for (const [x, z, y0, y1] of [[84, -57, 48, 74], [84, -15, 48, 69], [14, -15, 0, 27], [14, -57, 88, 116]]) c.push(box(x, y0, z, 4, y1 - y0, 4));
-  // Under the great window: a cushioned seat with the cat on it
+  // Under the great window: a cushioned seat, and the cat who sleeps on it (src/cat/race.ts)
   c.push(box(125, HALF, -58, 10, 11, 58), box(124, HALF + 11, -44, 9, 6, 13));
   // Hall: grandfather clock, telephone table and lamp, radiators, coat stand, umbrellas, settle, boots, plant stand
   c.push(box(-122, 0, 38, 16, 82, 25), box(-122, 82, 38, 15, 14, 24));
@@ -40,10 +40,12 @@ export function layout(): Layout {
   c.push(box(-17, 0, -90, 10, 13, 9), box(125, HALF + 11, -77, 8, 10, 20));
   c.push(cyl(0, 34, 2.2, 146, 160)); // ceiling rose chain, above the lantern's swing
 
-  const at = (x: number, y: number, z: number, r = 6.5, more = {}): Gate => gate(path, x, y, z, r, more);
   const gates = [
-    at(8, 110, -79), at(109, 61, -57, 6.4), at(30, 30, -35, 6.4), at(-96, 16.5, 4), at(-6, 24, 78), at(95, 40, 36), at(-22, 65, -7, 6.5, { sway: { by: [0, 9, 0], time: 5.5 } }), at(-82, 82, 30), at(26, 102, 65), at(65, 114, 24), at(-50, 122.5, -19),
-    at(58, 42, -35, 6, { gold: [-9, -2] }), at(-50, 15, -32, 6, { gold: [36, 12] }), at(-26, 94.5, 65, 6, { gold: [-13, -13] }),
+    ...hoops(path, [
+      [-8, 117, -79, 8.5], [92, 76, -73, 8.5], [14, 32, -34, 8.5], [-79, 19, -14, 8], [-20, 26, 75, 8], [84, 37, 55, 8.5],
+      [22, 58, -12, 8.5, { by: [0, 3, 0], time: 8 }], [-80, 78, 23, 8.5], [30, 98, 66, 8.5], [25, 118, -10, 8], [-99, 122, -46, 8.5],
+    ]),
+    gate(path, 58, 42, -35, 6, { gold: [-9, -2] }), gate(path, -45, 15, -33, 6, { gold: [36, 12] }), gate(path, -26, 94.5, 65, 6, { gold: [-13, -13] }),
   ].sort((a, b) => a.s - b.s);
   return { id: 'stairs', sun: [1, .52, -.3], windows: [{ wall: 130, y0: 70, y1: 154, z0: -86, z1: -30 }, { wall: 130, y0: 40, y1: 112, z0: 14, z1: 66 }],
     world: { kind: 'paper', path, laps: 3, colliders: c, gates,
@@ -53,10 +55,13 @@ export function layout(): Layout {
         { id: 'pendulum', r: 0, h: 0, move: { k: 'swing', at: [-116.6, 66, 38], angle: .1, time: 2, axis: 'x' } },
       ],
       winds: [
-        { min: [-116, 0, -10], max: [-58, 124, 60], push: [0, 11, 0] }, // cast-iron floor grate
-        { min: [-46, 0, 54], max: [46, 126, 98], push: [0, 11, 0] }, // radiator by the front door
-        { min: [66, 0, 0], max: [128, 128, 74], push: [0, 11, 0] }, // radiator under the hall window
-        { min: [-108, 4, 34], max: [-46, 46, 98], push: [0, 2, -10], time: 6 }, // draught round the front door
+        { min: [-116, 0, 0], max: [-58, 45, 60], push: [0, 5, 0] }, // cast-iron floor grate
+        { min: [-116, 60, 24], max: [-36, 118, 92], push: [0, 11, 0] }, // its air, faster the higher it gets
+        { min: [-20, 0, 54], max: [46, 50, 98], push: [0, 6, 0] }, // radiator by the front door
+        { min: [56, 0, -4], max: [128, 80, 54], push: [0, 9, 0] }, // radiator under the hall window
+        { min: [-70, 50, -26], max: [10, 100, 24], push: [0, 9, 0] }, // warm air drawn up the stairwell
+        { min: [30, 90, 14], max: [100, 118, 64], push: [0, 9, 0] }, // and up to the gallery
+        { min: [-108, 4, 34], max: [-46, 46, 98], push: [0, 0, -2], time: 6 }, // draught round the front door
       ],
       bounds: ROOM } };
 }

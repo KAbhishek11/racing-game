@@ -24,11 +24,11 @@ describe.each(worlds)('the road in the air: %s', (_, w) => {
     expect(gap).toBeLessThan(.6); expect(tight, `at ${where}`).toBeGreaterThan(10);
   });
   it('closes over the lap', () => { for (const t of times) expect(airway(p, w.gates, p.length - .01, t, a).distanceTo(airway(p, w.gates, .01, t, b))).toBeLessThan(.1); });
-  it('is drawn along the same line, just below it, from the plane onwards, in four calls', () => {
-    const rings = new Rings(w.gates, p), [hoops, film, lane] = rings.group.children as Mesh[]; expect(hoops).toBeInstanceOf(InstancedMesh); expect(rings.group.children).toHaveLength(4); expect(film.visible).toBeDefined();
+  it('is drawn along the same line, just below it, from the plane onwards, in four calls, and one more for a moment after a hoop', () => {
+    const rings = new Rings(w.gates, p), [hoops, film, , lane] = rings.group.children as Mesh[]; expect(hoops).toBeInstanceOf(InstancedMesh); expect(rings.group.children).toHaveLength(5); expect(rings.group.children[2].visible).toBe(false); expect(film.visible).toBeDefined();
     for (const s of [-8, 40, p.length - 30, p.length * 2 + 200]) for (const t of times) {
-      rings.tick(1 / 60, t, 0, s, t); const at = lane.geometry.getAttribute('position'), rows = at.count / 2, from = Math.floor((s - 4) / 2) * 2; expect(rows * 2).toBeGreaterThan(125);
-      for (let i = 0; i < rows; i++) { a.fromBufferAttribute(at, i * 2).add(b.fromBufferAttribute(at, i * 2 + 1)).multiplyScalar(.5); airway(p, w.gates, from + i * 2, t, c); expect(Math.hypot(a.x - c.x, a.z - c.z)).toBeLessThan(.01); expect(c.y - a.y).toBeCloseTo(2.3, 2); }
+      rings.tick(1 / 60, t, 0, s, t); const at = lane.geometry.getAttribute('position'), rows = at.count / 2, from = Math.floor((s - 2) / 2) * 2; expect(rows * 2).toBeGreaterThan(125);
+      for (let i = 0; i < rows; i++) { a.fromBufferAttribute(at, i * 2).add(b.fromBufferAttribute(at, i * 2 + 1)).multiplyScalar(.5); airway(p, w.gates, from + i * 2, t, c); expect(Math.hypot(a.x - c.x, a.z - c.z)).toBeLessThan(.01); expect(c.y - a.y).toBeCloseTo(2.1, 2); }
     }
   });
 });

@@ -66,15 +66,17 @@ class Vehicle:
         self.rnd = random.Random(seed); self.glow = "#ffffff"
 
     # ------------------------------------------------------------ geometry core
-    def add(self, verts, faces, mat, bev=.018, seg=2, mirror=False, m=None):
+    def add(self, verts, faces, mat, bev=.018, seg=2, mirror=False, m=None, wound=False):
+        """wound: keep the side the faces were drawn for. Without it an open bowl or tube always shows its outside, and a throat seen from behind is a hole."""
         if m is not None: verts = [tuple(m @ Vector(v)) for v in verts]
-        self._emit(verts, faces, mat, bev, seg)
-        if mirror: self._emit([(-x, y, z) for x, y, z in verts], [f[::-1] for f in faces], mat, bev, seg)
+        self._emit(verts, faces, mat, bev, seg, wound)
+        if mirror: self._emit([(-x, y, z) for x, y, z in verts], [f[::-1] for f in faces], mat, bev, seg, wound)
 
-    def _emit(self, verts, faces, mat, bev, seg):
+    def _emit(self, verts, faces, mat, bev, seg, wound=False):
         me = bpy.data.meshes.new("p"); me.from_pydata(verts, [], faces)
         bm = bmesh.new(); bm.from_mesh(me)
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        if not wound: bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         bm.to_mesh(me); bm.free()
         ob = bpy.data.objects.new("p", me); bpy.context.scene.collection.objects.link(ob)
         for _ in range(2): me.materials.append(bpy.data.materials.get("x") or bpy.data.materials.new("x"))
@@ -145,7 +147,7 @@ class Vehicle:
     AXIS = {"z": Matrix(), "y": rot("X", -90), "-y": rot("X", 90), "x": rot("Y", 90), "-x": rot("Y", -90)}
 
     def lathe(self, c, axis, prof, mat, seg=20, m=None, ends=True, **k):
-        """Revolve [(radius, height)...] about an axis; profiles may fold back inside for hollow parts."""
+        """Revolve [(radius, height)...] about an axis; profiles may fold back inside for hollow parts. With wound=True rows going up show the outside, rows going down the inside."""
         mm = (m or Matrix()) @ at(*c) @ self.AXIS[axis]; verts, faces, rows = [], [], []
         for r, h in prof:
             if r < 1e-5: rows.append([len(verts)] * seg); verts.append((0, 0, h)); continue
@@ -178,10 +180,10 @@ class Vehicle:
         L = length / 2; deep = -L * .55
         self.lathe(c, "-y", [(r * .7, -L), (r * .86, -L * .85), (r * .86, -L * .3), (r * .96, -L * .2), (r * .96, L * .1), (r * .9, L * .2), (r, L * .95), (r * 1.0, L * 1.25)], shell, seg=18, mirror=mirror, ends=False)
         self.lathe(c, "-y", [(r * 1.0, L * .96), (r * 1.06, L * 1.02), (r * 1.06, L * 1.24), (r * .9, L * 1.28), (r * .88, L * 1.1)], COPPER if heat else GUN, seg=18, mirror=mirror, ends=False)
-        self.lathe(c, "-y", [(r * .9, L * 1.2), (r * .82, L * .5), (r * .62, deep), (0, deep)][::-1], SOOT, seg=18, mirror=mirror, ends=False)
+        self.lathe(c, "-y", [(r * .9, L * 1.2), (r * .82, L * .5), (r * .62, deep), (0, deep)], SOOT, seg=18, mirror=mirror, ends=False, wound=True)
         for i in range(6): self.box((0, r * .8, L * .55), (r * .09, r * .12, L * 1.0), SOOT, m=at(*c) @ self.AXIS["-y"] @ rot("Z", i * 60), bev=0, mirror=mirror)
         self.lathe(c, "-y", [(r * .26, deep), (r * .24, L * .1), (0, L * .75)], GUN, seg=10, mirror=mirror)
-        with self.on("glow"): self.lathe(c, "-y", [(r * .6, deep + .012), (r * .27, deep + .02)], STEEL, seg=16, mirror=mirror, ends=False)
+        with self.on("glow"): self.lathe(c, "-y", [(r * .6, deep + .012), (r * .27, deep + .02)], STEEL, seg=16, mirror=mirror, ends=False, wound=True)
 
     def intake(self, c, r, length, shell, mirror=True, axis="y"):
         L = length / 2
@@ -248,7 +250,7 @@ class Vehicle:
             c = tuple(WHEEL_AT); q = lambda *p: [(a * r, b * h) for a, b in p]
             self.lathe(c, "x", q((.70, -.86), (.80, -.98), (.93, -.86), (.995, -.5), (.995, .5), (.93, .86), (.80, .98), (.70, .86)), ("tyre",) + RUBBER, seg=30, ends=False)
             self.lathe(c, "x", q((.66, -.6), (.71, -.9), (.71, .84), (.73, .92), (.68, .95), (.64, .82), (.58, .1), (.2, .05)), CHROME if hub is STEEL else hub, seg=24, ends=False)
-            self.lathe(c, "x", q((.66, -.6), (0, -.7)), PLASTIC, seg=12)
+            self.lathe(c, "x", q((.69, -.61), (0, -.7)), PLASTIC, seg=12)
             self.lathe(c, "x", q((.5, .12), (.5, .2), (.26, .2)), STEEL, seg=16, ends=False)
             for i in range(spokes):
                 m = Matrix.Translation(WHEEL_AT) @ rot("X", i * 360 / spokes)
@@ -325,7 +327,7 @@ INK = "#17161a"
 def tigertail():
     """Twin-prong dragster: long yellow pontoons, pod slung between them."""
     v = Vehicle("tigertail", 3); v.glow = "#ff7a1a"
-    v.loft([(1.62, .10, .20, .30, .7, .8), (1.2, .19, .15, .43, .7, .8), (.2, .25, .14, .56, .65, .85), (-.75, .24, .16, .60, .6, .85), (-1.05, .15, .24, .5, .6, .8)], YELLOW, x=.47, mirror=True)
+    v.loft([(1.62, .10, .20, .30, .7, .8), (1.2, .165, .15, .43, .7, .8), (.85, .16, .146, .475, .68, .82), (.48, .18, .14, .525, .66, .84), (.1, .25, .14, .565, .65, .85), (-.75, .24, .16, .60, .6, .85), (-1.05, .15, .24, .5, .6, .8)], YELLOW, x=.47, mirror=True)
     v.loft([(.95, .07, .24, .32, .7, .8), (.5, .20, .20, .48, .6, .8), (-.1, .27, .18, .62, .6, .8), (-.8, .24, .18, .58, .7, .8)], BLACK)
     v.cockpit([(.52, .10, .42, .50, .6, 1), (.12, .19, .44, .80, .55, 1), (-.28, .17, .48, .78, .6, 1)], YELLOW, (.02, -.2), RED, .42)
     # jet on the spine
@@ -336,15 +338,15 @@ def tigertail():
     v.pipe([(.1, -.62, .9), (.05, -.74, .95), (.12, -.86, .86)], .018, BRASS, mirror=True); v.box((0, -.68, .6), (.3, .4, .1), GUN, bev=.02)
     # rear wing on twin fins
     v.slab([(-.62, -1.28), (.62, -1.28), (.74, -.98), (-.74, -.98)], .945, .985, YELLOW, bev=.014)
-    v.slab([(-.58, -1.38), (.58, -1.38), (.62, -1.25), (-.62, -1.25)], .985, 1.01, BLACK)
+    v.slab([(-.58, -1.38), (.58, -1.38), (.62, -1.25), (-.62, -1.25)], .975, 1.01, BLACK)
     v.slab([(-1.42, .84), (-.94, .84), (-.98, 1.08), (-1.36, 1.08)], .70, .735, YELLOW, plane="yz", mirror=True)
     v.slab([(-1.2, .55), (-.98, .55), (-1.02, .95), (-1.16, .95)], .43, .47, CARBON, plane="yz", mirror=True)
     v.bolts([(.45, -1.05, .985), (.45, -1.16, .985)]); v.bolts([(.735, -1.05, .96), (.735, -1.28, .96)], axis="x")
     # nose link, lights, vents, floor
-    v.slab([(-.42, .62), (.42, .62), (.38, .8), (-.38, .8)], .22, .28, RED); v.slab([(-.36, .84), (.36, .84), (.34, .92), (-.34, .92)], .2, .23, CARBON)
+    v.slab([(-.42, .62), (.42, .62), (.38, .8), (-.38, .8)], .19, .28, RED); v.slab([(-.36, .84), (.36, .84), (.34, .92), (-.34, .92)], .2, .23, CARBON)
     v.slab([(.2, 1.7), (.74, 1.62), (.72, 1.44), (.24, 1.5)], .14, .17, CARBON, mirror=True); v.box((.47, 1.63, .25), (.13, .05, .05), CHROME, mirror=True)
     v.vent((.47, -.36, .588), .2, .3, 6); v.vent((.47, .02, .575), .16, .18, 4)
-    for i in range(4): v.box((.722, -.1 - i * .11, .36), (.02, .05, .14), GUN, r=("X", 24), mirror=True, bev=.004)
+    for i in range(4): v.box((.722, .02 - i * .105, .36), (.02, .05, .14), GUN, r=("X", 24), mirror=True, bev=.004)
     v.slab([(-.62, -1.0), (.62, -1.0), (.56, .55), (-.56, .55)], .10, .135, CARBON)
     v.bolts([(.47, 1.32, .39), (.47, .72, .5), (.47, .26, .562), (.37, -.62, .6), (.57, -.62, .6)])
     v.nozzle((.47, -1.1, .4), .15, .24)
@@ -360,7 +362,7 @@ def tigertail():
 def plumcrunch():
     """Wide graffiti buggy: cream shell, orange hood, purple canopy."""
     v = Vehicle("plumcrunch", 7); v.glow = "#ff3d8f"
-    v.loft([(1.22, .56, .16, .32, .9, .9), (.85, .62, .14, .46, .85, .9), (0, .58, .14, .56, .8, .9), (-.8, .60, .16, .6, .8, .9), (-1.1, .48, .22, .55, .8, .9)], CREAM)
+    v.loft([(1.22, .53, .16, .32, .9, .9), (.85, .53, .14, .46, .85, .9), (.38, .54, .14, .52, .82, .9), (0, .58, .14, .56, .8, .9), (-.8, .60, .16, .6, .8, .9), (-1.1, .48, .22, .55, .8, .9)], CREAM)
     v.slab([(-.27, 1.27), (.27, 1.27), (.36, .1), (-.36, .1)], .32, .61, ORANGE, m=rot("X", -6), bev=.03)
     v.loft([(.74, .15, .5, .575, .8, 1), (.3, .27, .5, .80, .62, 1), (-.35, .30, .5, .90, .6, 1), (-.95, .22, .5, .84, .7, 1)], PURPLE)
     v.cockpit([(.6, .10, .60, .67, .8, 1), (.28, .215, .64, .92, .62, 1), (-.22, .235, .68, 1.05, .58, 1), (-.42, .2, .72, .99, .6, 1)], PURPLE, (.3, -.12, -.34), ORANGE, .36, 1.1)
@@ -369,9 +371,9 @@ def plumcrunch():
     v.engine((0, -1.0, .8), (.42, .34, .36), pipes=PURPLE, stacks=3); v.pipe([(.12, -.8, .9), (.24, -.82, 1.02), (.33, -.95, 1.0)], .024, HOSE, mirror=True)
     v.pipe([(0, -.98, 1.0), (0, -1.0, 1.36)], .012, STEEL)
     # chunky arches
-    v.fender(.80, .72, .41, .40, 8, 172, ORANGE, .07); v.fender(.81, -.72, .44, .42, 8, 176, ORANGE, .07)
-    v.vent((.80, .72, .815), .2, .2, 4); v.vent((.80, -.72, .845), .2, .2, 4)
-    v.bolts([(.94, .72, .815), (.66, .72, .815), (.95, -.72, .845), (.67, -.72, .845)], r=.02)
+    v.fender(.80, .72, .44, .40, 8, 172, ORANGE, .07); v.fender(.81, -.72, .47, .42, 8, 176, ORANGE, .07)
+    v.vent((.80, .72, .875), .2, .2, 4); v.vent((.80, -.72, .905), .2, .2, 4)
+    v.bolts([(.94, .72, .875), (.66, .72, .875), (.95, -.72, .905), (.67, -.72, .905)], r=.02)
     # tail towers and blades
     v.loft([(-.55, .13, .55, .72, .8, .9), (-.95, .16, .5, 1.02, .8, .9), (-1.4, .13, .55, .98, .8, .9)], CREAM, x=.43, mirror=True)
     v.box((.43, -1.412, .78), (.18, .03, .26), PLASTIC, mirror=True); v.vent((.43, -1.12, 1.03), .2, .28, 5)
@@ -381,9 +383,9 @@ def plumcrunch():
     v.slab([(-.72, 1.14), (.72, 1.14), (.58, 1.4), (-.58, 1.4)], .13, .2, GUN, bev=.025); v.pipe([(.56, 1.2, .2), (.5, 1.36, .3), (0, 1.38, .32)], .022, STEEL, mirror=True)
     v.box((.41, 1.225, .33), (.2, .06, .08), PLASTIC, mirror=True)
     for x in (.36, .46): v.lathe((x, 1.25, .33), "y", [(.036, 0), (.036, .02), (0, .026)], CHROME, seg=12, mirror=True)
-    v.vent((.47, .3, .535), .15, .3, 5, rotz=18); v.vent((.45, -.28, .598), .13, .22, 4, rotz=-10); v.slab([(-.5, .1), (.5, .1), (.42, .22), (-.42, .22)], .60, .68, CREAM, plane="yz", mirror=True)
-    v.lathe((.44, .72, .49), "z", [(.05, 0), (.05, .014), (.035, .02), (0, .02)], STEEL, seg=14, mirror=True); v.bolts([(.23, 1.16, .475), (.31, .5, .55), (.52, 1.05, .39)])
-    v.slab([(-.55, -1.05), (.55, -1.05), (.6, 1.0), (-.6, 1.0)], .10, .14, CARBON)
+    v.vent((.47, .3, .535), .15, .3, 5, rotz=18); v.vent((.45, -.28, .598), .13, .22, 4, rotz=-10); v.slab([(-.38, .1), (.42, .1), (.36, .22), (-.32, .22)], .58, .66, CREAM, plane="yz", mirror=True)
+    v.lathe((.44, .72, .49), "z", [(.05, 0), (.05, .014), (.035, .02), (0, .02)], STEEL, seg=14, mirror=True); v.bolts([(.23, 1.16, .475), (.31, .5, .55), (.45, 1.05, .39)])
+    v.slab([(-.55, -1.05), (.55, -1.05), (.58, .2), (.52, .42), (.52, 1.0), (-.52, 1.0), (-.52, .42), (-.58, .2)], .10, .14, CARBON)
     v.nozzle((.2, -1.2, .45), .14, .28)
     v.wheels(.83, .72, .35, .32, .85, -.72, .38, .36, STEEL, body=.5, spokes=5, spring=ORANGE)
     v.shape("top", [(.36, .5), (.42, .58), (.40, .74), (.52, .80), (.50, .86), (.36, .80), (.35, .62)], "#7b2fa8"); v.shape("top", [(.40, .12), (.54, .2), (.42, .30), (.56, .38), (.54, .43), (.36, .33), (.48, .21), (.38, .16)], "#7b2fa8")
@@ -396,7 +398,9 @@ def plumcrunch():
 def gumbrick():
     """Slab-sided pink catamaran with fat side intakes: the corner carver."""
     v = Vehicle("gumbrick", 11); v.glow = "#35e6dc"
-    v.slab([(1.35, .16), (1.32, .26), (1.05, .55), (.5, .62), (-.35, .74), (-1.2, .5), (-.95, .14)], .42, .72, PINK, plane="yz", mirror=True, bev=.04, seg=3)
+    v.slab([(1.35, .16), (1.32, .26), (1.05, .55), (.5, .62), (-.35, .74), (-1.2, .5), (-.95, .14)], .42, .55, PINK, plane="yz", mirror=True, bev=.03, seg=2)
+    v.slab([(.5, .61), (-.35, .73), (-1.19, .5), (-.945, .15), (.45, .15), (.42, .26), (.42, .38), (.455, .52)], .53, .645, PINK, plane="yz", mirror=True, bev=.04, seg=3)      # the flank stops short of the front wheel, which needs the room to turn
+    v.slab([(1.345, .165), (1.315, .26), (1.235, .345), (1.205, .165)], .53, .645, PINK, plane="yz", mirror=True, bev=.02)
     v.loft([(.85, .3, .2, .34, .9, .9), (.3, .42, .18, .54, .8, .9), (-.9, .42, .2, .6, .85, .9)], NAVY)
     v.cockpit([(.62, .16, .36, .44, .8, 1), (.2, .29, .46, .78, .65, 1), (-.4, .27, .5, .80, .7, 1)], PINK, (.16, -.3), TEAL, .42, 1.05)
     v.lathe((0, 1.0, .3), "y", [(.17, -.17), (.17, -.05), (.11, .12), (.06, .17), (0, .17)], CREAM, seg=18); v.rod((0, .8, .3), "y", .18, .1, GUN, seg=18); v.pipe([(.1, .84, .3), (.28, .8, .34), (.44, .7, .36)], .03, HOSE, mirror=True)
@@ -405,15 +409,15 @@ def gumbrick():
     v.engine((0, -.68, .68), (.46, .4, .3), pipes=TEAL, stacks=4)
     v.slab([(-1.32, .6), (-.86, .6), (-1.0, 1.16), (-1.26, 1.16)], .30, .35, CREAM, plane="yz", mirror=True)
     v.slab([(-.46, -1.26), (.46, -1.26), (.46, -.96), (-.46, -.96)], .93, .97, WHITE); v.slab([(-1.32, .84), (-.92, .84), (-.96, 1.02), (-1.3, 1.02)], .45, .475, PINK, plane="yz", mirror=True)
-    v.bolts([(.4, -1.02, .97), (.4, -1.2, .97), (.47, -.5, .7), (.67, -.5, .7), (.46, .9, .575), (.68, .9, .575)]); v.bolts([(.35, -1.06, .8), (.35, -1.2, .8)], axis="x")
-    v.vent((.57, -.72, .65), .2, .3, 6, m=at(.57, -.72, .65) @ rot("X", 15) @ at(-.57, .72, -.65)); v.vent((.57, .72, .6), .16, .2, 4)
-    for i in range(4): v.box((.725, -.5 - i * .12, .44), (.02, .05, .17), PLASTIC, r=("X", 20), mirror=True, bev=.004)
-    v.slab([(-.68, 1.05), (.68, 1.05), (.62, 1.38), (.4, 1.3), (-.4, 1.3), (-.62, 1.38)], .11, .15, CARBON); v.box((.57, 1.33, .27), (.16, .04, .05), CHROME, mirror=True)
-    v.slab([(-.6, -1.0), (.6, -1.0), (.6, .9), (-.6, .9)], .10, .15, CARBON)
-    v.nozzle((.57, -1.1, .4), .13, .28); v.nozzle((0, -1.0, .38), .16, .28, mirror=False)
+    v.bolts([(.4, -1.02, .97), (.4, -1.2, .97), (.47, -.5, .7), (.61, -.5, .7), (.485, .92, .572), (.485, .52, .62)]); v.bolts([(.35, -1.06, .8), (.35, -1.2, .8)], axis="x")
+    v.vent((.535, -.72, .65), .19, .3, 6, m=at(.57, -.72, .65) @ rot("X", 15) @ at(-.57, .72, -.65)); v.vent((.485, .72, .6), .1, .2, 4)
+    for i in range(4): v.box((.645, -.5 - i * .12, .44), (.02, .05, .17), PLASTIC, r=("X", 20), mirror=True, bev=.004)
+    v.slab([(-.64, 1.2), (-.53, 1.05), (.53, 1.05), (.64, 1.2), (.62, 1.38), (.4, 1.3), (-.4, 1.3), (-.62, 1.38)], .11, .15, CARBON); v.box((.57, 1.33, .27), (.16, .04, .05), CHROME, mirror=True)
+    v.slab([(-.6, -1.0), (.6, -1.0), (.6, .36), (.52, .46), (.52, .95), (-.52, .95), (-.52, .46), (-.6, .36)], .10, .15, CARBON)
+    v.nozzle((.535, -1.1, .4), .13, .28); v.nozzle((0, -1.0, .38), .16, .28, mirror=False)
     v.wheels(.80, .82, .32, .26, .80, -.62, .34, .28, TEAL, body=.42, spokes=5, spring=YELLOW)
     v.shape("side", [(1.1, .2), (.8, .36), (-.16, .44), (-.06, .2)], "#ecebe6"); v.shape("top", [(.42, .5), (.72, .62), (.72, .76), (.42, .64)], "#ecebe6", True); v.shape("top", [(.42, .4), (.72, .52), (.72, .56), (.42, .44)], "#0f9a94", True)
-    v.text("top", "12", (0, -1.11), .24, "#16254f"); v.text("top", "KNEEPAD", (0, .5), .07, "#ecebe6"); v.text("top", "12", (.57, .92), .16, "#ecebe6", mirror=True)
+    v.text("top", "12", (0, -1.11), .24, "#16254f"); v.text("top", "KNEEPAD", (0, .5), .07, "#ecebe6"); v.text("top", "12", (.485, .92), .1, "#ecebe6", mirror=True)
     v.text("side", "12", (.52, .32), .17, "#dc1f6e"); v.text("side", "KNEEPAD", (.14, .29), .08, "#16254f"); v.shape("side", [(-.95, .16), (-.8, .16), (-.5, .7), (-.65, .7)], INK); v.shape("side", [(-.74, .16), (-.68, .16), (-.38, .7), (-.44, .7)], "#ecebe6")
     v.panels("top", 0, .74, -1.2, 1.3, .2); v.panels("side", -1.2, 1.3, .16, .72, .2)
     return v
@@ -424,18 +428,18 @@ def bluezipper():
     v = Vehicle("bluezipper", 5); v.glow = "#ffc21f"
     v.loft([(1.75, .07, .18, .25, .8, .8), (1.1, .14, .17, .36, .7, .8), (.35, .24, .15, .54, .65, .85), (-.4, .26, .15, .66, .6, .85), (-1.15, .14, .2, .52, .7, .8)], BLUE)
     # front wing with stacked elements
-    v.slab([(.05, 1.78), (.78, 1.62), (.78, 1.38), (.05, 1.44)], .125, .155, WHITE, mirror=True); v.slab([(.2, 1.50), (.77, 1.42), (.77, 1.30), (.2, 1.36)], .19, .21, BLUE, mirror=True); v.slab([(.3, 1.38), (.76, 1.31), (.76, 1.22), (.3, 1.27)], .24, .255, CARBON, mirror=True)
-    v.slab([(1.2, .08), (1.72, .08), (1.64, .3), (1.24, .34)], .775, .80, YELLOW, plane="yz", mirror=True); v.slab([(1.36, .12), (1.62, .12), (1.6, .2), (1.36, .22)], .1, .125, CARBON, plane="yz", mirror=True)
+    v.slab([(.05, 1.78), (.78, 1.66), (.78, 1.42), (.05, 1.44)], .125, .155, WHITE, mirror=True); v.slab([(.2, 1.50), (.77, 1.52), (.77, 1.40), (.2, 1.37)], .19, .21, BLUE, mirror=True); v.slab([(.3, 1.40), (.77, 1.48), (.77, 1.40), (.3, 1.30)], .24, .255, CARBON, mirror=True)
+    v.slab([(1.39, .08), (1.75, .08), (1.68, .3), (1.42, .34)], .775, .80, YELLOW, plane="yz", mirror=True); v.slab([(1.36, .12), (1.62, .12), (1.6, .2), (1.36, .22)], .1, .125, CARBON, plane="yz", mirror=True)
     # sidepods
     v.loft([(.38, .12, .18, .40, .8, .9), (.1, .19, .16, .48, .8, .9), (-.7, .16, .17, .44, .8, .9), (-1.0, .08, .2, .34, .8, .9)], WHITE, x=.38, mirror=True)
-    v.box((.38, .385, .29), (.17, .02, .15), PLASTIC, mirror=True, bev=.008); v.box((.38, .392, .29), (.17, .012, .012), STEEL, mirror=True, bev=0); v.vent((.39, -.55, .462), .16, .24, 5, rotz=-6); v.slab([(.36, -.9), (.58, -.8), (.6, .3), (.36, .36)], .1, .14, CARBON, mirror=True)
+    v.box((.38, .385, .29), (.17, .02, .15), PLASTIC, mirror=True, bev=.008); v.box((.38, .392, .29), (.17, .012, .012), STEEL, mirror=True, bev=0); v.vent((.39, -.55, .462), .16, .24, 5, rotz=-6); v.slab([(.36, -.9), (.52, -.8), (.53, -.42), (.6, -.3), (.6, .3), (.36, .36)], .1, .14, CARBON, mirror=True)
     v.cockpit([(.5, .09, .5, .55, .8, 1), (.22, .165, .52, .80, .6, 1), (-.1, .16, .54, .80, .7, 1)], BLUE, (.28, -.06), YELLOW, .35, 1)
     # airbox, engine cover fin, exhaust
     v.intake((0, -.12, .88), .095, .16, BLACK, mirror=False); v.slab([(-.16, .62), (-.95, .5), (-1.12, .62), (-.34, .97), (-.16, .97)], -.06, .06, YELLOW, plane="yz", bev=.03, seg=3)
     v.pipe([(.1, -.5, .62), (.2, -.62, .62), (.22, -.86, .54), (.18, -1.12, .5)], .035, COPPER, mirror=True); v.pipe([(.1, -.66, .58), (.27, -.74, .56), (.27, -.92, .48), (.24, -1.14, .42)], .03, STEEL, mirror=True); v.clamp((.22, -.86, .54), "y", .037)
     # rear wing
     v.slab([(-.62, -1.5), (.62, -1.5), (.62, -1.2), (-.62, -1.2)], .835, .865, WHITE); v.slab([(-.61, -1.6), (.61, -1.6), (.61, -1.48), (-.61, -1.48)], .885, .905, BLUE)
-    v.slab([(-1.62, .5), (-1.14, .55), (-1.16, .98), (-1.62, .98)], .61, .64, YELLOW, plane="yz", mirror=True); v.slab([(-1.42, .42), (-1.22, .42), (-1.26, .85), (-1.4, .85)], .1, .13, CARBON, plane="yz", mirror=True)
+    v.slab([(-1.62, .5), (-1.26, .5), (-1.16, .74), (-1.16, .98), (-1.62, .98)], .61, .64, YELLOW, plane="yz", mirror=True); v.slab([(-1.42, .42), (-1.22, .42), (-1.26, .85), (-1.4, .85)], .1, .13, CARBON, plane="yz", mirror=True)
     v.slab([(-.45, -1.42), (.45, -1.42), (.45, -1.3), (-.45, -1.3)], .42, .44, CARBON); v.bolts([(.115, -1.28, .865), (.115, -1.38, .865)]); v.bolts([(.64, -1.26, .85), (.64, -1.42, .85), (.64, -1.55, .895)], axis="x")
     v.pipe([(.13, .32, .53), (.23, .36, .6), (.29, .3, .58)], .01, STEEL, mirror=True); v.box((.31, .3, .6), (.08, .04, .05), BLUE, mirror=True); v.bolts([(.08, 1.2, .345), (.12, .8, .43), (.35, .1, .485), (.44, -.3, .47)])
     v.nozzle((0, -1.22, .37), .13, .24, mirror=False)

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { InstancedMesh, Matrix4, PerspectiveCamera, Quaternion } from 'three';
+import { InstancedMesh, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { Path, V } from '../src/path';
 import { box, cyl, gate } from '../src/layout';
 import { AiPlane, PLANE_GRID, PlayerPlane, bumpPlanes, windAt } from '../src/plane';
 import { Controls, RaceEvent, Racer, World, gatePos, moverPose, noControls } from '../src/racers';
-import { Kind, SPECS } from '../src/specs';
+import { Kind, SPECS, starters, tuning } from '../src/specs';
 import { fly } from '../src/bot';
 import { chase, chaseState } from '../src/camera';
 import { Rings } from '../src/fx';
@@ -51,18 +51,20 @@ const spin = new Quaternion();
 
 describe.each([['toy', 'plane', planes], ['paper', 'paper', papers]] as [string, Kind, typeof planes][])('%s planes', (_, kind, specs) => {
   const paper = kind === 'paper';
-  it('bank first, and turn because they are banked', () => {
+  it('turn at once, with the bank rolling in behind to deepen the turn, and never jerk', () => {
     const p = free(0, kind), roll: number[] = [], rate: number[] = []; let yaw = p.yaw;
-    run(p, 1.6, { steer: 1 }, () => { roll.push(-p.roll); rate.push(turn(yaw - p.yaw) / DT); yaw = p.yaw; });
-    const top = Math.max(...rate), full = Math.max(...roll), when = (a: number[], x: number) => a.findIndex(v => v > x) * DT; expect(top).toBeGreaterThan(1.2); expect(full).toBeGreaterThan(.8);
-    expect(when(rate, top / 2)).toBeGreaterThan(when(roll, full / 2)); expect(when(roll, full * .9)).toBeGreaterThan(.15); expect(when(roll, full * .9)).toBeLessThan(paper ? .9 : .6);
-    // Starts and stops gently: no frame changes the roll rate by much.
+    run(p, 1.2, { steer: 1 }, () => { roll.push(-p.roll); rate.push(turn(yaw - p.yaw) / DT); yaw = p.yaw; });
+    const top = Math.max(...rate), full = Math.max(...roll), when = (a: number[], x: number) => (a.findIndex(v => v > x) + 1) * DT; expect(full).toBeGreaterThan(.8);
+    expect(rate[2]).toBeGreaterThan(top * .1); expect(when(roll, full * .9)).toBeGreaterThan(.15); expect(when(roll, full * .9)).toBeLessThan(.5); expect(when(rate, top * .9)).toBeGreaterThan(.2); // starts within three frames, and builds with the bank
+    // The bank starts and stops gently: no frame changes the roll rate by much.
     const step = roll.map((x, i) => x - (roll[i - 1] ?? 0)); expect(step[0]).toBeLessThan(.02); expect(Math.max(...step.map((x, i) => Math.abs(x - (step[i - 1] ?? 0))))).toBeLessThan(.03);
     expect(full - roll[roll.length - 1]).toBeLessThan(.03); // no overshoot
+    // Straight from full left to full right: the turn may change by only so much a frame, and the roll still flows.
+    p.place(here, 0); let last = 0, was = 0, worst = 0, jolt = 0, before = 0; run(p, .5, { steer: 1 }); yaw = p.yaw; was = p.roll; run(p, .5, { steer: -1 }, t => { const x = p.roll - was; if (t > .5 + DT * 1.5) { worst = Math.max(worst, Math.abs(turn(p.yaw - yaw) - last)); jolt = Math.max(jolt, Math.abs(x - before)); } last = turn(p.yaw - yaw); yaw = p.yaw; was = p.roll; before = x; }, .5); expect(worst).toBeLessThan(.03); expect(jolt).toBeLessThan(.05);
   });
   it('level off and stop turning when the stick is let go', () => {
-    const p = free(0, kind); run(p, .4, { steer: 1, pitch: 1 }); const yaw = p.yaw; run(p, 1.6, {}, undefined, 1);
-    expect(Math.abs(p.roll)).toBeLessThan(.02); expect(Math.abs(p.pitch)).toBeLessThan(.06); expect(Math.abs(turn(p.yaw - yaw))).toBeLessThan(.6);
+    const p = free(0, kind); run(p, .4, { steer: 1, pitch: 1 }); const yaw = p.yaw; run(p, 1, {}, undefined, 1);
+    expect(Math.abs(p.roll)).toBeLessThan(.02); expect(Math.abs(p.pitch)).toBeLessThan(.06); expect(Math.abs(turn(p.yaw - yaw))).toBeLessThan(.12);
   });
   it('go up with the up key, slow down climbing and speed up diving', () => {
     const a = free(0, kind), b = free(0, kind), c = free(0, kind); run(a, 1.2, { pitch: 1 }); run(b, 1.2, { pitch: -1 }); run(c, 1.2, {});
@@ -70,8 +72,8 @@ describe.each([['toy', 'plane', planes], ['paper', 'paper', papers]] as [string,
   });
   it('trade speed for a tighter turn, and boost for speed', () => {
     const lap = (c: Partial<Controls>) => { const p = free(0, kind); run(p, 1, c); let yaw = p.yaw, sum = 0, d = 0; run(p, 1, c, () => { sum += turn(yaw - p.yaw); yaw = p.yaw; d += p.v * DT; }, 1); return { r: d / sum, v: p.v }; };
-    const n = lap({ steer: 1 }), h = lap({ steer: 1, drift: true }); expect(h.r).toBeLessThan(n.r * .7); expect(h.v).toBeLessThan(n.v * .9); expect(h.r).toBeLessThan(13.5); expect(n.r).toBeLessThan(26);
-    const p = free(0, kind), v = p.v; p.boost = 1; run(p, .7, { boost: true }); expect(p.v).toBeGreaterThan(v + 5); expect(p.boost).toBeLessThan(.85);
+    const n = lap({ steer: 1 }), h = lap({ steer: 1, drift: true }); expect(h.r).toBeLessThan(n.r * .8); expect(h.v).toBeLessThan(n.v * .95); expect(h.r).toBeLessThan(10.5); expect(n.r).toBeLessThan(15.5);
+    const p = free(0, kind, 40), v = p.v; p.boost = 1; run(p, .7, { boost: true }); expect(p.v).toBeGreaterThan(v + 5); expect(p.boost).toBeLessThan(.85);
   });
   it('slide along a wall they barely touch, and are knocked once by one they fly into', () => {
     for (const [angle, keep, knocks] of [[.35, .75, 0], [.8, .5, 1]]) {
@@ -153,10 +155,114 @@ describe.each([['toy', 'plane', planes], ['paper', 'paper', papers]] as [string,
   });
 });
 
+describe.each([['toy', 'plane', planes, 5.2, .14, 6], ['paper', 'paper', papers, 5, .18, 8]] as [string, Kind, typeof planes, number, number, number][])('%s planes answer the hands', (_, kind, specs, most, quick, after) => {
+  const DEG = 180 / Math.PI, RATES = [30, 60, 120], ready = (i: number, w = empty(kind)) => { const p = free(i, kind, 40, w); p.v = p.tune.top * (kind === 'paper' ? .96 : 1); p.pos.set(0, 60, 0); p.yaw = 0; return p; };
+  /** Holds the controls for s seconds at so many frames a second. */
+  const press = (p: PlayerPlane, s: number, c: Partial<Controls>, fps = 60, each?: (t: number, rate: number, v: Vector3) => void) => { const n = Math.round(s * fps), q = V(), t0 = p.now; for (let i = 1; i <= n; i++) { const yaw = p.yaw; q.copy(p.pos); p.update(1 / fps, t0 + i / fps, hold(c)); each?.(i / fps, turn(yaw - p.yaw) * fps, q.sub(p.pos).multiplyScalar(-fps)); } return p; };
+  it('at a usual speed that leaves time to think, and starters are close', () => {
+    const top = starters(kind).map(s => tuning(s).top); expect(Math.min(...top)).toBeGreaterThan(kind === 'paper' ? 38 : 40); expect(Math.max(...top)).toBeLessThan(kind === 'paper' ? 41 : 43.5);
+    for (let i = 0; i < 4; i++) { const p = ready(i), v = p.tune.top; p.boost = 1; let best = 0; press(p, 1.5, { boost: true }, 60, () => { best = Math.max(best, p.v); }); expect(best / v).toBeGreaterThan(1.17); expect(best / v).toBeLessThan(1.32); }
+  });
+  it.each(RATES)('turning: quick to start, tighter while held, and enough without the tight turn, at %i a second', fps => {
+    for (let i = 0; i < specs.length; i++) for (const side of [1, -1]) {
+      const go = (drift: boolean) => { const r: number[] = [], w: number[] = [], p = press(ready(i), 1, { steer: side, drift }, fps, (_, rate, v) => { w.push(rate * side); r.push(Math.hypot(v.x, v.z) / rate * side); }); return { p, w, at: (t: number) => r[Math.round(t * fps) - 1] }; }, n = go(false), h = go(true), name = specs[i].id;
+      expect((n.w.findIndex(x => x > Math.max(...n.w) / 2) + 1) / fps, name).toBeLessThan(quick + 1 / fps); expect(n.at(.4), name).toBeGreaterThan(13); expect(n.at(.4), name).toBeLessThan(16.2); expect(n.at(.8)).toBeLessThan(n.at(.4)); expect(n.at(.2)).toBeGreaterThan(n.at(.4) * 1.2);
+      expect(h.at(.4), name).toBeLessThan(11.8); expect(h.at(.8), name).toBeLessThan(11); expect(h.at(.8), name).toBeGreaterThan(7.5); expect(n.p.v / n.p.tune.top).toBeGreaterThan(.78);
+    }
+  });
+  it.each(RATES)('letting go: it stops where it points, with no swing back, at %i a second', fps => {
+    for (let i = 0; i < specs.length; i++) for (const s of [.2, .4, .6]) { const p = press(ready(i), s, { steer: 1 }, fps), yaw = p.yaw; let back = 0; press(p, .4, {}, fps, (_, rate) => { back = Math.min(back, rate); }); expect((yaw - p.yaw) * DEG).toBeLessThan(after); expect(back).toBeGreaterThan(-1e-6); }
+  });
+  it.each(RATES)('a tap nudges, sideways and up and down, at %i a second', fps => {
+    for (let i = 0; i < specs.length; i++) for (const k of [1, -1]) {
+      const p = press(press(ready(i), .1, { steer: k }, fps), .3, {}, fps); expect(-p.yaw * DEG * k).toBeGreaterThan(2); expect(-p.yaw * DEG * k).toBeLessThan(most); expect(p.pos.x * k).toBeGreaterThan(1); expect(p.pos.x * k).toBeLessThan(2.2);
+      const q = press(press(ready(i), .1, { pitch: k }, fps), .4, {}, fps), level = press(ready(i), .5, {}, fps); expect((q.pos.y - level.pos.y) * k).toBeGreaterThan(1); expect((q.pos.y - level.pos.y) * k).toBeLessThan(2.3); expect(Math.abs(q.pitch) * DEG).toBeLessThan(1); // and flies on level
+    }
+  });
+  it('the stick also slides them, at once, and that is gone soon after', () => {
+    for (const [c, way] of [[{ steer: 1 }, V(1)], [{ steer: -1 }, V(-1)], [{ pitch: 1 }, V(0, 1)], [{ pitch: -1 }, V(0, -1)]] as const) {
+      const p = ready(0); let aside = 0; const slip = (v: Vector3) => { const nose = V(-Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw) * Math.cos(p.pitch)); return v.addScaledVector(nose, -p.v).applyAxisAngle(V(0, 1), -p.yaw).dot(way); }, sink = kind === 'paper' ? -way.y : 0;
+      press(p, .1, c, 60, (_, __, v) => { aside = slip(v) - sink; }); expect(aside).toBeGreaterThan(4); press(p, .25, c, 60, (_, __, v) => { aside = slip(v) - sink; }); expect(aside).toBeGreaterThan(6.5); expect(aside).toBeLessThan(11.5); press(p, .2, {}, 60, (_, __, v) => { aside = slip(v) - sink; }); expect(Math.abs(aside)).toBeLessThan(1);
+    }
+  });
+  it('half a stick does less than half, smoothly, for thumbs and gamepads', () => {
+    const at = (steer: number) => { let w = 0; press(ready(0), .6, { steer }, 60, (_, rate) => { w = rate; }); return w; }, rise = (pitch: number) => press(ready(0), .6, { pitch }).pitch, full = at(1), top = rise(1); let a = 0, b = 0;
+    for (const s of [.1, .25, .5, .75, 1]) { expect(at(s)).toBeGreaterThan(a); a = at(s); expect(rise(s)).toBeGreaterThan(b); b = rise(s); } expect(at(.5) / full).toBeLessThan(.5); expect(at(.5) / full).toBeGreaterThan(.2); expect(rise(.5) / top).toBeLessThan(.5); expect(at(.1) / full).toBeGreaterThan(.02);
+  });
+  it('touching something never stops them or turns them round', () => {
+    for (const angle of [.2, .5, .9, 1.2]) for (const steer of [0, 1]) { const p = free(0, kind, 40, { ...empty(kind), colliders: [box(20, 0, -100, 10, 200, 600)] }); p.yaw = -angle; let slow = 99, far = 0; press(p, 2, { steer }, 60, t => { slow = Math.min(slow, p.v); if (t < 1.5 || !steer) far = Math.max(far, Math.cos(p.yaw) < 0 ? 1 : 0); }); expect(slow, `${angle}`).toBeGreaterThan(20); if (!steer) expect(far).toBe(0); }
+  });
+  it('a hoop only strengthens a turn that already leads to it, by a third at most', () => {
+    const go = (x: number, steer: number) => { const w = empty(kind); w.gates = [{ ...gate(path, 0, 0, 0, 6), pos: V(x, 60, -60), dir: V(0, 0, -1), s: here + 60 } as World['gates'][0]]; const p = ready(0, w); press(p, .35, { steer }); return p; };
+    const plain = go(0, 1).yaw; expect(go(80, 1).yaw / plain).toBeGreaterThan(1.1); expect(go(80, 1).yaw / plain).toBeLessThan(1.31); expect(go(-80, 1).yaw).toBeCloseTo(plain, 6); expect(go(-80, -1).yaw).toBeCloseTo(-go(80, 1).yaw, 6);
+    for (const x of [-80, 0, 80]) { const p = go(x, 0); expect(p.yaw).toBe(0); expect(p.pos.x).toBeCloseTo(0, 9); }
+  });
+  // The course bulges 100 out to the side between two hoops that face each other.
+  const bulge = new Path({ halfWidth: 5, points: [[0, 60, 150], [0, 60, 60], [15, 60, 15], [80, 60, -5], [100, 60, -50], [80, 60, -95], [15, 60, -115], [0, 60, -160], [0, 60, -300], [-150, 60, -350], [-250, 60, -100], [-150, 60, 200], [-40, 60, 230]] });
+  const bulging = () => { const w = { ...empty(kind), path: bulge }; w.gates = [[0, 60, 60], [0, 60, -160]].map(([a, b, c]) => gate(bulge, a, b, c, 8)).sort((a, b) => a.s - b.s); const p = new PlayerPlane(specs[0], w, true), ev = count(p), s = w.gates[0].s; p.place(s - 30, 0); p.respawn(s - 30); ev.respawn = 0; p.pos.x = 0; p.yaw = 0; return { p, ev, w }; };
+  it('may fly straight from hoop to hoop where the course goes the long way round, and its place in the race follows without a leap', () => {
+    for (const [x, want] of [[0, [2, 0]], [13, [1, 1]], [25, [1, 1]]] as const) for (const fps of [30, 60, 120]) { // through the second hoop, and past it
+      const { p, ev, w } = bulging(); expect(w.gates[1].s - w.gates[0].s).toBeGreaterThan(290); let wrong = false, was = p.progress, leap = 0;
+      press(p, 1, {}, fps); p.pos.x = x; was = p.progress; press(p, 6, {}, fps, () => { wrong ||= p.wrongWay; p.pos.y = 60; leap = Math.max(leap, Math.abs(p.progress - was) * fps / p.v); was = p.progress; });
+      expect(ev.respawn).toBe(0); expect(wrong).toBe(false); expect([ev.gate ?? 0, ev.miss ?? 0]).toEqual(want); expect(p.progress).toBeGreaterThan(w.gates[1].s); expect(leap).toBeLessThan(6.5);
+    }
+  });
+  // A round course with ten hoops, 1257 round.
+  const ring = new Path({ halfWidth: 5, points: Array.from({ length: 20 }, (_, i) => [200 * Math.cos(i * Math.PI / 10), 60, 200 * Math.sin(i * Math.PI / 10)] as [number, number, number]) });
+  const round = () => { const w = { ...empty(kind), path: ring }; w.gates = Array.from({ length: 10 }, (_, i) => ring.length * (i + .5) / 10).map(s => { const q = ring.pos[ring.index(s)]; return gate(ring, q.x, q.y, q.z, 7); }); const p = new PlayerPlane(specs[0], w, true); p.place(-8, 0); p.v = 30; return { p, w, ev: count(p) }; };
+  const face = (p: PlayerPlane, q: Vector3) => { p.yaw = Math.atan2(-(q.x - p.pos.x), -(q.z - p.pos.z)); };
+  it('gains nothing by leaving out a third of the course', () => {
+    const { p, w, ev } = round(), L = ring.length, to = ring.pos[ring.index(L * .55)]; let t = 0, high = 0;
+    for (; t < 40 && !ev.respawn; t += 1 / 60) { // follow the course through two hoops, then fly straight across to the sixth
+      face(p, p.nextGate >= 2 ? to : ring.pos[ring.index(p.progress + 12)]); p.update(1 / 60, t, hold({})); p.pos.y = 60; high = Math.max(high, p.progress);
+      expect(p.progress).toBeLessThan(w.gates[p.nextGate % 10].s + 8); // never past a hoop neither flown through nor missed
+      if (Math.hypot(to.x - p.pos.x, to.z - p.pos.z) < 5) break;
+    }
+    for (let i = 0; i < 180; i++) { t += 1 / 60; p.update(1 / 60, t, hold({})); high = Math.max(high, p.progress); }
+    expect(ev.respawn).toBeGreaterThan(0); expect(high).toBeLessThan(L * .45); expect(p.lap).toBe(0);
+  });
+  it('gains nothing by flying backwards, or by turning round to take a hoop twice', () => {
+    const { p, ev } = round(); let t = 0, wrong = false, high = -99; p.yaw += Math.PI;
+    for (let i = 0; i < 60 * 25; i++) { t += 1 / 60; if (ev.respawn) break; face(p, ring.pos[ring.index(p.progress - 12)]); p.update(1 / 60, t, hold({})); p.pos.y = 60; wrong ||= p.wrongWay; high = Math.max(high, p.progress); }
+    expect(wrong).toBe(true); expect(ev.respawn).toBe(1); expect(ev.gate ?? 0).toBe(0); expect(high).toBeLessThan(0); expect(p.nextGate).toBe(0); expect(p.lap).toBe(0);
+    const one = round(); one.w.gates.length = 1; const o = new PlayerPlane(specs[0], one.w, true), e = count(o), g = one.w.gates[0]; o.place(g.s - 20, 0); o.v = 35; press(o, 1, {}); expect(e.gate).toBe(1);
+    const after = o.nextGate; o.pos.copy(g.pos).addScaledVector(g.dir, -15); o.yaw = Math.atan2(-g.dir.x, -g.dir.z); press(o, 1, {}); expect(e.gate).toBe(1); expect(o.nextGate).toBe(after); expect(o.progress).toBeLessThan(ring.length / 2); expect(o.lap).toBe(0);
+  });
+  it('is still fetched back when it is lost, stuck or getting nowhere', () => {
+    const lost = bulging(); press(lost.p, 1, {}); lost.p.yaw = Math.PI / 2; press(lost.p, 6, {}, 60, () => { lost.p.pos.y = 60; }); expect(lost.ev.respawn).toBeGreaterThan(0); // away from everything
+    const stuck = bulging(); press(stuck.p, 1.5, {}); const at = stuck.p.pos.clone(); press(stuck.p, 7, {}, 60, () => { if (!stuck.ev.respawn) stuck.p.pos.copy(at); }); expect(stuck.ev.respawn).toBe(1);
+    const circling = bulging(); press(circling.p, 1, {}); press(circling.p, 14, { steer: 1 }, 60, () => { circling.p.pos.y = 60; }); expect(circling.ev.respawn).toBeGreaterThan(0);
+  });
+  /** Flies at a wall on its left, `off` units short of it, at `deg` degrees to it. */
+  const meet = (deg: number, off: number, c: Partial<Controls>, s: number, fps = 60, each?: (p: PlayerPlane) => void) => {
+    const p = new PlayerPlane(specs[0], { ...empty(kind), colliders: [{ t: 'box', min: V(-400, 0, -400), max: V(-20, 200, 400) }] }, true), ev = count(p); p.place(here, 0); p.pos.set(-20 + 1.05 + off, 60, 0); p.yaw = deg * Math.PI / 180; p.v = p.tune.top; press(p, s, c, fps, () => each?.(p)); return { p, ev };
+  };
+  it('hands off, it flies straight at a wall and turns only once it touches', () => {
+    for (const deg of [20, 45, 80]) { let turned = 0, touched = false; meet(deg, 12, {}, 1.1, 60, p => { touched ||= p.pos.x < -18.9; if (!touched) turned = Math.max(turned, Math.abs(p.yaw - deg * Math.PI / 180)); }); expect(touched, `${deg}`).toBe(true); expect(turned).toBeLessThan(1e-6); }
+  });
+  it.each([30, 60, 120])('slides along what it meets at up to 45 degrees when already steering clear, at %i fps', fps => {
+    const clear = meet(42, 1.5, { steer: 1 }, .6, fps); expect(clear.ev.hit ?? 0).toBe(0); expect(clear.p.v).toBeGreaterThan(clear.p.tune.top * .85);
+    for (const steer of [0, -1]) { expect(meet(42, 1.5, { steer }, .6, fps).ev.hit, `stick ${steer}`).toBe(1); }
+    expect(meet(65, 1.5, { steer: 1 }, .6, fps).ev.hit).toBe(1); // too steep to be let off
+  });
+  it('is knocked once for one mishap, and again for the next', () => {
+    for (const [wait, hits] of [[.5, 1], [1.4, 2]]) { const { p, ev } = meet(60, 1.5, {}, wait); expect(ev.hit).toBe(1); p.pos.x = -20 + 1.05 + 1.5; p.yaw = Math.PI / 3; press(p, .3, {}); expect(ev.hit, `${wait} s later`).toBe(hits); }
+  });
+  it('a hoop just brushed on the outside counts, one flown past does not', () => {
+    const go = (x: number) => { const w = empty(kind); w.gates = [{ ...gate(path, 0, 0, 0, 7.5), pos: V(0, 60, -20), dir: V(0, 0, -1), s: here + 20 } as World['gates'][0]]; const p = ready(0, w), ev = count(p); p.pos.x = x; press(p, .8, {}); return [ev.gate ?? 0, ev.miss ?? 0]; };
+    for (const x of [0, 7.5, 9.8, -9.8]) expect(go(x), `${x}`).toEqual([1, 0]); expect(go(11)).toEqual([0, 1]);
+  });
+});
+
 describe('paper planes only', () => {
   it('sink gently, stall softly and recover by themselves', () => {
     const p = free(0, 'paper', 40); run(p, 4, {}); expect(p.pos.y).toBeLessThan(59); expect(p.pos.y).toBeGreaterThan(40);
-    const q = free(0, 'paper', 40); let droop = 0; run(q, 20, { pitch: 1 }, () => { droop = Math.max(droop, q.droop); }); expect(droop).toBeGreaterThan(.3); run(q, 2.5, {}, undefined, 20); expect(q.droop).toBeLessThan(.3); expect(q.v).toBeGreaterThan(22);
+    const q = free(0, 'paper', 40); let droop = 0, low = 99, jump = 0, nose = 0; run(q, 1.8, { pitch: 1 }, () => { droop = Math.max(droop, q.droop); }); expect(droop).toBe(0); // a climb as long as any room is high
+    q.pos.y = 60; run(q, 20, { pitch: 1 }, () => { q.pos.set(0, 60, 0); droop = Math.max(droop, q.droop); low = Math.min(low, q.v); jump = Math.max(jump, Math.abs(q.pitch - nose)); nose = q.pitch; }, 1.8); expect(droop).toBeGreaterThan(.3); expect(low).toBeGreaterThan(22); run(q, 2.5, {}, undefined, 21.8); expect(q.droop).toBeLessThan(.3); expect(q.v).toBeGreaterThan(27);
+  });
+  it('need no care: left alone they come back to an easy glide, and ordinary turns cost little height or speed', () => {
+    for (let i = 0; i < 4; i++) for (const v of [22, 50]) { const p = free(i, 'paper', v); run(p, 6, {}); expect(p.v).toBeGreaterThan(p.tune.top * .88); expect(p.v).toBeLessThan(p.tune.top); }
+    const p = free(0, 'paper', 39); const near = () => { p.pos.x = 0; }, ev = count(p); for (let k = 0; k < 6; k++) { run(p, .5, { steer: k % 2 ? 1 : -1 }, near, k * 1.5); run(p, 1, {}, near, k * 1.5 + .5); } expect(ev.respawn).toBeUndefined(); expect(p.pos.y).toBeGreaterThan(51); expect(p.v).toBeGreaterThan(33); // six turns, nine seconds
   });
   it('are lifted by warm air, which also fills the bar', () => { const w = { ...empty('paper'), winds: [{ min: [-900, 0, -900], max: [900, 900, 900], push: [0, 9, 0] }] } as World, a = free(0, 'paper', 40, w), b = free(0, 'paper', 40); a.boost = b.boost = .2; run(a, 3, {}); run(b, 3, {}); expect(a.pos.y).toBeGreaterThan(b.pos.y + 15); expect(a.boost).toBeGreaterThan(b.boost + .2); });
   it('are never stranded, however badly they are flown', () => {

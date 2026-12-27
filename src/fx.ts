@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { INK, canvasTexture, lettering } from './kit';
 import { Gate, gatePos } from './racers';
-import { Path, V } from './path';
-import { airway } from './airway';
+import { Path, V, clamp, damp } from './path';
+import { airway, passes } from './airway';
+import { HAND, type PlayerPlane } from './plane';
 
 const OUT = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 
@@ -28,6 +29,8 @@ export class Ribbon {
     }));
     this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
+  /** What it follows was put somewhere else: starts again there. */
+  cut() { this.pts.length = 0; }
   tick(dt: number, at: THREE.Vector3, right: THREE.Vector3, on: boolean) {
     this.fade += ((on ? 1 : 0) - this.fade) * Math.min(1, dt * 8);
     if (!this.pts.length || this.pts[0].distanceToSquared(at) > 900) { this.pts = Array.from({ length: this.n }, () => at.clone()); this.side = Array.from({ length: this.n }, () => right.clone()); }
@@ -116,10 +119,11 @@ export class SpeedLines {
 }
 
 /** The road in the air: rows of the strip, how far apart, how wide each side of the middle, and how far below the line of flight it hangs. */
-const ROWS = 72, STEP = 2, WIDE = 2.7, UNDER = 2.3, BACK = 4;
-/** Striped plastic hoops, solid gold ones for the optional extras, and a lit lane in the air that runs through the hoops still to come. Four calls however many hoops there are. The next hoop glows green with a bright film across it. */
+const ROWS = 76, STEP = 2, WIDE = 2.3, UNDER = 2.1, BACK = 2;
+/** Striped plastic hoops, solid gold ones for the optional extras, and arrows of light in the air that run through the hoops still to come. Five calls at most however many hoops there are. The next hoop glows green with a bright film across it, the one after is pale green, and the rest are plain and grey. */
 export class Rings {
-  group = new THREE.Group(); private road = new THREE.BufferGeometry(); private lane = { s: { value: 0 }, gate: { value: 0 }, t: { value: 0 } }; private hoops: THREE.InstancedMesh; private tint: THREE.InstancedBufferAttribute; private turn: number[]; private pops: number[]; private film: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  group = new THREE.Group(); private road = new THREE.BufferGeometry(); private lane = { s: { value: 0 }, gate: { value: 0 }, t: { value: 0 } }; private hoops: THREE.InstancedMesh; private tint: THREE.InstancedBufferAttribute; private turn: number[]; private pops: number[]; private film: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private wave: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** How far the next hoop has opened up to let the plane through, how well the plane is lined up with it, and the plane the wave belongs to. */ private wide = 1; /** The same for the one just flown through, which stays open until the tail is out. */ private kept = 1; private lined = 0; private of?: { pos: THREE.Vector3 }; private lit = 0;
   private o = new THREE.Object3D(); private c = new THREE.Color(); private lap: number; private a = V(); private b = V(); private r = V();
   constructor(private gates: Gate[], private path: Path) {
     this.lap = path.length;
@@ -130,7 +134,7 @@ export class Rings {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aTint; varying vec4 vTint; varying float vRound;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint; vRound = uv.x;');
       // Each hoop is moulded in one colour with a wrapped white tape stripe.
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint; varying float vRound;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat tape = vTint.a < 0. ? 0. : step(.56, fract(vRound * 14.)); diffuseColor.rgb = mix(vTint.rgb, vec3(.86, .85, .82), tape);')
+        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat tape = vTint.a < 0. ? 0. : step(.56, fract(vRound * 14.)) * step(.05, vTint.a); diffuseColor.rgb = mix(vTint.rgb, vec3(.86, .85, .82), tape);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(vTint.rgb, vec3(1., .96, .86), tape) * abs(vTint.a);');
     };
     this.hoops = new THREE.InstancedMesh(geo, mat, gates.length); this.hoops.castShadow = true; this.hoops.frustumCulled = false; this.group.add(this.hoops);
@@ -140,10 +144,16 @@ export class Rings {
       fragmentShader: `varying vec2 p; uniform float t, a; void main(){ float d = length(p), w = smoothstep(.12, 0., abs(fract(d - t * .55) - .5)) * d; gl_FragColor = vec4(vec3(.16, 1., .42) * (pow(d, 3.) * .5 + w * .35) * a, 1.);
         ${OUT} }`,
     })); this.film.frustumCulled = false; this.group.add(this.film);
+    // A wave of light that goes along with the plane for a moment after a hoop.
+    this.wave = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { a: { value: 0 } }, vertexShader: this.film.material.vertexShader,
+      fragmentShader: `varying vec2 p; uniform float a; void main(){ float d = length(p); gl_FragColor = vec4(vec3(.55, 1., .7) * smoothstep(.84, .96, d) * smoothstep(1., .96, d) * a, 1.);
+        ${OUT} }`,
+    })); this.wave.frustumCulled = this.wave.visible = false; this.group.add(this.wave);
     this.turn = gates.map(() => 0); this.pops = gates.map(() => 0);
     this.pave(); this.tick(0, 0, 0, 0);
   }
-  /** The lane: a strip of tinted glass with two lit edges and arrows running along it. Drawn once where it is in plain sight, and once more, very faintly, where something is in the way. */
+  /** The way to go: a row of soft arrows, over a faint veil that keeps them readable against a bright window. Drawn once where it is in plain sight, and once more, very faintly, where something is in the way. */
   private pave() {
     const g = this.road, uv = new Float32Array(ROWS * 4), idx: number[] = [];
     for (let i = 0; i < ROWS; i++) { uv.set([-1, 0, 1, 0], i * 4); if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); }
@@ -155,15 +165,15 @@ export class Rings {
         vertexShader: 'varying vec2 u; varying float z; void main(){ u = uv; vec4 p = modelViewMatrix * vec4(position, 1.); z = -p.z; gl_Position = projectionMatrix * p; }',
         fragmentShader: `varying vec2 u; varying float z; uniform float s, gate, t, a;
         void main(){
-          float x = abs(u.x), d = u.y - s, w = fwidth(u.x), next = 1. - smoothstep(-2., 2., u.y - gate);
-          float fade = smoothstep(-3., 5., d) * mix(smoothstep(12., 34., d), 1., step(.5, a)) * (1. - smoothstep(80., 128., d)) * smoothstep(3., 9., z) * mix(.6, 1., next);
-          float edge = smoothstep(.032 + w, .032, abs(x - .94)), glow = pow(x, 6.) * step(x, .97);
-          float q = (u.y + x * 1.7 - t * 9.) / 7., f = fwidth(q), c = abs(fract(q) - .5) * 7., arrow = mix(smoothstep(1. + f * 7., 1. - f * 7., c) * (1. - smoothstep(.6, .66, x)), .2, smoothstep(.12, .45, f));
-          vec3 lit = mix(vec3(1., .97, .9), vec3(.30, 1., .50), next), tint = vec3(.05, .10, .10);
-          float ink = max(edge, arrow * .92), body = .34 + glow * .16;
-          gl_FragColor = vec4(mix(tint, mix(lit, vec3(1., .98, .92), edge) * 1.15, ink), 1.);
+          float x = abs(u.x), d = u.y - s, next = 1. - smoothstep(-2., 2., u.y - gate);
+          float fade = smoothstep(2., 13., d) * mix(smoothstep(12., 34., d), 1., step(.5, a)) * (1. - smoothstep(95., 140., d)) * smoothstep(5., 13., z) * mix(.42, 1., next);
+          float q = (u.y + x * 2.3 - t * 8.) / 8., f = fwidth(q), c = abs(fract(q) - .5) * 8., side = 1. - smoothstep(.62, .8, x);
+          float arrow = mix(smoothstep(1.05 + f * 8., 1.05 - f * 4., c) * side, .24 * side, smoothstep(.12, .4, f)), veil = pow(1. - x * x, 2.);
+          vec3 lit = mix(vec3(1., .97, .9), vec3(.13, .9, .34), next);
+          float body = veil * .34, ink = arrow * .82;
+          gl_FragColor = vec4(mix(mix(vec3(.05, .16, .12), lit, .35), lit * 1.1, ink / max(1e-3, max(ink, body))), 1.);
           ${OUT}
-          gl_FragColor.a = max(ink * .85, body) * fade * a * smoothstep(1., 1. - w * 1.5, x); }`,
+          gl_FragColor.a = max(ink, body) * fade * a; }`,
       }));
       m.frustumCulled = false; m.renderOrder = seen ? 1 : 2; this.group.add(m);
     }
@@ -179,22 +189,34 @@ export class Rings {
     }
     p.needsUpdate = uv.needsUpdate = true; return zero;
   }
-  hit(i: number) { this.pops[((i % this.pops.length) + this.pops.length) % this.pops.length] = 1; }
-  /** next: the hoop to fly through now. s: how far along the player is. time: race clock, which moves the swaying hoops. */
-  tick(dt: number, t: number, next: number, s: number, time = 0) {
+  /** A pass outside the ring still counts if it is close, and then the hoop opens up to let the plane through: what is seen is what is counted. */
+  private meet(dt: number, g: Gate, time: number, p: PlayerPlane) {
+    const at = gatePos(g, time, this.a), miss = passes(p, g, time), deep = this.b.copy(at).sub(p.pos).dot(g.dir), off = Math.sqrt(Math.max(0, this.b.lengthSq() - deep * deep)); if (Math.abs(deep) < 6) this.off = off;
+    const most = g.r + HAND.room, out = Math.min(miss, off + 3), want = deep > 0 && deep < 16 && out < most ? clamp((out + 1.3) / g.r, 1, (most + 1.3) / g.r) : 1;
+    this.wide += (want - this.wide) * damp(want > this.wide ? 14 : 6, dt); this.lined += ((miss < g.r ? 1 : 0) - this.lined) * damp(9, dt);
+  }
+  /** The plane `by` has gone through hoop i. A clean pass, near the middle, sends a bright wave along with it; a lucky one only a faint one. */
+  hit(i: number, by?: { pos: THREE.Vector3 }) {
+    const k = ((i % this.pops.length) + this.pops.length) % this.pops.length, g = this.gates[k]; this.pops[k] = 1; if (!by) return; this.kept = this.wide;
+    this.of = by; this.lit = this.off < g.r * .6 ? 1 : .4; this.wave.position.copy(by.pos); this.wave.lookAt(this.a.copy(by.pos).add(g.dir)); this.wave.scale.setScalar(g.r * .7);
+  }
+  /** How far from its middle the plane last was from the hoop in front of it. */ private off = 0;
+  /** next: the hoop to fly through now. s: how far along the player is. time: race clock, which moves the swaying hoops. plane: whoever is flying. */
+  tick(dt: number, t: number, next: number, s: number, time = 0, plane?: PlayerPlane) {
     const n = this.gates.length, now = next % n; let then = (now + 1) % n; while (this.gates[then].gold && then !== now) then = (then + 1) % n;
     const zero = this.lay(s, time), g = this.gates[now]; this.lane.s.value = s - zero; this.lane.gate.value = s + (g ? this.path.delta(this.path.wrap(s), g.s) : 0) - zero; this.lane.t.value = t;
-    this.film.visible = false;
+    this.film.visible = false; if (plane) this.meet(dt, g, time, plane);
+    const w = this.wave, wm = w.material.uniforms.a; w.visible = this.lit > .02; if (w.visible && this.of) { this.lit = Math.max(0, this.lit - dt * 3); wm.value = this.lit * this.lit * .26; w.position.copy(this.of.pos); w.scale.multiplyScalar(1 + dt * 1.6); }
     for (let i = 0; i < n; i++) {
       const g = this.gates[i], live = i === now && !g.gold, pop = this.pops[i] = Math.max(0, this.pops[i] - dt * 2.4); this.turn[i] += dt * (g.gold ? 1.6 : live ? .9 : .12);
-      this.c.set(g.gold ? '#ffb514' : pop > 0 ? '#63e6a4' : live ? '#12d94e' : i === then ? '#9fdcae' : '#d3dbe2');
-      this.tint.setXYZW(i, this.c.r, this.c.g, this.c.b, g.gold ? -(.45 + Math.sin(t * 7) * .15 + pop * 2.5) : pop > 0 ? pop * 1.3 : live ? .85 + Math.sin(t * 5) * .3 : i === then ? .12 : 0);
+      this.c.set(g.gold ? '#ffb514' : pop > 0 ? '#63e6a4' : live ? '#12d94e' : i === then ? '#a8e6b8' : '#8f9599');
+      this.tint.setXYZW(i, this.c.r, this.c.g, this.c.b, g.gold ? -(.45 + Math.sin(t * 7) * .15 + pop * 2.5) : pop > 0 ? pop * 1.3 : live ? .85 + Math.sin(t * 5) * .3 : i === then ? .16 : 0);
       gatePos(g, time, this.o.position); this.o.lookAt(this.o.position.x + g.dir.x, this.o.position.y + g.dir.y, this.o.position.z + g.dir.z);
       if (live) { // fades out as you reach it, so it never blinds you
         const f = this.film, m = f.material.uniforms, gap = Math.abs(s - Math.floor(s / this.lap) * this.lap - g.s), left = Math.min(gap, this.lap - gap);
-        f.visible = left > 5; f.position.copy(this.o.position); f.quaternion.copy(this.o.quaternion); f.scale.setScalar(g.r * .95); m.t.value = t; m.a.value = Math.min(1, (left - 5) / 25) * .8;
+        f.visible = left > 5; f.position.copy(this.o.position); f.quaternion.copy(this.o.quaternion); f.scale.setScalar(g.r * .95 * this.wide); m.t.value = t; m.a.value = Math.min(1, (left - 5) / 25) * (.4 + .3 * this.lined);
       }
-      this.o.rotateZ(this.turn[i]); this.o.scale.setScalar(g.r / 6 * (1 + Math.sin(pop * Math.PI) * .12 + (live ? Math.sin(t * 5) * .02 : 0))); this.o.updateMatrix(); this.hoops.setMatrixAt(i, this.o.matrix);
+      this.o.rotateZ(this.turn[i]); this.o.scale.setScalar(g.r / 6 * (1 + Math.sin(pop * Math.PI) * .12 + (live ? Math.sin(t * 5) * .02 : 0)) * (live ? this.wide : 1 + (this.kept - 1) * Math.min(1, pop * 2))); if (!live && !next && !pop && i !== then && plane && this.a.copy(this.o.position).sub(plane.pos).dot(this.b.set(-Math.sin(plane.yaw), 0, -Math.cos(plane.yaw))) < 4 && this.a.lengthSq() < 1600) this.o.scale.setScalar(0); /* the camera starts behind the line: nothing in front of its nose */ this.o.updateMatrix(); this.hoops.setMatrixAt(i, this.o.matrix);
     }
     this.hoops.instanceMatrix.needsUpdate = this.tint.needsUpdate = true;
   }
@@ -261,9 +283,10 @@ function burst(c: CanvasRenderingContext2D, w: number, h: number, k: number, see
 }
 const WORDS: [string, string, string][] = [['ゴン！', '#ffd21f', '#ef2b3d'], ['CLACK!', '#fffdf5', '#ff2f8e'], ['ズン！', '#fffdf5', '#1f7bf2'], ['BONK!', '#ffd21f', '#6a2bb8'], ['CRUNCH!', '#fffdf5', '#ff7a1a']];
 
+/** Drawn once, for all races. */ const cards: THREE.Texture[] = [];
 /** The comic moment: a cut-paper burst with a sound word that snaps in at the point of impact. */
 export class ComicHit {
-  group = new THREE.Group(); private cards: { m: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; ring: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; t: number; at: THREE.Vector3; from?: THREE.Vector3; tilt: number; size: number; side: number }[] = []; private tex: (THREE.Texture | null)[] = []; private word = 0; private slot = 0; private wait = 0; private p = V(); private q = V();
+  group = new THREE.Group(); private cards: { m: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; ring: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; t: number; at: THREE.Vector3; from?: THREE.Vector3; tilt: number; size: number; side: number }[] = []; private word = 0; private slot = 0; private wait = 0; private p = V(); private q = V();
   constructor() {
     const quad = new THREE.PlaneGeometry(2, 1.4), square = new THREE.PlaneGeometry(2, 2);
     for (let i = 0; i < 2; i++) {
@@ -276,10 +299,11 @@ export class ComicHit {
     }
   }
   /** Draws the word cards ahead of time so the first crash does not hitch. Call once the fonts are ready. */
-  warm() { WORDS.forEach((_, i) => this.art(i)); return this; }
+  warm() { WORDS.forEach((_, i) => this.art(i)); for (const s of this.cards) s.m.material.map = this.art(0); return this; }
+  get pictures(): readonly THREE.Texture[] { return cards; }
   private art(i: number) {
     const [word, fill, back] = WORDS[i];
-    return this.tex[i] ??= canvasTexture(512, 360, c => {
+    return cards[i] ??= canvasTexture(512, 360, c => {
       c.lineJoin = 'miter'; c.save(); c.translate(9, 10); burst(c, 512, 360, .95, i + 3); c.fillStyle = INK; c.fill(); c.restore();
       burst(c, 512, 360, .95, i + 3); c.fillStyle = INK; c.fill(); burst(c, 512, 360, .87, i + 3); c.fillStyle = '#fffdf5'; c.fill(); burst(c, 512, 360, .77, i + 3); c.fillStyle = back; c.fill();
       lettering(c, word, 256, 184, word.length > 6 ? 82 : word.length > 4 ? 96 : 108, fill, 20);

@@ -15,15 +15,19 @@ import { Stars } from './stars';
 import { settings } from './settings';
 import { chase, chaseState } from './camera';
 import { Marker } from './ui/marker';
+import { Ground, drape, shadowSheet, shadowWidth } from './ground';
 import { Dust, Room, contactShadow, keepOnly, loadRoom, roomProgress, sunAt } from './rooms';
 import { Post } from './post';
 import { Model, TIPS, need, setVehicleQuality } from './vehicles';
 import { ComicHit, Debris, DriftStreak, Ribbon, Rings, Sparks, SpeedLines, TyreMarks } from './fx';
 import { Kind, PATCHES, Spec, flies, vehiclesFor } from './specs';
 import { Hero } from './hero';
+import { Cat, early as fetchCat, source as catFile } from './cat/cat';
+import { RACE } from './cat/race';
 import * as audio from './audio';
 import * as nav from './nav';
 import { alive, backdrop } from './ui/backdrop';
+import { calm } from './ui/dom';
 import { FLEET, bare, title } from './ui/title';
 import { street } from './ui/street';
 import { houseMap } from './ui/map';
@@ -61,6 +65,9 @@ function applyQuality() {
   setVehicleQuality(tier);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 }
+/** Has everything about the cat on the graphics card before she is shown, so that no frame waits for her. It must be drawn to the same kind of picture as later. */
+const small = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); let quiet = false;
+catFile.warm = o => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(TIERS[tier].taps ? small : null); o.traverse(x => { const u = ((x as THREE.Mesh).material as THREE.ShaderMaterial | undefined)?.uniforms; if (u) for (const k of ['map', 'hair']) renderer.initTexture(u[k].value); }); const p = renderer.compileAsync(o, camera, (race ?? show)?.scene); /* shaders depend on the lights around her */ renderer.setRenderTarget(was); return p; };
 /** Watches real frame times and trades resolution, then features, for smoothness. */
 const perf = { sum: 0, n: 0, fps: 60 };
 function watch(ms: number) {
@@ -72,7 +79,8 @@ function watch(ms: number) {
 }
 
 // ---------------------------------------------------------------- race
-interface Race { ev: number; leg: number; world: World; dust?: Dust; lit: number; room: Room; scene: THREE.Scene; player: Player; racers: Racer[]; models: Model[]; trails: { r: Ribbon; of: number; at: THREE.Vector3; always: boolean }[]; blobs: THREE.Mesh[]; sparks: Sparks; comic: ComicHit; streak: DriftStreak; marks: TyreMarks; debris: Debris; lines: SpeedLines; rings?: Rings; stars: Stars; /** Stars caught so far, and how many in quick succession. */ got: number; chain: number; caught: number; sun: THREE.DirectionalLight; hud: Hud; coach: Coach; marker?: Marker; time: number; count: number; done: number; shake: number }
+interface Race { /** The planes, hoops and stars of a second leg, made and drawn once before the start. */ later?: Later; cat?: Cat; ground?: Ground; ev: number; leg: number; world: World; dust?: Dust; lit: number; room: Room; scene: THREE.Scene; player: Player; racers: Racer[]; models: Model[]; trails: { r: Ribbon; of: number; at: THREE.Vector3; always: boolean }[]; blobs: THREE.Mesh[]; sparks: Sparks; comic: ComicHit; streak: DriftStreak; marks: TyreMarks; debris: Debris; lines: SpeedLines; rings?: Rings; stars: Stars; /** Stars caught so far, and how many in quick succession. */ got: number; chain: number; caught: number; sun: THREE.DirectionalLight; hud: Hud; coach: Coach; marker?: Marker; time: number; count: number; done: number; shake: number; /** Nothing has been drawn yet, or the player was just put somewhere else: everything goes to its place at once. */ fresh: boolean }
+interface Later { models: Model[]; rings?: Rings; stars: Stars }
 let race: Race | undefined, show: Hero | undefined;
 type Mode = 'load' | 'title' | 'street' | 'house' | 'garage' | 'race' | 'pause';
 let mode: Mode = 'load', evi = 0, frame = 0, leg = 0;
@@ -96,7 +104,25 @@ function sunlight(room: Room) {
 const enter = (m: Mode) => { mode = m; document.body.dataset.screen = m; };
 /** Whatever stood behind the last screen goes. */
 function clear() { show?.dispose(); show = undefined; }
-function endRace() { race?.coach.dispose(); audio.stopEngine(); audio.stopMusic(); race?.models.forEach(m => m.dispose()); race?.trails.forEach(t => t.r.mesh.geometry.dispose()); race?.stars.dispose(); race?.sun.shadow.map?.dispose(); race = undefined; document.getElementById('touch')!.hidden = true; }
+function endRace() { race?.coach.dispose(); audio.stopEngine(); audio.stopMusic(); race?.models.forEach(m => m.dispose()); race?.stars.dispose(); race?.cat?.dispose(); if (race) scrap(race); race = undefined; document.getElementById('touch')!.hidden = true; }
+
+/** The vehicles of a race, the player's first. Planes in front of the lens fade, for which each needs paint of its own. */
+const park = (specs: Spec[], plane: boolean) => specs.map((s, i) => { const m = new Model(s.id, s.color); if (plane && i) m.fades(); return m; });
+const hoops = (w: World) => w.gates.length ? new Rings(w.gates, w.path) : undefined;
+const strew = (room: Room, w: World) => { const half = Math.ceil(TRACK_STARS / 2); return new Stars(w, !room.next ? TRACK_STARS : w === room.next ? TRACK_STARS - half : half, Math.floor(Math.random() * 1e9)); };
+/** Draws everything once while the screen is still dark, also what is hidden or behind the camera, and what a second leg brings. The graphics card prepares each thing when it first draws it, and that would stop the race for a moment. */
+function warm(r: Race) {
+  const { next } = r.room, extra = new THREE.Group(), hid: THREE.Object3D[] = [], culled: THREE.Object3D[] = [], was = renderer.getRenderTarget();
+  if (next && !r.leg) { const [mine, ...rivals] = cast[1]; makeField(mine, rivals, next); const l = r.later = { models: park(cast[1], flies(next.kind)), rings: hoops(next), stars: strew(r.room, next) }; extra.add(...l.models.map(m => m.root), l.stars.group); if (l.rings) extra.add(l.rings.group); r.scene.add(extra); }
+  r.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+  renderer.setRenderTarget(TIERS[tier].taps ? small : null); renderer.compile(r.scene, camera); r.comic.pictures.forEach(t => renderer.initTexture(t)); renderer.render(r.scene, camera); renderer.clear(); renderer.setRenderTarget(was);
+  for (const o of hid) o.visible = false; for (const o of culled) o.frustumCulled = true; extra.removeFromParent(); extra.clear();
+}
+/** Shapes made for one race leave the graphics card, and the room lets go of the race. Materials may stay: they take no room there, and the next race then has its shaders ready. */
+function scrap(r: Race) {
+  r.sun.shadow.map?.dispose(); r.room.group.removeFromParent(); r.later?.models.forEach(m => m.dispose()); r.later?.stars.dispose();
+  for (const o of [...r.trails.map(t => t.r.mesh), ...r.blobs, r.sparks.mesh, r.lines.mesh, r.comic.group, r.streak.mesh, r.marks.mesh, r.debris.mesh, r.rings?.group, r.later?.rings?.group]) o?.traverse(x => { (x as THREE.Mesh).geometry?.dispose(); if (x instanceof THREE.InstancedMesh) x.dispose(); });
+}
 
 let ticket = 0;
 /** Loads the room if it is not ready yet, behind a photograph of it, then starts. */
@@ -107,31 +133,35 @@ async function startRace() {
   try { room = await wait; } catch (e) { console.error('Room failed to load', e); if (mine === ticket) openTitle(); return; } finally { clearInterval(beat); }
   if (mine === ticket) cut(() => begin(room));
 }
+/** The ground of each road is looked at once. */
+const grounds = new WeakMap<Room['world'], Ground>();
+function groundOf(room: Room, w: Room['world']) { let g = grounds.get(w); if (!g) grounds.set(w, g = new Ground(w.path, room.solid)); return g; }
 /** Sets the race up. `carry` is given for a second leg, which starts on the move with everyone the same distance apart. */
 /** Races lost in a row since last on the podium: rivals ease off a little each time, so nobody is stuck for good. */
 const tries = new Map<string, number>();
-function begin(room: Room, carry?: { time: number; behind: number[]; v: number; got: number }) {
+function begin(room: Room, carry?: { time: number; behind: number[]; v: number; got: number; later?: Later }) {
   endRace(); clear(); backdrop(); enter('race'); if (tier < 2) keepOnly(evi);
   const ev = RACES[evi], w = carry ? room.next! : room.world, [mine, ...rivals] = cast[carry ? 1 : 0], plane = flies(w.kind);
   const scene = new THREE.Scene(); scene.environment = room.env; scene.add(room.group); renderer.toneMappingExposure = room.exposure;
   const sun = sunlight(room), { player, racers } = makeField(mine, rivals, w, carry?.behind, carry?.v, ((carry ? ev.harderThen : undefined) ?? ev.harder ?? 0) - .02 * Math.min(4, tries.get(ev.id) ?? 0)); scene.add(sun, sun.target);
   if (carry) for (const r of racers) r.start = carry.time;
-  const models = racers.map(r => { const m = new Model(r.spec.id, r.spec.color); scene.add(m.root); return m; });
+  const models = carry?.later?.models ?? park(cast[carry ? 1 : 0], plane); scene.add(...models.map(m => m.root));
   const trails: Race['trails'] = [];
   racers.forEach((r, i) => { const add = (c: string, wd: number, at: THREE.Vector3, always: boolean) => { const t = new Ribbon(c, wd, always ? 14 : 20); scene.add(t.mesh); trails.push({ r: t, of: i, at, always }); }; add(r.spec.color, .5, V(0, .35, 1.5), false); const [x, y, z] = TIPS[r.spec.id] ?? [1.9, .05, .9]; if (plane) for (const s of [-1, 1]) add('#fffdf5', .07, V(s * x, y, z), true); });
-  const blobMat = contactShadow(), blobGeo = new THREE.PlaneGeometry(2.5, 4).rotateX(-Math.PI / 2);
-  const blobs = !plane ? racers.map(() => { const b = new THREE.Mesh(blobGeo, blobMat); scene.add(b); return b; }) : [];
+  const blobMat = contactShadow(), ground = plane ? undefined : groundOf(room, w);
+  const blobs = !plane ? racers.map((_, i) => { const b = new THREE.Mesh(shadowSheet(2.5 * shadowWidth(models[i].feet), 4), blobMat); b.frustumCulled = false; scene.add(b); return b; }) : [];
   const dust = TIERS[tier].dust ? new Dust(room, TIERS[tier].dust) : undefined; if (dust) scene.add(dust.mesh);
   const sparks = new Sparks(), lines = new SpeedLines(); scene.add(sparks.mesh, lines.mesh);
   const comic = new ComicHit().warm(), streak = new DriftStreak(), marks = new TyreMarks(), debris = new Debris(); scene.add(comic.group, streak.mesh, marks.mesh, debris.mesh);
-  const rings = w.gates.length ? new Rings(w.gates, w.path) : undefined; if (rings) scene.add(rings.group);
-  const half = Math.ceil(TRACK_STARS / 2), stars = new Stars(w, carry ? TRACK_STARS - half : room.next ? half : TRACK_STARS, Math.floor(Math.random() * 1e9)); scene.add(stars.group);
+  const rings = carry?.later ? carry.later.rings : hoops(w); if (rings) scene.add(rings.group);
+  const stars = carry?.later?.stars ?? strew(room, w); scene.add(stars.group);
+  const nap = RACE[ev.id], cat = nap && new Cat(room, nap, tier); if (cat) scene.add(cat.root); quiet = calm();
   const hud = new Hud(w.path, w.laps, racers.length, { ...ev, kind: w.kind }, { pause: togglePause, reset }), coach = new Coach(w.kind, document.querySelector<HTMLElement>('#ui .hud')!, corners(w.path)), marker = rings && new Marker(document.querySelector<HTMLElement>('#ui .hud')!, touch);
-  race = { ev: evi, leg: carry ? 1 : 0, world: w, dust, lit: 0, room, scene, player, racers, models, trails, blobs, sparks, comic, streak, marks, debris, lines, rings, stars, got: carry?.got ?? 0, chain: 0, caught: -9, sun, hud, coach, marker, time: carry?.time ?? 0, count: carry ? 0 : 3.6, done: 0, shake: 0 };
+  race = { cat, ground, ev: evi, leg: carry ? 1 : 0, world: w, dust, lit: 0, room, scene, player, racers, models, trails, blobs, sparks, comic, streak, marks, debris, lines, rings, stars, got: carry?.got ?? 0, chain: 0, caught: -9, sun, hud, coach, marker, time: carry?.time ?? 0, count: carry ? 0 : 3.6, done: 0, shake: 0, fresh: true };
   player.onEvent = onEvent; awards = 0; hud.stars(race.got);
   const g = document.getElementById('touch')!; g.hidden = !touch; document.getElementById('t-drift')!.textContent = plane ? 'Turn' : 'Drift';
   cam.fwd.set(0, 0, -1).applyQuaternion(player.quat); cam.up.set(0, 1, 0);
-  applyQuality(); audio.startEngine(w.kind); audio.startMusic(ev.mood);
+  if (!carry) { applyQuality(); warm(race); } else renderer.compile(camera, camera, scene); /* only makes the lights known, or the first shadows need shaders of their own */ audio.startEngine(w.kind); audio.startMusic(ev.mood);
 }
 
 const right = V(), up = V(), fwd = V(), tmp = V(); let fast = 0;
@@ -145,7 +175,7 @@ function onEvent(e: RaceEvent) {
       const table = p instanceof PlayerCar && p.offRoad, power = clamp(p.v / 42, .3, 1); audio.play.hit(power, table ? 'wood' : 'wall'); r.shake = .35;
       r.comic.hit(at, Math.max(.4, power), p.pos); r.sparks.emit(at, V(0, 5, 0), 7, '#ffd9a0', 14); if (table) r.debris.kick(at, V(0, 2, 0), 8); break;
     }
-    case 'gate': audio.play.gate(); r.rings?.hit((p as PlayerPlane).lastGate); r.sparks.emit(at, V(), 11, '#58f0ff', 14); break;
+    case 'gate': audio.play.gate(); r.rings?.hit((p as PlayerPlane).lastGate, { pos: r.models[0].root.position }); r.sparks.emit(at, V(), 11, '#c9ffd9', 9); break;
     case 'miss': audio.play.miss(); r.hud.pop('Missed ring!', '#ef2b3d'); break;
     case 'jump': audio.play.jump(); r.hud.pop('Jump!', '#ffd21f'); break;
     case 'land': audio.play.land(p.surface); r.shake = .22; r.sparks.emit(at, V(0, 1.5, 0), 3, '#cbbfae', 8, undefined, undefined, 'dust'); break;
@@ -156,7 +186,7 @@ function onEvent(e: RaceEvent) {
     case 'stick': audio.play.stick(); r.hud.pop('Sticky!', '#e79a1c'); break;
     case 'rattle': audio.play.rattle(); r.shake = .16; r.debris.kick(at, V(0, 2, 0), 6); break;
     case 'gust': audio.play.gust(); break;
-    case 'respawn': r.shake = 0; break;
+    case 'respawn': r.shake = 0; if (p instanceof PlayerPlane) { r.fresh = true; for (const t of r.trails) if (!t.of) t.r.cut(); } break; // a car glides back
     case 'lap':
       if (p.finish) { if (r.leg === 0 && r.room.next) switching = 1; else finish(); } else { audio.play.lap(); const last = p.lap === r.world.laps - 1; r.hud.pop(last ? 'Final lap!' : `Lap ${p.lap + 1}`, '#fffdf5'); if (last) audio.mood.lead = true; }
   }
@@ -164,10 +194,10 @@ function onEvent(e: RaceEvent) {
 let switching = 0;
 /** From one vehicle to the next, on the move. */
 function nextLeg(r: Race) {
-  const behind = r.racers.map(x => clamp(r.player.progress - x.progress, -45, 90)), low = Math.min(...behind); switching = 0;
-  begin(r.room, { time: r.time, behind: behind.map(b => b - low), v: r.player.v, got: r.got }); race!.hud.pop('Take off!', '#58f0ff', true); audio.play.go();
+  const behind = r.racers.map(x => clamp(r.player.progress - x.progress, -45, 90)), low = Math.min(...behind); switching = 0; const { later } = r; r.later = undefined;
+  begin(r.room, { later, time: r.time, behind: behind.map(b => b - low), v: r.player.v, got: r.got }); race!.hud.pop('Take off!', '#58f0ff', true); audio.play.go();
 }
-const order = (r: Race) => [...r.racers].sort((a, b) => (a.finish || 1e9) - (b.finish || 1e9) || b.progress - a.progress);
+const order = (r: Race) => [...r.racers].sort((a, b) => (a.finish || 1e9) - (b.finish || 1e9) || b.reached - a.reached);
 function finish() {
   const r = race!, place = order(r).indexOf(r.player) + 1; r.done = 1e-3;
   r.hud.pop(place === 1 ? 'Winner!' : 'Finish!', '#ffd21f', true); place < 4 ? audio.play.win() : audio.play.lose(); audio.stopMusic();
@@ -195,7 +225,7 @@ function reset() { if (mode === 'race' && race && race.count <= 0 && !race.done)
 
 // ---------------------------------------------------------------- menus
 /** Leaves whatever is running for another screen, over the photograph of a race, its empty room, or nothing. */
-function leave(m: Mode, race?: number, empty = false) { ticket++; endRace(); clear(); void need(); audio.menuMusic(true); backdrop(race === undefined ? undefined : RACES[race].id, empty); enter(m); applyQuality(); renderer.setRenderTarget(null); renderer.clear(); }
+function leave(m: Mode, race?: number, empty?: 'home' | 'room') { ticket++; endRace(); clear(); void need(); audio.menuMusic(true); backdrop(race === undefined ? undefined : RACES[race].id, empty); enter(m); applyQuality(); renderer.setRenderTarget(null); renderer.clear(); }
 const go = (open: () => void) => cut(() => { open(); nav.settle(); });
 const HOUSES_OPEN = () => [1, 2].filter(freshHouse);
 const options = () => { audio.play.open(); settingsSheet(nav.settle); nav.settle(); };
@@ -203,10 +233,10 @@ const options = () => { audio.play.open(); settingsSheet(nav.settle); nav.settle
 let offer: number | undefined;
 const homeRace = () => offer ?? nextRace();
 function openTitle() {
-  const asked = RACES.findIndex(r => r.id === query.get('cover')); if (asked >= 0) { leave('title', asked); bare(); void shoot(asked, 'title', false); return; } // tools/cover.mjs takes its pictures here
+  const asked = RACES.findIndex(r => r.id === query.get('cover')); if (asked >= 0) { evi = asked; leave('title', asked); bare(); void shoot(asked, 'title', query.has('empty')); return; } // tools/cover.mjs takes its pictures here
   for (const k of ['car', 'plane', 'paper'] as Kind[]) if (!owns(shown(k))) pick[k] = lastOf(k, 0); // looking at a locked one does not put you in it
-  only = undefined; leg = 0; const next = evi = homeRace(), to = (f: () => void) => () => { audio.unlock(); audio.play.click(); go(f); }; leave('title', next, true);
-  title({ race: next, mine: shown(RACES[next].kind), fresh: HOUSES_OPEN().length > 0 }, {
+  only = undefined; leg = 0; const next = evi = homeRace(), to = (f: () => void) => () => { audio.unlock(); audio.play.click(); go(f); }; leave('title', next, 'home');
+  title({ race: next, mine: shown(RACES[next].kind) }, {
     play: () => { audio.unlock(); audio.play.pick(); evi = next; lineUp(); void startRace(); }, map: to(() => openHouse(RACES[next].house, next)), houses: to(openStreet), settings: () => { audio.unlock(); options(); },
     change: to(() => openFleet(RACES[next].kind)), fleet: k => to(() => openFleet(k))(), goal: s => to(() => { pick[s.kind] = vehiclesFor(s.kind).indexOf(s); openFleet(s.kind); })(),
   });
@@ -220,15 +250,16 @@ function openFleet(k: Kind) { openGarage(raceFor(k) ?? RACES.findIndex(r => r.ki
 async function shoot(i: number, m: Mode, solo: boolean) {
   const mine = ticket, t = TIERS[tier], room = await loadRoom(i, renderer, tier).catch(() => undefined); if (!room || mine !== ticket || mode !== m) return;
   const who = () => solo ? pick[choosing()] : undefined, on = solo ? leg : 0; await need(...Hero.needs(i, who(), on)); if (mine !== ticket || mode !== m) return;
-  clear(); show = new Hero(room, i, t.shadow, t.dust, who(), on, solo && m === 'title'); if (query.has('empty')) show.empty(); alive();
+  clear(); show = new Hero(room, i, t.shadow, t.dust, who(), on, solo && m === 'title' && query.get('empty') !== 'room', tier); if (query.has('empty')) show.empty(); alive();
 }
-function openStreet() { leave('street'); street({ fresh: HOUSES_OPEN() }, { open: h => { audio.unlock(); audio.play.pick(); go(() => openHouse(h)); }, back: () => { audio.play.menuBack(); go(openTitle); }, saw: sawHouse }); }
+/** The street, with the house one has just come out of selected. */
+function openStreet(at?: number) { leave('street'); street({ fresh: HOUSES_OPEN(), at }, { open: h => go(() => openHouse(h)), back: () => { audio.play.menuBack(); go(openTitle); }, settings: options, saw: sawHouse }); }
 /** The map of a house, with the most useful room selected. */
 function openHouse(h: number, at?: number) {
   leave('house'); const mine = racesIn(h), next = nextRace();
-  houseMap({ house: h, focus: at ?? (mine.includes(next) ? next : mine.find(i => raceOpen(i) && !won(i)) ?? finalOf(h)), fresh: freshRaces(h) }, { play: i => { audio.unlock(); audio.play.pick(); go(() => openGarage(i)); }, back: () => { audio.play.menuBack(); go(openStreet); }, settings: options, saw: sawRace });
+  houseMap({ house: h, focus: at ?? (mine.includes(next) ? next : mine.find(i => raceOpen(i) && !won(i)) ?? finalOf(h)), fresh: freshRaces(h) }, { play: i => { audio.unlock(); audio.play.pick(); go(() => openGarage(i)); }, back: () => { audio.play.menuBack(); go(() => openStreet(h)); }, settings: options, saw: sawRace });
 }
-function openGarage(i: number, just?: Kind) { evi = i; cast = []; leg = 0; only = just; leave('garage', i, true); drawGarage(); void shoot(i, 'garage', true); }
+function openGarage(i: number, just?: Kind) { evi = i; cast = []; leg = 0; only = just; leave('garage', i, 'room'); drawGarage(); void shoot(i, 'garage', true); }
 /** What is being chosen: races with a second leg ask for a vehicle for each. */
 const choosing = () => only ?? (leg && RACES[evi].then || RACES[evi].kind);
 /** Set while choosing from the first page: the kind of vehicle. */
@@ -256,19 +287,20 @@ function tickRace(r: Race, dt: number, now: number) {
     // Fixed small steps keep handling identical at 30, 60 or 120 fps.
     const steps = Math.max(1, Math.ceil(dt / (1 / 90))), h = dt / steps;
     for (let s = 0; s < steps; s++) { const t = r.time - dt + h * (s + 1); for (const x of r.racers) x.update(h, t, c, p.progress); bumpRacers(r.racers, (power = .7) => { if (r.shake < .05) { r.shake = .06 + power * .1; audio.play.hit(.3 + power * .6); r.comic.hit(tmp.copy(p.pos).add(V(0, .6, 0)), .3 + power * .6, p.pos); } }); }
-    if (switching) { switching = 0; nextLeg(r); return; }
+    if (switching) { switching = 0; nextLeg(r); tickRace(race!, dt, now); return; } // at once, or one frame would be empty
     if (r.done) { const was = r.done; r.done += dt; if (was < 2.6 && r.done >= 2.6) showResults(); }
   }
+  const first = r.fresh, body = r.models[0].root; r.fresh = false;
   r.racers.forEach((x, i) => {
-    const m = r.models[i]; m.root.position.copy(x.pos); m.root.quaternion.copy(x.quat); if (r.count <= 0) m.tick(dt, x.v, x.steerView, x.boosting, plane ? .6 : .28);
-    if (r.blobs[i]) { const b = r.blobs[i]; const alt = x instanceof Car ? x.alt : 0; b.position.copy(x.pos).addScaledVector(up.set(0, 1, 0).applyQuaternion(x.quat), .04 - alt); b.quaternion.copy(x.quat); b.visible = !(x instanceof Car && x.airborne && !alt); } // stays on the road under a car thrown up by a spring
+    const m = r.models[i], off = !!(x as PlayerCar).offRoad; m.root.position.copy(x.pos); m.root.quaternion.copy(x.quat); if (r.ground && x instanceof Car && !off) m.stand(r.ground, x.progress, x.lean, x.airborne, first ? 0 : dt); else if (plane) m.clear(r.world, r.time, first ? 9 : dt); if (r.count <= 0) m.tick(dt, x.v, x.steerView, x.boosting, plane ? .6 : .28);
+    if (r.blobs[i]) { const b = r.blobs[i]; const alt = x instanceof Car ? x.alt : 0; b.position.copy(x.pos).addScaledVector(up.set(0, 1, 0).applyQuaternion(x.quat), -alt); b.quaternion.copy(x.quat); if (off) { const a = b.geometry.attributes.position; for (let k = 0; k < a.count; k++) a.setY(k, .03); a.needsUpdate = true; } else drape(b, r.ground!, x.progress); b.visible = !(x instanceof Car && x.airborne && !alt); } // stays on the road under a car thrown up by a spring
   });
-  for (const t of r.trails) { const x = r.racers[t.of]; right.set(1, 0, 0).applyQuaternion(x.quat); t.r.tick(dt, tmp.copy(t.at).applyQuaternion(x.quat).add(x.pos), right, t.always ? r.count <= 0 : x.boosting); }
+  for (const t of r.trails) { const x = r.racers[t.of], { position, quaternion } = r.models[t.of].root; right.set(1, 0, 0).applyQuaternion(quaternion); t.r.tick(dt, tmp.copy(t.at).applyQuaternion(quaternion).add(position), right, t.always ? r.count <= 0 : x.boosting); }
   right.set(1, 0, 0).applyQuaternion(p.quat); up.set(0, 1, 0).applyQuaternion(p.quat); fwd.set(0, 0, -1).applyQuaternion(p.quat);
 
   const car = p instanceof PlayerCar ? p : undefined, table = !!car?.offRoad, here = w.path.index(p.progress), air = !!car && (car.airborne || (!table && w.path.gap[here] === 1));
   if (car?.drifting && !air) for (const s of [-1, 1]) {
-    const at = tmp.copy(p.pos).addScaledVector(right, s * .85).addScaledVector(fwd, -.8); r.marks.add(s, at, right, up); at.addScaledVector(up, .15);
+    const at = tmp.copy(p.pos).addScaledVector(right, s * .85).addScaledVector(fwd, -.8), high = table ? 0 : r.ground!.gap(at, p.progress, up); if (high !== high) continue; at.addScaledVector(up, high); r.marks.add(s, at, right, up); at.addScaledVector(up, .15);
     if (Math.random() < dt * 34) r.sparks.emit(at, V(-fwd.x * 7, 3, -fwd.z * 7), 3, STAGE_SPARK[car.stage], 1, .1, .3);
     if (Math.random() < dt * 14) r.sparks.emit(at, V(0, 1.5, 0), 1.2, '#cbbfae', 1, undefined, undefined, 'dust');
   }
@@ -278,18 +310,18 @@ function tickRace(r: Race, dt: number, now: number) {
   }
   const loose = car && (table || p.surface === 'table' || p.surface === 'wood' || p.surface === 'stone');
   if (loose && !air && p.v > 14 && Math.random() < dt * 16) { tmp.copy(p.pos).addScaledVector(fwd, -1); r.sparks.emit(tmp, V(0, 1.5, 0), 1.2, '#cbbfae', 1, undefined, undefined, 'dust'); if (Math.random() < .3) r.debris.kick(tmp, V(), 1); }
-  r.streak.tick(dt, now, plane ? 0 : p.drifting, p.pos, p.quat); r.marks.tick(dt); r.debris.tick(dt);
-  r.sparks.tick(dt); r.lines.tick(dt, now, p.boosting && !p.finish, camera.aspect); r.room.tick(now, r.time - Math.max(0, r.count)); r.rings?.tick(dt, now, (p as PlayerPlane).nextGate, p.progress, r.time);
+  r.streak.tick(dt, now, plane ? 0 : p.drifting, body.position, body.quaternion); r.marks.tick(dt); r.debris.tick(dt);
+  r.sparks.tick(dt); r.lines.tick(dt, now, p.boosting && !p.finish, camera.aspect); r.room.tick(now, r.time - Math.max(0, r.count)); r.cat?.tick(dt, p.pos, quiet); if (r.count <= 0) r.cat?.pass(p.pos, p.lap, r.world.path.pos); r.rings?.tick(dt, now, (p as PlayerPlane).nextGate, p.progress, r.time, p instanceof PlayerPlane ? p : undefined);
 
   chase(camera, cam, p, w, { dt, now, intro: clamp(r.count / 3.6, 0, 1), shake: settings.shake ? r.shake : 0, time: r.time }); r.shake = Math.max(0, r.shake - dt);
   r.lit += (sunAt(tmp.copy(p.pos).addScaledVector(up, .8), r.room.sun, r.room.windows, w) - r.lit) * damp(14, dt); r.sun.intensity = r.lit * .58; // matches how the room tames its own sunlight
   r.sun.target.position.copy(p.pos).addScaledVector(fwd, 9); r.sun.position.copy(r.sun.target.position).addScaledVector(r.room.sun, 90);
   const caught = r.count > 0 ? 0 : r.stars.tick(dt, p, r.time, now);
   if (caught) { r.chain = r.time - r.caught < 1.6 ? r.chain + 1 : 0; r.caught = r.time; r.got += caught; audio.play.pickup(r.chain); r.hud.stars(r.got, caught); r.sparks.emit(tmp.copy(p.pos).addScaledVector(up, .6), V(0, 2, 0), 9, '#ffd21f', 9); }
-  r.dust?.tick(now, camera.position, canvas.height); fast = clamp((p.v - 14) / (plane ? 40 : 32), 0, 1) * (p.boosting ? 1.6 : .8) * (p.finish ? .3 : 1);
+  r.dust?.tick(now, camera.position, canvas.height); fast = clamp((p.v - 14) / (plane ? 54 : 32), 0, 1) * (p.boosting ? 1.6 : .8) * (p.finish ? .3 : 1);
 
   // A rival right in front of the lens would hide the whole race.
-  r.racers.forEach((x, i) => { if (i) r.models[i].root.visible = camera.position.distanceTo(x.pos) > (plane ? 4.6 : 3); });
+  r.racers.forEach((x, i) => { if (!i) return; const d = camera.position.distanceTo(x.pos); if (plane) { const deep = tmp.copy(x.pos).sub(camera.position).dot(camera.getWorldDirection(fwd)), aside = Math.sqrt(Math.max(0, d * d - deep * deep)); r.models[i].fade(clamp(Math.max((d - 6) / 3.5, Math.min((aside - 3) / 2, (d - 3) / 2)), 0, 1)); } else r.models[i].root.visible = d > 3; }); // a rival right before the lens would hide the next hoop; one beside it stays
   r.comic.tick(dt, camera);
   const scrape = car && !table && !air && w.path.wall[here] && Math.abs(p.lateral) > w.path.hw[here] - .85 ? 1 : 0;
   audio.engineTick(p.v, p.tune.top, p.boosting, Math.abs(p.drifting), air, { surface: plane ? 'none' : p.surface, s: p.progress, scrape, ...(p instanceof PlayerPlane && { dive: -Math.sin(p.pitch), turn: Math.abs(p.steerView), stall: p.droop }) });
@@ -312,7 +344,7 @@ function loop(ms: number) {
 }
 
 async function boot() {
-  loading(0); initInput(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => audio.unlock(), { once: true });
+  loading(0); fetchCat(); initInput(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => audio.unlock(), { once: true });
   setAction(a => {
     if (a === 'mute') { audio.toggleMute(); return; }
     if (mode === 'race' && !race?.done) { if (a === 'pause') togglePause(); else if (a === 'reset') reset(); return; }

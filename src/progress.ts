@@ -42,7 +42,8 @@ export function raceNeeds(i: number): Need[] {
   if (everything || place(RACES[i])) return [];
   const shut = houseNeeds(RACES[i].house); return shut.length ? shut : leadsTo(i).filter(j => !won(j)).map(race => ({ kind: 'race', race }));
 }
-export const houseOpen = (h: number) => !houseNeeds(h).length;
+/** There is no house after the last one, whatever has been won. */
+export const houseOpen = (h: number) => racesIn(h).length > 0 && !houseNeeds(h).length;
 export const raceOpen = (i: number) => !raceNeeds(i).length;
 /** shut, open, done (every room won) or gold (every cup gold). */
 export const houseState = (h: number) => !houseOpen(h) ? 'shut' : racesIn(h).every(i => cup(i) === 3) ? 'gold' : racesIn(h).every(won) ? 'done' : 'open';

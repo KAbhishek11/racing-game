@@ -1,12 +1,16 @@
 import './coach.css';
 import type { Kind } from '../specs';
 import type { Player } from '../field';
+import type { PlayerPlane } from '../plane';
 import type { Corner } from './corners';
 import { acted, device, onDevice, readControls, touch } from '../input';
 import { onSettings, settings } from '../settings';
 import { read, store } from '../store';
 import { play } from '../audio';
 import { flies } from '../specs';
+import { gatePos } from '../racers';
+import { passes } from '../airway';
+import { Vector3 } from 'three';
 import { type Action, glyph } from './keys';
 import { type Lesson, Lessons, type Memory, type Prompt, type Sight } from './lessons';
 
@@ -14,8 +18,9 @@ const KEY = 'coach', AUTO = new URLSearchParams(location.search).has('auto');
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 21.500-8-8L4.600 10 9 14.300 19.600 3.500 23 7z"/></svg>';
 const RING = '<svg class="hoop" viewBox="0 0 44 44" aria-hidden="true"><ellipse class="a" cx="22" cy="22" rx="17" ry="19"/><ellipse class="b" cx="22" cy="22" rx="17" ry="19"/><path d="M22 14.500c1 0 1.600 1.200 1.600 2.500v2.200l8.400 4v2.300l-8.400-1.700v3.400l2.400 1.700v1.500l-4-.9-4 .9v-1.500l2.400-1.700v-3.400L12 25.500v-2.300l8.400-4V17c0-1.300.6-2.500 1.600-2.500z"/></svg>';
 const FLAME = '<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M13 .5 20 9.500v7L15.500 23h-7L4 16.500V10l3-3.500 2 3.500zM12.500 11 9 16.200l1.600 3.300h3L15 16.200z"/></svg>';
+const ring = new Vector3();
 /** The on-screen control a prompt sits beside when thumbs are driving. */
-const AT: Partial<Record<Lesson, string>> = { steer: '#stick i', fly: '#stick i', climb: '#stick i', stall: '#stick i', drift: '#t-drift', turn: '#t-drift', boost: '#t-boost', gust: '#t-boost', brake: '#t-brake' };
+const AT: Partial<Record<Lesson, string>> = { steer: '#stick i', fly: '#stick i', climb: '#stick i', stall: '#stick i', drift: '#t-drift', line: '#stick i', bend: '#stick i', turn: '#t-drift', boost: '#t-boost', gust: '#t-boost', brake: '#t-brake' };
 type Box = { x: number; y: number; w: number; h: number };
 
 /** Shows how to drive, at the moment each control is useful, and stops once the player has the hang of it. What to teach is decided in lessons.ts; this looks at the player and draws. */
@@ -49,8 +54,14 @@ export class Coach {
     return {
       count: Math.max(0, count), time, finish: p.finish > 0, ask: { steer: ask.steer, pitch: ask.pitch, drift: ask.drift, boost: ask.boost, brake: ask.brake, reset: acted('reset') }, v: p.v, steer: p.steerView, drifting: p.drifting, stage: car?.stage ?? 0, boost: p.boost, boosting: p.boosting,
       offRoad: !!car?.offRoad, wrongWay: p.wrongWay, progress: p.progress, ghost: p.ghost, wide: !!car && !!here && p.v > 20 && p.lateral * here.dir < 0 && Math.abs(p.lateral) > path.widthAt(p.progress) - .95, here, next, dist,
-      gate: fly?.nextGate ?? 0, missed: fly?.missed ?? 0, ring: g && fly ? g.s + Math.floor(fly.nextGate / gates.length) * path.length - p.progress : Infinity, rise: g ? g.pos.y - p.pos.y : 0, droop: fly?.droop ?? 0, thumbs: touch,
+      gate: fly?.nextGate ?? 0, missed: fly?.missed ?? 0, ring: g && fly ? g.s + Math.floor(fly.nextGate / gates.length) * path.length - p.progress : Infinity, rise: g ? g.pos.y - p.pos.y : 0, ...this.side(fly, time), droop: fly?.droop ?? 0, thumbs: touch,
     };
+  }
+
+  /** Which side of the nose the next ring is on, and whether the plane is heading through it. */
+  private side(p: PlayerPlane | undefined, time: number) {
+    const g = p?.world.gates[p.nextGate % p.world.gates.length]; if (!p || !g) return { off: 0, lined: false };
+    gatePos(g, time, ring).sub(p.pos); const a = p.yaw - Math.atan2(-ring.x, -ring.z); return { off: Math.atan2(Math.sin(a), Math.cos(a)), lined: passes(p, g, time) < g.r };
   }
 
   // ---------------------------------------------------------------- the prompt
@@ -63,7 +74,7 @@ export class Coach {
     const body: Record<Lesson, () => string> = {
       steer: () => part(key('steer', 'tap'), 'Steer'), fly: () => part(key('steer', 'tap'), 'Steer') + part(key('climb', 'tap'), 'Climb and dive'),
       climb: () => part(key(way, 'hold'), way === 'up' ? 'Climb to the ring' : 'Dive to the ring'), stall: () => part(key('down', 'hold'), 'Dive to speed up'),
-      drift: () => part(both('drift'), `<span class="say-start">Hold to drift</span><span class="say-hold">Keep holding</span><span class="say-go">Let go to boost!</span><span class="say-early">Hold it longer</span><span class="charge"><i></i><i></i><i></i>${FLAME}</span>`), turn: () => part(both('drift'), 'Hold to turn tight'),
+      drift: () => part(both('drift'), `<span class="say-start">Hold to drift</span><span class="say-hold">Keep holding</span><span class="say-go">Let go to boost!</span><span class="say-early">Hold it longer</span><span class="charge"><i></i><i></i><i></i>${FLAME}</span>`), line: () => part(key(side, 'tap'), 'Tap to line up'), bend: () => part(key(side, 'hold'), 'Hold to turn'), turn: () => part(both('drift'), 'Turn tighter'),
       boost: () => part(key('boost', 'hold'), 'Boost!'), gust: () => part(key('boost', 'tap'), 'Boost!'), brake: () => part(key('brake', 'hold'), 'Slow down'), rings: () => part(RING, 'Fly through the rings'), reset: () => part(key('reset', 'tap'), 'Back on track'),
     };
     const box = this.box = document.createElement('div'); box.className = `coach is-${n.id}`; box.dataset.step = n.step; box.setAttribute('role', 'status'); box.innerHTML = `<i class="tail"></i><i class="plate"></i>${body[n.id]()}<i class="tick only">${CHECK}</i>`;

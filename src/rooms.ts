@@ -8,7 +8,7 @@ import { Mover, World, moverPose } from './racers';
 import { RACES, loadLayout } from './races';
 
 export interface Room {
-  id: string; group: THREE.Group; world: World; /** Second leg, if there is one. */ next?: World;
+  id: string; group: THREE.Group; /** Everything in it that stands still. */ solid: THREE.Mesh[]; world: World; /** Second leg, if there is one. */ next?: World;
   /** Direction towards the sun, and its irradiance. */ sun: THREE.Vector3; sunColor: THREE.Color; windows: Window[];
   env: THREE.Texture; exposure: number;
   /** Average brightness of the room, in the same units as the light maps. */ level: number;
@@ -130,7 +130,7 @@ async function build(i: number, renderer: THREE.WebGLRenderer, lite: boolean, pr
   const owned = [...Object.values(light), ...[...surf.values()].filter(Boolean) as THREE.Texture[]];
   progress(1);
   return {
-    id: layout.id, group, world: layout.world, next: layout.next, sun: new THREE.Vector3(...meta.sun.dir).normalize(), sunColor, windows: meta.windows ?? layout.windows, env: target.texture, level, exposure: meta.exposure ?? .93 / Math.sqrt(level),
+    id: layout.id, group, solid: meshes.filter(m => !loose.has(m) && (m.material as THREE.Material).name !== 'sky'), world: layout.world, next: layout.next, sun: new THREE.Vector3(...meta.sun.dir).normalize(), sunColor, windows: meta.windows ?? layout.windows, env: target.texture, level, exposure: meta.exposure ?? .93 / Math.sqrt(level),
     tick(t, clock) { pad.uniforms.t.value = t; for (const { o, m } of moving) moverPose(m, clock, o.position, o.quaternion); },
     release() { for (const m of meshes) m.geometry.dispose(); for (const t of owned) t.dispose(); },
   };
@@ -160,11 +160,12 @@ export function sunAt(p: THREE.Vector3, sun: THREE.Vector3, windows: Window[], w
   return best;
 }
 
+/** The specks are the same everywhere, so every room shares them. */ const specks = new Map<number, THREE.BufferGeometry>();
 /** Dust drifting through the sunbeams. Each speck checks for itself whether window light reaches it. */
 export class Dust {
   mesh: THREE.Points; private m: THREE.ShaderMaterial;
   constructor(room: Room, n: number) {
-    const g = new THREE.BufferGeometry(), a = new Float32Array(n * 3); for (let i = 0; i < a.length; i++) a[i] = Math.random(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+    let g = specks.get(n); if (!g) { const a = new Float32Array(n * 3); for (let i = 0; i < a.length; i++) a[i] = Math.random(); specks.set(n, g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(a, 3))); }
     const w = [0, 1].map(i => room.windows[i] ?? { wall: 1, y0: 1, y1: 0, z0: 1, z1: 0 });
     this.m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -185,10 +186,13 @@ export class Dust {
   tick(t: number, eye: THREE.Vector3, height: number) { const u = this.m.uniforms; u.t.value = t; u.eye.value.copy(eye); u.px.value = height; }
 }
 
+let patch: THREE.Texture | undefined;
 /** Soft patch of darkness where a vehicle meets the surface. */
 export function contactShadow() {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d')!, im = x.createImageData(64, 128);
-  for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) { const u = Math.max(0, Math.abs(i - 31.5) / 32 - .42) / .58, v = Math.max(0, Math.abs(j - 63.5) / 64 - .55) / .45, k = Math.max(0, 1 - Math.hypot(u, v)); im.data[(j * 64 + i) * 4 + 3] = 255 * k * k * (3 - 2 * k); }
-  x.putImageData(im, 0, 0);
-  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#000', transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  if (!patch) {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d')!, im = x.createImageData(64, 128);
+    for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) { const u = Math.max(0, Math.abs(i - 31.5) / 32 - .42) / .58, v = Math.max(0, Math.abs(j - 63.5) / 64 - .55) / .45, k = Math.max(0, 1 - Math.hypot(u, v)); im.data[(j * 64 + i) * 4 + 3] = 255 * k * k * (3 - 2 * k); }
+    x.putImageData(im, 0, 0); patch = new THREE.CanvasTexture(c);
+  }
+  return new THREE.MeshBasicMaterial({ map: patch, color: '#000', transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 }

@@ -43,14 +43,14 @@ export const spec = (id: string) => SPECS.find(s => s.id === id)!;
 export function tuning(s: Spec) {
   const car = s.kind === 'car', paper = s.kind === 'paper';
   return {
-    top: car ? 36 + s.speed * .2 : paper ? 42 + s.speed * .4 : 45.6 + s.speed * .45,
+    top: car ? 36 + s.speed * .2 : paper ? 37.6 + s.speed * .27 : 40.1 + s.speed * .28,
     accel: 13 + s.accel * 2.1,
-    turn: car ? 1.35 + s.handling * .045 : paper ? 1.9 + s.handling * .03 : 2 + s.handling * .045,
+    turn: car ? 1.35 + s.handling * .045 : paper ? 2.74 + s.handling * .015 : 2.84 + s.handling * .012,
     /** Speed lost by running wide in a bend; good handling loses less. */ scrub: 2.4 - s.handling * .1,
-    boostTop: car ? 1.15 + s.boost * .009 : 1.24 + s.boost * .016,
+    boostTop: car ? 1.15 + s.boost * .009 : 1.155 + s.boost * .01,
     boostDrain: .5 - s.boost * .018,
-    /** Planes: how quickly it banks. */ roll: paper ? 5.2 + s.handling * .18 : 9 + s.handling * .3,
-    /** Paper planes: share of its spare speed lost to the air each second, speed gained from a hoop, and from a full gust. */ drag: .205 - s.speed * .003, lift: 4.6 + s.accel * .16, gust: 11 + s.boost * .6,
+    /** Planes: how quickly it banks. */ roll: paper ? 9 + s.handling * .15 : 11 + s.handling * .15,
+    /** Paper planes: share of its spare speed lost to the air each second, speed gained from a hoop, and from a full gust. */ drag: .53 - s.speed * .008, lift: 3 + s.accel * .12, gust: 8 + s.boost * .45,
   };
 }
 export type Tuning = ReturnType<typeof tuning>;

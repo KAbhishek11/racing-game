@@ -1,6 +1,6 @@
 import { Art, Ctx, burst, fill, plane, poly, random, serif, small } from '../art';
 import { C, INK, dots, lettering, rays } from '../kit';
-import { Layout, box, cyl, gate } from '../layout';
+import { Layout, box, cyl, gate, hoops } from '../layout';
 import { Path, PathDef } from '../path';
 import { Collider } from '../racers';
 
@@ -15,8 +15,12 @@ export const GAMES: PathDef = {
     [-101, 19, 48], [-104, 27, 64], [-90, 34, 76],
   ],
 };
-/** Hoops: x, y, z, radius. */
-const HOOPS: [number, number, number, number][] = [[36, 54, 64, 6.4], [122, 64, 24, 6.4], [78, 56, -78, 6], [26, 34, -47, 6], [-66, 34, -47, 6], [-121, 56, -10, 6.4], [-34, 81, 0, 6.4], [84, 52, -30, 6.4], [80, 22.5, -77, 6.4], [35, 16, -20, 6], [83.5, 19, 33, 6.4], [6, 13, 41, 5.6], [-68, 13, 40, 5.6], [-90, 34, 76, 6.2]];
+/** The hoops of a lap: x, y, z, radius, and how it sways. */
+const HOOPS: Parameters<typeof hoops>[1] = [
+  [35.6, 53.9, 64.4, 8.5], [121.3, 59.3, 38.2, 8.5], [120, 82.9, -36.6, 7.5], [-12.4, 37.2, -40.6, 8.5], [-110, 39.7, -34.9, 8.5],
+  [-72, 81.4, 11.9, 7.5], [18.4, 82.2, -6.8, 7.7], [99.5, 37.1, -50.3, 8.5, { by: [0, 4, 0], time: 7 }], [49.8, 22.6, -67.9, 7.5], [79.1, 17.9, 29.5, 8.3],
+  [-52.1, 13.9, 32.1, 8.2], [-54, 33.8, 85.1, 7.5],
+];
 export const ROOM = { x: 150, y: 95, z: 95 };
 export const RIM = { x: 75.5, y: 56, z: -77, r: 13.2 };
 export const ARCH = { x: 35, z: -20 };
@@ -46,11 +50,10 @@ export function layout(): Layout {
   for (const x of [-46, -2]) c.push(cyl(x, 40, 8.5, 66, 75));
   c.push(cyl(44, 24, 9, 74, 92));
 
-  const hoops = HOOPS.map(([x, y, z, r]) => gate(path, x, y, z, r, x === -34 ? { sway: { by: [0, 0, 5], time: 5 } } : x === 122 ? { sway: { by: [0, 5, 0], time: 6 } } : {}));
-  hoops.push(gate(path, 98, 56, 66, 5.6, { gold: [-9, -5] }), gate(path, -112, 69, 9, 5.6, { gold: [-8, 6] }), gate(path, 57, 65, -18, 5.6, { gold: [-9, 5] }));
+  const gates = [...hoops(path, HOOPS), gate(path, 98, 56, 66, 5.6, { gold: [-9, -5] }), gate(path, -112, 69, 9, 5.6, { gold: [-8, 6] }), gate(path, 57, 65, -18, 5.6, { gold: [-9, 5] })];
   return { id: 'games', sun: [1, .36, .2], windows: [{ wall: 150, y0: 25, y1: 84, z0: -42, z1: 42 }],
     world: {
-      kind: 'plane', path, laps: 3, colliders: c, gates: hoops.sort((a, b) => a.s - b.s),
+      kind: 'plane', path, laps: 3, colliders: c, gates: gates.sort((a, b) => a.s - b.s),
       movers: [
         { id: 'disco', r: 0, h: 0, move: { k: 'spin', at: [44, 74, 24], time: 9 } },
         { id: 'blades', r: 0, h: 0, move: { k: 'spin', at: [-121, 5.5, -14], time: .7 } },

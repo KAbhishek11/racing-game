@@ -7,7 +7,7 @@ import { type Kind, Spec, flies, vehiclesFor } from './specs';
 
 export type Player = PlayerCar | PlayerPlane;
 export const makePlayer = (s: Spec, w: World): Player => flies(w.kind) ? new PlayerPlane(s, w, true) : new PlayerCar(s, w, true);
-export const makeRival = (s: Spec, w: World, skill: number, lane: number): Racer => flies(w.kind) ? new AiPlane(s, w, skill, lane) : new AiCar(s, w, skill, lane);
+export const makeRival = (s: Spec, w: World, skill: number, lane: number, waits = false): Racer => flies(w.kind) ? new AiPlane(s, w, skill, lane, waits) : new AiCar(s, w, skill, lane);
 export const bumpRacers = (racers: Racer[], onBump: (strength: number) => void) => (flies(racers[0].world.kind) ? bumpPlanes : bumpCars)(racers, onBump);
 
 /** How much a rival's lap time changes, in percent, for each point of speed, acceleration and handling above 7. Measured with `FAIR=1 npx vitest run test/vehicles.test.ts`. */
@@ -17,7 +17,7 @@ const even = (s: Spec) => { const [a, b, c] = PACE[s.kind]; return 1 + (a * (s.s
 
 /** Player first, lined up at the back of the grid. When a race carries on in a new vehicle, each starts `behind` units back at speed v. `harder` is added to every rival's skill. */
 export function makeField(mine: Spec, rivals: Spec[], w: World, behind?: number[], v = 24, harder = 0) {
-  const g = flies(w.kind) ? PLANE_GRID : CAR_GRID, player = makePlayer(mine, w), racers: Racer[] = [player, ...rivals.map((s, i) => makeRival(s, w, (g.skills[i] + harder) * even(s), g.lanes[i]))];
+  const g = flies(w.kind) ? PLANE_GRID : CAR_GRID, player = makePlayer(mine, w), racers: Racer[] = [player, ...rivals.map((s, i) => makeRival(s, w, (g.skills[i] + harder) * even(s), g.lanes[i], i === 2))];
   racers.forEach((r, i) => {
     const slot = i ? i - 1 : 3; r.progress = behind ? -2 - behind[i] : -5 - slot * g.slot; r.lateral = (slot % 2 ? 1 : -1) * g.side;
     if (r instanceof PlayerCar) r.safe = r.progress; if (r instanceof PlayerPlane) r.place(r.progress, r.lateral); else r.update(1e-5, 0, noControls(), r.progress);

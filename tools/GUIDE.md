@@ -30,15 +30,31 @@ Game is x, y up, z. Blender helpers take game coordinates (`put(..., x=, y=, z=,
 Aim for a race of 80-110 seconds: car laps 850-1200 long at about 37 per second; planes about 50 per second, laps 900-1300.
 
 ## Flying numbers (settled)
-| | Engine plane | Paper plane |
+| | Toy plane | Paper plane |
 |---|---|---|
-| Race speed: test pilot / a person (estimate) | 52-56 / 45-50 | 49-52 / 43-47 |
-| Turn radius, full stick: normal / tight turn held | 21-24 / 10.5-12.5 | 20-22 / 11-12, and the speed lost is not given back |
-| Sink, nose level | none | about 1/s at 44+, 2.3/s at 33, 4.6/s at 22 |
+| Speed of the starters / with boost | 41.5-43 / 50-53 | 36-37 gliding, 39-40 at best / 49-50 |
+| Turn radius, stick held .4 s / tight turn held | 14-15 / 9.3-9.8 | 14-15 / 9.4-9.9 |
+| Half the full turn after / still turns after letting go | .13-.15 s / 4 degrees | .15-.17 s / 4 degrees |
+| Tap of .1 s | 5 degrees, 1.8 aside | 4 degrees, 1.6 aside |
+| Sink, nose level | none | .6-.7/s |
 
-- Bends: 20 or more to flow, 14-18 where the tight turn is meant to be needed, never under 14. Paper prefers 18 or more, and about 25 of straight before a hoop that follows a bend.
-- Updraught on paper (push y, steady): 2-2.5 holds height, 5 climbs 3/s, 9 climbs 7/s, 14 climbs 11/s. A pulsing wind averages half, so double it. Engine planes feel about a third of any wind.
-- Aim for 70-95 s for the test pilot in paper races. Engine planes: 3 laps, never more, 65-85 s for the test pilot, so a lap of 1200-1450 with something new round every corner. A longer lap beats another lap.
+- The plane never steers by itself. A turn the player already makes may be up to 1.3 times stronger if it leads to the next hoop; nothing at rest, nothing against the stick (`test/flying.test.ts`).
+- Hoops: radius 7.5-8.5, 100 apart or more, better 110-150, 9-12 a lap, the next one on the screen soon after the last. Over 70 degrees from hoop to hoop only as one bend, with 25 of straight before the next hoop and no wall within 45 behind it. `gate()` takes `off` and `face`, `hoops()` takes places in clear air; at most 8 off the course line, or rivals and the drawn road cannot follow.
+- `EASE=1 npx vitest run test/ease.test.ts` flies every course with people who know only what the screen shows, `BALANCE=1 npx vitest run test/balance_planes.test.ts test/balance_papers.test.ts` races them against the rivals. A new course line should not double back within 40-50 units: that is where people still bump into things.
+
+## Standing on the ground
+Cars are steered along a smooth line, but the road that is modelled has books, seams and cloth on it. What is drawn is put right afterwards; the physics knows nothing of it.
+- **Cars**: `src/ground.ts` looks once at every solid face near the road and keeps its height over the line. `Model.stand()` then moves and tips the car so that each wheel rests on it, gives the springs a little play, and lifts the car if its underside would touch. In a jump it only keeps the car from sinking in. The shadow is laid over the same heights.
+- **Planes** fly as a ball 1.05 in radius, narrower than their wings. Near a collider, a mover or a wall `src/berth.ts` draws them up to 2 units aside. That is for looks only: it must never make up for a course that leaves no room.
+
+| A new room has to | A new vehicle has to |
+|---|---|
+| keep the road between .7 under and 1.2 over its line; anything higher is not seen as ground | have its wheels in nodes `wheel_f…` and `wheel_r…`, standing at height 0 |
+| have a real face wherever a wheel can go, and nothing low hanging over the road | have nothing but wheels below its underside, and room in the arches for turned wheels |
+| use a collider as large as the thing you see, or wings go through it | face -z, its middle at the origin, so that its width is measured right |
+| name a mover's model after the mover's id; movers are never ground | be about as wide as the others: 2 units aside is all a wing gets |
+
+Check it with `node tools/clip_run.mjs garage kitchen` (every vehicle on its stand, all the way round), `covers` or `races`; no name does everything. It prints a table with the worst places and ends with code 1 if something is wrong; `BASE=http://localhost:<port>/` picks another server. Wheels pass from .06 in to .15 over the road, and nothing may touch a plane; `cuts` counts edges that pass through something, for cars only above the road. A few bad looks in a car race are normal: a wheel over the lip of a jump, or on a crumb. Look at a bad place yourself with `tools/screen.mjs` before changing anything. `npx vitest run test/ground.test.ts test/berth.test.ts` checks the rules themselves without a browser.
 
 ## Commands (from the worktree root)
 - `npx tsc --noEmit` and `npx vitest run test/races/<id>.test.ts` (never the whole suite in a loop; ten people share this Mac)

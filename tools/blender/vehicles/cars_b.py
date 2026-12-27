@@ -46,7 +46,7 @@ def wheel(v, r, w, rows, hub):
     """One wheel round WHEEL_AT; rows are (profile in shares of radius and half width, material, seg)."""
     v.rr, v.wr, v.hub = r, w, hub
     with v.on("wheel"):
-        for prof, mat, seg in rows: v.lathe(tuple(WHEEL_AT), "x", [(a * r, b * w / 2) for a, b in prof], mat, seg=seg, ends=False)
+        for prof, mat, seg in rows: v.lathe(tuple(WHEEL_AT), "x", [(a * r, b * w / 2) for a, b in prof], mat, seg=seg, ends=False, wound=prof[0][0] == 0)     # a row that starts at the axle is the inner side
 
 
 # ---------------------------------------------------------------- cars
@@ -60,7 +60,7 @@ def tinrocket():
         x, _, z = skin(y, 0, .012); v.box((x, y, z + .035), (.018, .1, .075), TINCREAM, mirror=True, bev=.006)
     rivets(v, [skin(y, a, .002) for y in (1.02, .52, -.62) for a in (-22, 24)])
     # radiator with a brass surround, starting handle, lamps
-    v.lathe((0, 1.665, .42), "y", [(.17, -.05), (.19, -.02), (.185, .03), (.15, .055), (.13, .03)], KEY, seg=22, ends=False); v.lathe((0, 1.66, .42), "y", [(.14, .02), (0, .035)], GUN, seg=16)
+    v.lathe((0, 1.665, .42), "y", [(.17, -.05), (.19, -.02), (.185, .03), (.15, .055), (.13, .015)], KEY, seg=22, ends=False); v.lathe((0, 1.66, .42), "y", [(.14, .02), (0, .035)], GUN, seg=16)
     for i in range(-3, 4): v.box((i * .038, 1.695, .42), (.01, .012, 2 * math.sqrt(max(0, .135 ** 2 - (i * .038) ** 2))), CHROME, bev=0)
     v.lathe((.29, 1.42, .55), "y", [(0, -.13), (.05, -.1), (.075, -.02), (.08, .03), (.07, .045), (.062, .03), (0, .015)], KEY, seg=16, mirror=True)
     with v.on("glow"): v.lathe((.29, 1.44, .55), "y", [(.056, .012), (0, .03)], STEEL, seg=12, mirror=True, ends=False)
@@ -90,11 +90,11 @@ def tinrocket():
     # axles and mudguards
     v.slab([(-.3, -1.3), (.3, -1.3), (.38, 1.2), (-.38, 1.2)], .15, .2, STEEL)
     for y, x, z in ((.92, .74, .32), (-.80, .78, .39)): v.rod((0, y, z), "x", .035, x * 2 - .1, STEEL, seg=10); v.lathe((x - .2, y, z), "x", [(.07, -.1), (.07, 0), (.045, .02)], KEY, seg=12, mirror=True)
-    arch(v, .75, .92, .345, .32, .33, 24, 158, TINCREAM, 11); arch(v, .79, -.80, .425, .39, .40, 14, 170, TINCREAM, 13)
-    band(v, .75, .92, .399, .32, .11, 25, 157, TIN, 11); band(v, .79, -.80, .479, .39, .14, 15, 169, TIN, 13)
-    for y, z, R, x in ((.92, .32, .36, .75), (-.8, .39, .44, .79)):
+    arch(v, .75, .92, .37, .37, .33, 24, 158, TINCREAM, 11); arch(v, .79, -.80, .45, .44, .40, 14, 170, TINCREAM, 13)
+    band(v, .75, .92, .424, .37, .11, 25, 157, TIN, 11); band(v, .79, -.80, .504, .44, .14, 15, 169, TIN, 13)
+    for y, z, R, x in ((.92, .37, .385, .75), (-.8, .44, .465, .79)):
         for a in (60, 125): v.pipe([(x - .1, y + math.cos(math.radians(a)) * R, z + math.sin(math.radians(a)) * R), (.4, y + math.cos(math.radians(a)) * .2, z + .16)], .016, KEY, seg=6, mirror=True)
-    wheel(v, .39, .34, [([(.70, -.8), (.84, -.98), (.95, -.75), (1, -.35), (1, .35), (.95, .75), (.84, .98), (.70, .8)], ("tyre",) + RUBBER, 32), ([(.72, -.8), (.72, .82), (.66, .9), (.62, .6)], KEY, 28), ([(.62, .6), (.45, .72), (.42, .74)], TINCREAM, 28), ([(.42, .74), (.2, .92), (.17, .94)], TIN, 24), ([(.17, .94), (.15, 1.08), (.06, 1.16), (0, 1.16)], KEY, 14), ([(.7, -.7), (0, -.55)], GUN, 14)], TINCREAM)
+    wheel(v, .39, .34, [([(.70, -.8), (.84, -.98), (.95, -.75), (1, -.35), (1, .35), (.95, .75), (.84, .98), (.70, .8)], ("tyre",) + RUBBER, 32), ([(.72, -.8), (.72, .82), (.66, .9), (.62, .6)], KEY, 28), ([(.62, .6), (.45, .72), (.42, .74)], TINCREAM, 28), ([(.42, .74), (.2, .92), (.17, .94)], TIN, 24), ([(.17, .94), (.15, 1.08), (.06, 1.16), (0, 1.16)], KEY, 14), ([(0, -.55), (.73, -.7)], GUN, 14)], TINCREAM)
     v.nodes += [("fl", (-.75, .92, .32), True, (.8, .82, .82)), ("fr", (.75, .92, .32), False, (.8, .82, .82)), ("rl", (-.79, -.80, .39), True, (1, 1, 1)), ("rr", (.79, -.80, .39), False, (1, 1, 1))]
     # print: a cream nose arrow and spine, flashes along the flanks, number roundels
     C, R, K, B = "#f0e2c0", "#c42a17", "#1d1a1c", "#1c3f7a"
@@ -155,7 +155,7 @@ def nightowl():
             x0 = .02 + j * .17 * k; L = (1.24 - j * .19) * k; W = .19 * k; v.slab([(x0, .02 - j * .06), (x0 + W * .9, -.05 - j * .08), (x0 + W * 1.25 + j * .02, -L * .55), (x0 + W * 1.1 + j * .05, -L * .9), (x0 + W * .75 + j * .06, -L), (x0 + W * .2 + j * .04, -L * .9)], z + j * -.012, z + .03 + j * -.012, c, m=w, mirror=True, bev=.007)
     v.bolts([(.1, -.12, .09), (.24, -.2, .08)], m=w, r=.02)
     # jets
-    v.pipe([(.2, -.1, .4), (.4, -.34, .36), (.46, -.7, .4), (.46, -.95, .42)], .06, STEEL, seg=10, sub=4, mirror=True); v.clamp((.46, -.8, .41), "y", .062); v.nozzle((.46, -1.12, .42), .125, .34)
+    v.pipe([(.2, -.1, .4), (.4, -.34, .36), (.46, -.7, .4), (.46, -.95, .42)], .06, STEEL, seg=10, sub=4, mirror=True); v.clamp((.46, -.8, .41), "y", .062); v.nozzle((.46, -1.12, .42), .125, .34); v.lathe((.46, -.955, .42), "y", [(.09, 0), (.055, .025)], STEEL, seg=14, mirror=True, ends=False, wound=True)
     v.slab([(-.42, .47), (-1.0, .56), (-1.08, .64), (-.42, .62)], .44, .47, CARBON, plane="yz", mirror=True)
     v.text("top", "HOOT", (0, -1.02), .088, "#d6ff3a")
     wheel(v, R, .46, [([(.72, -.86), (.80, -1), (.90, -.92), (.97, -.62), (1, -.2), (1, .2), (.97, .62), (.90, .92), (.80, 1), (.72, .86)], ("tyre",) + RUBBER, 40), ([(.735, .84), (.70, .92), (.66, .8), (.65, .3), (.65, -.3), (.66, -.8), (.70, -.92), (.735, -.84)], STEEL, 36)], LIME)
@@ -171,7 +171,7 @@ def nightowl():
 def sundae():
     """An ice cream van that somebody lowered, widened and fitted with a jet."""
     v = Vehicle("sundae", 33); v.glow = "#ff6fb5"
-    hull = tube(v, [(1.52, .34, .36, .10), (1.44, .48, .37, .17), (1.2, .57, .39, .225), (.6, .61, .40, .245), (-.4, .62, .41, .25), (-1.1, .6, .42, .24), (-1.28, .52, .42, .19)], STRAW, seg=24, sub=2, fat=3.6)
+    hull = tube(v, [(1.52, .34, .36, .10), (1.44, .48, .37, .17), (1.2, .53, .39, .225), (.86, .53, .395, .235), (.45, .56, .40, .245), (.1, .61, .405, .248), (-.4, .62, .41, .25), (-1.1, .6, .42, .24), (-1.28, .52, .42, .19)], STRAW, seg=24, sub=2, fat=3.6)
     # cab, then the shop behind it
     v.cockpit([(1.30, .42, .50, .58, .9, 1), (1.0, .50, .54, .98, .82, 1), (.22, .52, .56, 1.06, .82, 1)], VANILLA, (.98, .24), MINT, .3, 1.25)
     tube(v, [(.28, .50, .78, .28), (.2, .555, .78, .31), (-.4, .57, .78, .32), (-1.02, .555, .78, .31), (-1.14, .49, .78, .26)], MINT, seg=24, sub=2, fat=5)
@@ -181,18 +181,18 @@ def sundae():
     for i, (w, d) in enumerate(((.13, .10), (.11, .2), (.14, .07), (.1, .15), (.14, .24), (.12, .09), (.13, .18), (.12, .06), (.1, .13), (.13, .1))): y = drip[-1][0]; drip += [(y - .012, 1.03 - d * .8), (y - w * .3, 1.03 - d), (y - w * .7, 1.03 - d), (y - w + .012, 1.03 - d * .8), (y - w, 1.03)]
     v.slab(drip[:-1] + [(drip[-1][0], 1.08)], .565, .598, STRAW, plane="yz", mirror=True, bev=0)
     # hatches with a counter, striped awnings
-    v.box((.572, -.40, .69), (.03, .74, .26), PLASTIC, mirror=True, bev=.01); v.box((.60, -.40, .565), (.13, .82, .03), CHROME, mirror=True, bev=.01)
-    for i, c in enumerate((STRAW, VANILLA, MINT)): v.lathe((.615, -.2 - i * .19, .58), "z", [(.022, 0), (.04, .075), (0, .075)], WAFER, seg=6, mirror=True); v.lathe((.615, -.2 - i * .19, .665), "z", [(.042, -.01), (.042, .005), (.03, .035), (0, .045)], c, seg=8, mirror=True, ends=False)
+    v.box((.572, -.04, .69), (.03, .46, .26), PLASTIC, mirror=True, bev=.01); v.box((.60, -.035, .565), (.13, .5, .03), CHROME, mirror=True, bev=.01)
+    for i, c in enumerate((STRAW, VANILLA, MINT)): v.lathe((.615, .11 - i * .145, .58), "z", [(.022, 0), (.04, .075), (0, .075)], WAFER, seg=6, mirror=True); v.lathe((.615, .11 - i * .145, .665), "z", [(.042, -.01), (.042, .005), (.03, .035), (0, .045)], c, seg=8, mirror=True, ends=False)
     m = at(.585, 0, .87) @ rot("Y", 24)
-    for i in range(7):
-        y = -.78 + i * .13; c = VANILLA if i % 2 else STRAW; v.box((.15, y, 0), (.32, .13, .022), c, m=m, mirror=True, bev=0); v.lathe((.31, y, -.012), "x", [(.064, -.008), (.064, .008)], c, seg=8, m=m, mirror=True)
+    for i in range(4):      # between the mudguards
+        y = -.235 + i * .13; c = VANILLA if i % 2 else STRAW; v.box((.15, y, 0), (.32, .13, .022), c, m=m, mirror=True, bev=0); v.lathe((.31, y, -.012), "x", [(.064, -.008), (.064, .008)], c, seg=8, m=m, mirror=True)
     # the giant cone
     c = at(0, -.42, 1.09) @ rot("X", 12) @ Matrix.Scale(.9, 4)
     v.lathe((0, 0, 0), "z", [(.21, .0), (.215, .05), (.17, .08), (.15, .05)], CHROME, seg=20, m=c); v.lathe((0, 0, 0), "z", [(.13, .02), (.225, .27), (.25, .27), (.255, .34), (.23, .35)], WAFER, seg=20, m=c)
     for i in range(10):
         for s in (-1, 1): a = i / 10 * 2 * math.pi; v.pipe([(math.cos(a + s * t * .62) * (.133 + t * .095), math.sin(a + s * t * .62) * (.133 + t * .095), .03 + t * .235) for t in (0, .5, 1)], .011, ("#a86a2c", .7, 0, 0), seg=3, sub=1, m=c)
     prof = [(.25, .33), (.30, .37), (.315, .43), (.29, .49), (.24, .51), (.25, .55), (.235, .61), (.18, .64), (.185, .675), (.165, .72), (.10, .745), (0, .76)]; v.lathe((0, 0, 0), "z", prof, ICECREAM, seg=20, m=c)
-    v.lathe((0, 0, 0), "z", [(.21, .625), (.255, .615), (.255, .60), (.20, .66), (.205, .69), (.18, .735), (.11, .762), (0, .775)], SAUCE, seg=18, m=c)
+    v.lathe((0, 0, 0), "z", [(.21, .625), (.255, .60), (.255, .615), (.20, .66), (.205, .69), (.18, .735), (.11, .762), (0, .775)], SAUCE, seg=18, m=c)
     for i in range(7): q = i / 7 * 2 * math.pi + .3; L = (.08, .15, .05, .12, .17, .07, .11)[i]; v.pipe([(math.cos(q) * .245, math.sin(q) * .245, .615), (math.cos(q) * .268, math.sin(q) * .268, .575), (math.cos(q) * .275, math.sin(q) * .275, .575 - L * .5), (math.cos(q) * .318, math.sin(q) * .318, .545 - L)], .024, SAUCE, seg=5, sub=2, m=c)
     v.lathe((0, 0, .835), "z", [(0, -.085), (.06, -.065), (.092, 0), (.07, .06), (.025, .078), (0, .066)], CHERRY, seg=14, m=c); v.pipe([(0, 0, .9), (.02, -.02, .98), (.08, -.05, 1.04)], .01, ("#4c5a22", .6, 0, 0), seg=6, sub=3, m=c)
     v.box((.14, -.1, .74), (.09, .035, .34), WAFER, r=("Y", 24), m=c, bev=.01); v.pipe([(-.12, -.06, .68), (-.2, -.1, .98)], .03, STRAW, seg=8, m=c)
@@ -205,15 +205,15 @@ def sundae():
     with v.on("glow"): v.lathe((.34, 1.45, .49), "y", [(.114, .045), (.07, .07), (0, .08)], STEEL, seg=16, mirror=True, ends=False)
     v.pipe([(.60, 1.24, .24), (.5, 1.52, .22), (.2, 1.62, .21), (0, 1.63, .21)], .036, CHROME, seg=8, sub=3, mirror=True)
     for z in (.31, .36, .41): v.box((0, 1.525, z), (.28 + (z - .31), .03, .02), CHROME, bev=.006)
-    v.box((.62, .92, .66), (.05, .04, .1), STRAW, mirror=True, bev=.015); v.pipe([(.46, .88, .6), (.6, .9, .64)], .012, STEEL, seg=6, mirror=True)
+    v.box((.61, .92, .93), (.05, .04, .1), STRAW, mirror=True, bev=.015); v.pipe([(.44, .88, .84), (.59, .9, .91)], .012, STEEL, seg=6, mirror=True)
     # back: jet, lollipop lamps, chrome strip, boost bottles
     v.nozzle((0, -1.36, .43), .2, .34, mirror=False); v.lathe((.40, -1.26, .38), "-y", [(.07, 0), (.075, .1), (.1, .12), (.1, .17), (.082, .17), (.07, .05), (0, .05)], COPPER, seg=14, mirror=True)
     v.lathe((.36, -1.12, .77), "-y", [(.12, 0), (.125, .04), (.105, .06), (.095, .05)], VANILLA, seg=18, mirror=True, ends=False)
     with v.on("glow"): v.lathe((.36, -1.12, .77), "-y", [(.096, .05), (.05, .068), (0, .075)], STEEL, seg=16, mirror=True, ends=False)
     v.box((0, -1.17, .75), (.34, .03, .2), CHROME, bev=.012); v.box((0, -1.187, .75), (.3, .012, .165), SAUCE, bev=.004)
     for i, k in enumerate((STRAW, VANILLA, MINT)): v.lathe(((i - 1) * .09, -1.19, .77), "-y", [(.036, 0), (.03, .014), (0, .02)], k, seg=12); v.slab([((i - 1) * .09 - .03, -.755), ((i - 1) * .09 + .03, -.755), ((i - 1) * .09, -.69)], 1.19, 1.202, WAFER, m=rot("X", 90) @ Matrix.Diagonal((1, -1, 1, 1)), bev=0)
-    arch(v, .79, .86, .375, .33, .34, 14, 160, MINT, 11); arch(v, .80, -.78, .42, .37, .38, 12, 170, MINT, 12); band(v, .79, .86, .429, .33, .09, 15, 159, VANILLA, 11); band(v, .80, -.78, .474, .37, .1, 13, 169, VANILLA, 12)
-    v.slab([(-.58, -1.1), (.58, -1.1), (.62, .5), (.55, 1.4), (-.55, 1.4), (-.62, .5)], .10, .15, CARBON); v.pipe([hull(y, -8, .008) for y in (1.36, 1.1, .6, .1, -.4, -.9, -1.2)], .016, CHROME, seg=6, sub=2, mirror=True)
+    arch(v, .765, .86, .415, .35, .39, 14, 160, MINT, 11); arch(v, .80, -.78, .45, .395, .38, 12, 170, MINT, 12); band(v, .765, .86, .469, .35, .09, 15, 159, VANILLA, 11); band(v, .80, -.78, .504, .395, .1, 13, 169, VANILLA, 12)
+    v.slab([(-.58, -1.1), (.58, -1.1), (.6, .2), (.52, .48), (.52, 1.4), (-.52, 1.4), (-.52, .48), (-.6, .2)], .10, .15, CARBON); v.pipe([hull(y, -8, .008) for y in (1.36, 1.1, .6, .1, -.4, -.9, -1.2)], .016, CHROME, seg=6, sub=2, mirror=True)
     with v.on("unseen"): v.wheels(.81, .86, .33, .30, .83, -.78, .37, .34, STRAW, body=.5, spokes=5, spring=MINT)      # its springs would hide behind the mudguards, so only the wheels are kept
     for y, z in ((.86, .33), (-.78, .37)):
         v.rod((0, y, z), "x", .04, 1.36, STEEL, seg=8, bev=0); v.lathe((.63, y, z), "x", [(.15, 0), (.15, .04), (.08, .05)], GUN, seg=12, mirror=True)

@@ -1,6 +1,6 @@
 import { Art, age, burst, fill, grain, oval, poly, random, serif } from '../art';
 import { C, dots, lettering, rays } from '../kit';
-import { Layout, box, cyl, gate } from '../layout';
+import { Layout, box, cyl, gate, hoops } from '../layout';
 import { Path, PathDef } from '../path';
 import { Collider, Mover, Wind } from '../racers';
 
@@ -21,9 +21,11 @@ export const GARDEN: PathDef = {
     [37, 43, 28], [9, 36, 36], [-19, 27, 39], [-50, 20.5, 28], [-80, 22, 17], [-105, 28, 26], [-113, 30, 49], [-98, 31, 71],
   ],
 };
-const HOOPS: [number, number, number, number][] = [
-  [-22, 25, 80, 6.3], [62, 22, 77, 6], [107, 31.5, 38, 5.8], [101, 31, -52, 6], [29, 20, -83, 5.8], [-37, 18, -79, 5.8], [-112, 34, -57, 6], [-60, 52, -57, 6], [-112, 65, -57, 5.8],
-  [-37, 70.5, -17, 6], [63, 64, -28, 5.8], [100, 58, 0, 6], [22, 39.5, 32, 6], [-54, 20.5, 26, 5.6],
+/** The hoops of a lap: x, y, z, radius, and how it sways. */
+const HOOPS: Parameters<typeof hoops>[1] = [
+  [-20.2, 27.6, 83.9, 8.5], [53.4, 21.5, 78.9, 8.5], [104.8, 33.3, -17.3, 8.5, { by: [0, 4, 0], time: 7 }], [46.2, 21.1, -79.8, 7.9], [-80, 25.1, -84.8, 7.5],
+  [-89.4, 43, -27, 7.5], [-57, 53.4, -66.5, 7.8], [-107.9, 59.9, -55.8, 8.5], [-25, 63.1, -17.9, 8.5], [93.5, 59.4, -28.6, 7.8],
+  [62.5, 43.3, 36.8, 8.3], [-97.7, 23.5, 21.3, 8.1],
 ];
 
 export function layout(): Layout {
@@ -54,9 +56,9 @@ export function layout(): Layout {
   c.push(cyl(63, -28, 1.2, 88, H + 2), cyl(63, -28, 5, 84, 89));
 
   const gates = [
-    ...HOOPS.map(([x, y, z, r], i) => gate(path, x, y, z, r, i === 11 ? { sway: { by: [0, 5, 0], time: 4.4 } } : i === 3 ? { sway: { by: [5, 0, 0], time: 5.5 } } : {})),
-    gate(path, 62, 22, 77, 5.6, { gold: [0, 24.5] }),      // up through the pot shelf instead of over the worktop
-    gate(path, -8, 18, -83, 5.6, { gold: [-24, -1] }),     // skimming the fountain
+    ...hoops(path, HOOPS),
+    gate(path, 80, 24, 74, 5.6, { gold: [10, 14] }),       // steep up from the worktop, on the outside of the bend
+    gate(path, -8, 18, -83, 5.6, { gold: [-24, 3] }),     // skimming the fountain
     gate(path, 9, 71, -28, 5.6, { gold: [0, -17] }),       // under the baskets
   ].sort((a, b) => a.s - b.s);
   const movers: Mover[] = [

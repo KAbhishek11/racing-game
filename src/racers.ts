@@ -23,6 +23,7 @@ export interface Gate {
 export interface Mover {
   id: string;
   /** Solid upright cylinder round `tip` (in the model's own space); r 0 is only for show. */ r: number; h: number; tip?: [number, number, number];
+  /** For cars: reaches this much further than r to the front and the back. */ long?: number;
   /** Turn about the vertical, before any movement. */ yaw?: number; /** Head start in turns, 0..1. */ phase?: number;
   move:
     | { k: 'still'; at: [number, number, number] }
@@ -64,6 +65,7 @@ export abstract class Racer {
   pos = V(); quat = new THREE.Quaternion(); v = 0;
   /** Distance raced since the start line; negative on the grid. */
   progress = 0; lateral = 0;
+  /** The same, without the smoothing that `progress` has for a plane that cut a bend: what places and laps are judged by. */ get reached() { return this.progress; }
   tune: Tuning; boosting = false; padTime = 0; drifting = 0; steerView = 0;
   finish = 0; lap = 0; /** Race time at which this vehicle set off; later than 0 only on a second leg. */ start = 0; lapTimes: number[] = [];
   /** Sideways speed along the road; rivals use it to guess where a car is heading. */ slide = 0;
@@ -78,14 +80,16 @@ export abstract class Racer {
 
   protected countLaps(time: number) {
     const L = this.world.path.length; this.step = time - this.now; this.now = time;
-    while (!this.finish && this.progress >= (this.lap + 1) * L) {
+    while (!this.finish && this.reached >= (this.lap + 1) * L) {
       this.lap++;
       this.lapTimes.push(time - this.start - this.lapTimes.reduce((a, b) => a + b, 0));
       if (this.lap >= this.world.laps) this.finish = time;
       this.onEvent('lap');
     }
   }
+  /** How far it is rolled on purpose. */ lean = 0;
   protected orient(tan: THREE.Vector3, up: THREE.Vector3, right: THREE.Vector3, yaw: number, roll: number, pitch = 0) {
+    this.lean = roll;
     basis.makeBasis(right, up, V().copy(tan).negate());
     this.quat.setFromRotationMatrix(basis).multiply(q1.setFromEuler(e1.set(pitch, -yaw, -roll, 'YXZ')));
   }

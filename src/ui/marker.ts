@@ -1,5 +1,6 @@
 import './marker.css';
 import * as THREE from 'three';
+import { heading, passes } from '../airway';
 import { clamp, damp } from '../path';
 import type { PlayerPlane } from '../plane';
 import { gatePos } from '../racers';
@@ -21,34 +22,37 @@ export function spot(at: THREE.Vector3, r: number, camera: THREE.PerspectiveCame
   const o = track(w, h, thumbs), a = Math.atan2(y, x); return { seen: false, x: o.x + Math.cos(a) * o.rx, y: o.y + Math.sin(a) * o.ry, size: 0, turn: a };
 }
 
-const at = new THREE.Vector3(), SMALL = 15;
-/** Frames the next hoop, through whatever is in the way, and points to it when it is off the screen. */
+const at = new THREE.Vector3(), aim = new THREE.Vector3(), moves = new THREE.Vector3(), SMALL = 15;
+/** Frames the next hoop, through whatever is in the way, and points to it when it is off the screen. A small soft ring ahead of the plane shows where it is heading; once that lies in the hoop, both turn green and close in. */
 export class Marker {
-  private root = document.createElement('div'); private frame: HTMLElement; private corners: HTMLElement[]; private arrow: HTMLElement; private label: HTMLElement; private last = new Map<string, string>();
-  private gate = -1; private pop = 0; private seen = false; private show = 0; private lost = 0;
+  private root = document.createElement('div'); private frame: HTMLElement; private corners: HTMLElement[]; private arrow: HTMLElement; private dot: HTMLElement; private last = new Map<string, string>();
+  private gate = -1; private pop = 0; private seen = false; private show = 0; private lost = 0; private good = false; private close = 0; private aimed = 0;
   constructor(hud: HTMLElement, private thumbs: boolean) {
     this.root.className = 'mark'; this.root.dataset.bleed = ''; this.root.setAttribute('aria-hidden', 'true');
-    this.root.innerHTML = '<div class="m-at"><i></i><i></i><i></i><i></i><b></b></div><div class="m-to"><svg viewBox="0 0 48 48"><path d="M15 7l19 17-19 17"/></svg></div>';
-    this.frame = this.root.querySelector('.m-at')!; this.corners = [...this.frame.querySelectorAll('i')]; this.label = this.frame.querySelector('b')!; this.arrow = this.root.querySelector('.m-to')!; hud.prepend(this.root);
+    this.root.innerHTML = '<div class="m-at"><i></i><i></i><i></i><i></i></div><div class="m-aim"><i></i></div><div class="m-to"><svg viewBox="0 0 48 48"><path d="M15 7l19 17-19 17"/></svg></div>';
+    this.frame = this.root.querySelector('.m-at')!; this.corners = [...this.frame.querySelectorAll('i')]; this.dot = this.root.querySelector('.m-aim')!; this.arrow = this.root.querySelector('.m-to')!; hud.prepend(this.root);
   }
   private put(k: string, v: string, f: (v: string) => void) { if (this.last.get(k) !== v) { this.last.set(k, v); f(v); } }
 
   tick(dt: number, p: PlayerPlane, camera: THREE.PerspectiveCamera, time: number) {
     const w = p.world, n = w.gates.length; if (!n || p.finish) { this.put('on', 'none', v => { this.root.style.display = v; }); return; }
     this.put('on', 'block', v => { this.root.style.display = v; });
-    if (p.nextGate !== this.gate) { this.gate = p.nextGate; this.pop = calm() ? 0 : 1; this.show = 0; }
+    if (p.nextGate !== this.gate) { this.gate = p.nextGate; this.pop = calm() ? 0 : 1; this.show = this.aimed = 0; this.good = false; }
     const g = w.gates[p.nextGate % n], W = innerWidth, H = innerHeight; gatePos(g, time, at); camera.updateMatrixWorld();
-    const far = at.distanceTo(p.pos), s = spot(at, g.r, camera, W, H, this.thumbs, this.seen);
+    const far = at.distanceTo(p.pos), s = spot(at, g.r, camera, W, H, this.thumbs, this.seen), miss = passes(p, g, time, moves);
+    this.good = miss < g.r * (this.good ? 1 : .85); this.close += ((this.good ? 1 : 0) - this.close) * damp(12, dt); this.put('good', String(this.good), v => { this.root.classList.toggle('good', v === 'true'); });
     this.lost = s.seen ? 0 : this.lost + dt; this.seen = s.seen; this.pop = Math.max(0, this.pop - dt * 4);
     const near = clamp((far - 14) / 22, 0, 1), pointing = !s.seen && this.lost > .12 && far > 12; this.show += ((s.seen ? near : pointing ? 1 : 0) - this.show) * damp(12, dt);
 
     this.put('a', (s.seen ? this.show : 0).toFixed(2), v => { this.frame.style.opacity = v; }); this.put('b', (pointing ? this.show : 0).toFixed(2), v => { this.arrow.style.opacity = v; });
     if (s.seen) {
-      const half = clamp(s.size * (1.04 + .16 * near) + 4, SMALL, H * .46) * (1 + this.pop * this.pop * .7);
+      const half = clamp(s.size * (1.04 + .16 * near * (1 - this.close * .7)) + 4, SMALL, H * .46) * (1 + this.pop * this.pop * .5);
       this.put('at', `${s.x.toFixed(1)}px,${s.y.toFixed(1)}px`, v => { this.frame.style.transform = `translate(${v})`; });
       this.put('half', half.toFixed(1), v => { this.corners.forEach((c, i) => { c.style.transform = `translate(${i % 3 ? v : -v}px,${i > 1 ? v : -v}px) rotate(${i * 90}deg)`; }); });
-      this.put('say', `translate(-50%,${(s.y - half < 40 ? half + 7 : -half - 23).toFixed(1)}px)`, v => { this.label.style.transform = v; }); // above, as the plane is mostly just below
-      this.put('far', `${Math.max(5, Math.round(far / 5) * 5)} cm`, v => { this.label.textContent = v; });
     } else if (pointing) this.put('to', `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px) rotate(${s.turn.toFixed(2)}rad)`, v => { this.arrow.style.transform = v; });
+
+    // As far ahead as the hoop is, and less whatever a swaying one still moves, so the two can be compared by eye; gone for the last few metres, when it is all decided.
+    const d = spot(heading(p, far / Math.max(10, p.v), aim).add(p.pos).sub(moves), 0, camera, W, H, this.thumbs, true); this.aimed += ((d.seen && far > 18 && p.v > 24 && !p.wrongWay ? 1 : 0) - this.aimed) * damp(far > 18 ? 6 : 14, dt);
+    this.put('c', this.aimed.toFixed(2), v => { this.dot.style.opacity = v; }); if (d.seen) this.put('aim', `translate(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px)`, v => { this.dot.style.transform = v; });
   }
 }

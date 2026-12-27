@@ -1,6 +1,6 @@
-import { Layout, box, cyl, gate } from '../layout';
+import { Layout, box, cyl, gate, hoops } from '../layout';
 import { Path, PathDef } from '../path';
-import type { Collider, Gate } from '../racers';
+import type { Collider } from '../racers';
 import { Art, Ctx, age, burst, cloth, crayon, fill, grain, oval, poly, random, small } from '../art';
 import { C, lettering } from '../kit';
 
@@ -51,11 +51,12 @@ export function layout(): Layout {
   // Planets' hub and rod
   c.push(cyl(82, 8, 1, 72, 104), cyl(82, 8, 6.4, 60, 73));
 
-  const at = (x: number, y: number, z: number, r = 6.5, more = {}): Gate => gate(path, x, y, z, r, more);
   const gates = [
-    at(42, 87, -82), at(109, 72, -42), at(107, 58, 38), at(45, 52.5, 92, 6.2), at(-74, 46, 48, 6.5, { sway: { by: [0, 7, 0], time: 6 } }), at(-80, 43.7, -22), at(4, 40.5, -82, 6.4),
-    at(101, 27, -36), at(20, 15.5, 14.5, 6.4), at(-112, 31, 4), at(-113, 53, -45),
-    at(112, 64, -4, 6, { gold: [13, -9] }), at(-82, 44.8, 10, 6, { gold: [-22, 7] }), at(97, 30, -52, 6, { gold: [19, -3] }),
+    ...hoops(path, [
+      [38, 88, -84, 8.5], [113, 76, -32, 8.5], [98, 57, 60, 8.5], [-60, 47, 68, 8.5, { by: [0, 3, 0], time: 8 }], [-64, 41, -56, 8.5],
+      [73, 36.5, -76, 8.5], [95, 20, 20, 8.5], [-66, 25, 17, 8.5], [-81, 65, -77, 8.5],
+    ]),
+    gate(path, 45, 52.5, 92, 5, { gold: [0, 0] }), gate(path, -82, 44.8, 2, 6, { gold: [-22, 7] }), gate(path, 63, 15, 30, 6, { gold: [-16, 8] }),
   ].sort((a, b) => a.s - b.s);
   /** Planets hang from one turning mobile; each is solid on its own. */
   const planet = (id: string, r: number, reach: number, drop: number, phase: number) => ({ id, r, h: r * 2, tip: [reach, drop, 0] as [number, number, number], phase, move: { k: 'spin' as const, at: [82, 82, 8] as [number, number, number], time: 17 } });
@@ -63,10 +64,11 @@ export function layout(): Layout {
     world: { kind: 'paper', path, laps: 3, colliders: c, gates,
       movers: [planet('saturn', 4.6, 21, -26, 0), planet('jupiter', 5, 20, -19, .34), planet('mars', 3.4, 17, -30, .67), { id: 'biplane', r: 6.5, h: 7, tip: [0, -62, 0], move: { k: 'swing', at: [-36, 116, 76], angle: .42, time: 5.6, axis: 'x' } }, { id: 'sheer', r: 0, h: 0, move: { k: 'swing', at: [-134.5, 98, 20], angle: .07, time: 7, axis: 'z' } }],
       winds: [
-        { min: [-136, 0, -64], max: [-90, 100, 34], push: [0, 14, 0] }, // radiator
-        { min: [-96, 0, -8], max: [-52, 46, 56], push: [0, 13, 0] }, // humidifier
-        { min: [-132, 26, -46], max: [-62, 72, 36], push: [9, 0, 0], time: 7 }, // breeze through the open window
-        { min: [-30, 44, 62], max: [34, 62, 104], push: [-7, 3, 0] }, // desk fan
+        { min: [-136, 0, -30], max: [-86, 72, 36], push: [0, 18, 0] }, // radiator under the window
+        { min: [-136, 40, -106], max: [-46, 100, -78], push: [0, 30, 0] }, // its warm air, gathered in the corner: from the last hoop up over the end of the bunk
+        { min: [-96, 0, -8], max: [-34, 46, 56], push: [0, 14, 0] }, // humidifier
+        { min: [-132, 26, -46], max: [-90, 72, 36], push: [3, 0, 0], time: 7 }, // breeze through the open window
+        { min: [-30, 44, 62], max: [34, 62, 104], push: [-5, 0, 0] }, // desk fan
       ],
       bounds: ROOM } };
 }
