@@ -10,6 +10,7 @@ import { calm, clock, ordinal, ui } from './dom';
 import { icon } from './icons';
 import { glyph } from './keys';
 import { Corner, arrowPath, corners } from './corners';
+import { countdown } from './intro';
 
 type Me = Racer & { boost: number; wrongWay: boolean; offRoad?: boolean; stage?: number; stageFill?: number };
 /** Best time through each third of the lap. */
@@ -26,12 +27,12 @@ const CHUNKS = 60;
 /** In-race display: small, clean and out of the way. Nothing in the page is touched unless its value changed. */
 export class Hud {
   private last = new Map<string, string>(); private el: Record<string, HTMLElement> = {}; private leaning: HTMLElement[]; private lean = 0;
-  private turns: Corner[]; private corner?: Corner; private plane: boolean; private flash = 0; private t = 0;
+  private turns: Corner[]; private corner?: Corner; private plane: boolean; private rises: boolean; private flash = 0; private t = 0;
   private place = 0; private rival = { place: 0, for: 0 }; private trouble = 0; private mark = { at: 0, t: 0 };
   private key: string; private best: Splits; private third = -1; private since = 0;
   private chart: { c: CanvasRenderingContext2D; road: CanvasRenderingContext2D; dpr: number; at: (x: number, z: number) => [number, number]; turned: boolean; order: number[]; done: string };
   constructor(private path: Path, private laps: number, private count: number, ev: RaceInfo, h: { pause: () => void; reset: () => void }) {
-    this.plane = flies(ev.kind);
+    this.plane = flies(ev.kind); this.rises = ev.kind === 'copter';
     ui().innerHTML = `<div class="hud${this.plane ? ' flying' : ''}">
       <div class="info"><p class="place" id="h-place"><b></b><i></i></p><div class="clock"><p class="time" id="h-time"></p><p class="lap" id="h-lap"></p><p class="best" id="h-best"></p></div>
         <div class="gaps"><p class="got" id="h-stars" role="img">${icon('star')}<b></b></p><p id="h-ahead" aria-hidden="true" hidden><i></i><b></b></p><p id="h-behind" aria-hidden="true" hidden><i></i><b></b></p></div></div>
@@ -44,12 +45,12 @@ export class Hud {
         <button class="tool" id="reset" aria-label="Back on track"><span class="say">Back on track ${glyph('reset')}</span><span class="face-of">${TRACK}</span>${glyph('reset')}</button>
         <button class="tool" id="sound"><span class="face-of"></span>${glyph('mute')}</button>
         <button class="tool" id="pause" aria-label="Pause"><span class="face-of">${icon('pause')}</span>${glyph('pause')}</button></div>
-      <p class="turn">Turn your phone sideways for a better view</p><div class="pops" aria-live="polite"></div></div>`;
+      <div class="pops" aria-live="polite"></div></div>`;
     const hud = ui().firstElementChild as HTMLElement, q = (s: string, from: ParentNode = hud) => from.querySelector<HTMLElement>(s)!, pads = document.getElementById('touch')!;
     for (const id of ['place', 'time', 'lap', 'best', 'ahead', 'behind', 'grade', 'feel', 'far', 'speed', 'stars']) this.el[id] = q('#h-' + id);
     // On a phone the meters live round the thumb buttons instead.
     Object.assign(this.el, { call: q('.call'), warn: q('.warn'), reset: q('#reset'), sound: q('#sound'), digit: q('.place b'), suffix: q('.place i'), tank: touch ? q('.tbw.boost', pads) : q('.tank'), stages: touch ? q('.tbw.drift', pads) : q('.stages') });
-    this.el.fill = touch ? q('.arc', this.el.tank) : q('.meter .full'); this.el.soon = q('.meter .soon'); this.el.press = q('.tank .glyph'); pads.classList.toggle('flying', this.plane);
+    this.el.fill = touch ? q('.arc', this.el.tank) : q('.meter .full'); this.el.soon = q('.meter .soon'); this.el.press = q('.tank .glyph'); pads.classList.toggle('flying', this.plane); pads.classList.toggle('riding', ev.kind === 'bike');
     this.leaning = ['.info', '.map', '.dash', '.call'].map(s => q(s)); this.turns = corners(path);
     // A button that keeps the focus would be pressed again by the drift key.
     for (const [b, f] of [['reset', h.reset], ['pause', h.pause], ['sound', () => { toggleMute(); this.hear(); }]] as const) { const e = q('#' + b); e.onclick = () => { e.blur(); if (b === 'reset') this.trouble = 0; f(); }; }
@@ -70,7 +71,7 @@ export class Hud {
   }
   tick(p: Me, place: number, time: number, all: Racer[], frame: number) {
     const dt = clamp(time - this.t, 0, .1); this.t = time;
-    this.standing(p, Math.min(place, this.count), dt); this.set('speed', String(Math.round(Math.abs(p.v) * 5.4)));
+    this.standing(p, Math.min(place, this.count), dt); this.set('speed', String(Math.round(('pace' in p ? p.pace as number : Math.abs(p.v)) * 5.4)));
     this.lean += ((p.finish ? 0 : p.steerView) - this.lean) * .12; const l = (this.lean * -1.8).toFixed(1); if (this.fresh('lean', l)) for (const e of this.leaning) e.style.rotate = `${l}deg`;
     if (frame % 2 === 0) { this.set('time', clock(p.finish || Math.max(0, time))); if (!this.plane) this.callout(p); }
     if (frame % 3 === 0) this.draw(p, all);
@@ -120,7 +121,8 @@ export class Hud {
   /** Off the road, backwards or getting nowhere for a second: the way out makes itself known, then goes quiet again. */
   private rescue(p: Me, time: number, dt: number) {
     const m = this.mark; if (time < 1 || Math.abs(p.progress - m.at) > 5) { m.at = p.progress; m.t = time; }
-    const bad = !p.finish && (p.wrongWay || !!p.offRoad || time - m.t > .8); this.trouble = bad ? Math.min(2, this.trouble + dt) : Math.max(0, Math.min(1.3, this.trouble) - dt * 4);
+    // A helicopter hangs still, or goes straight up, on purpose.
+    const bad = !p.finish && (p.wrongWay || !!p.offRoad || time - m.t > (this.rises ? 4 : .8)); this.trouble = bad ? Math.min(2, this.trouble + dt) : Math.max(0, Math.min(1.3, this.trouble) - dt * 4);
     if (this.fresh('lost', String(this.trouble > 1.1))) this.el.reset.classList.toggle('needed', this.trouble > 1.1); if (this.fresh('wrong', String(p.wrongWay && !p.finish))) this.el.warn.hidden = !p.wrongWay || !!p.finish;
   }
   private callout(p: Me) {
@@ -138,32 +140,34 @@ export class Hud {
   }
   /** Fits the whole course into the map, lying down if it is tall. */
   private plot(cv: HTMLCanvasElement) {
-    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of this.path.pos) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
-    const turned = z1 - z0 > x1 - x0, w = turned ? z1 - z0 : x1 - x0, h = turned ? x1 - x0 : z1 - z0, box = touch ? [112, 84] : [168, 128], pad = 9, k = Math.min((box[0] - pad * 2) / w, (box[1] - pad * 2) / h), W = Math.ceil(w * k + pad * 2), H = Math.ceil(h * k + pad * 2), dpr = Math.min(2, devicePixelRatio);
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of this.path.pos) { const q = this.flat(p); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
+    const turned = !this.rises && z1 - z0 > x1 - x0, w = turned ? z1 - z0 : x1 - x0, h = turned ? x1 - x0 : z1 - z0, box = touch ? [112, 84] : [168, 128], pad = 9, k = Math.min((box[0] - pad * 2) / w, (box[1] - pad * 2) / h), W = Math.ceil(w * k + pad * 2), H = Math.ceil(h * k + pad * 2), dpr = Math.min(2, devicePixelRatio);
     const back = document.createElement('canvas'); for (const c of [cv, back]) { c.width = W * dpr; c.height = H * dpr; } cv.style.width = `${W}px`; cv.style.height = `${H}px`;
     const c = cv.getContext('2d')!, road = back.getContext('2d')!; for (const x of [c, road]) { x.scale(dpr, dpr); x.lineJoin = 'round'; }
-    const n = this.path.n, high = Array.from({ length: CHUNKS }, (_, i) => this.path.pos[Math.floor((i + .5) / CHUNKS * n)].y);
+    const n = this.path.n, high = Array.from({ length: CHUNKS }, (_, i) => this.path.pos[Math.floor((i + .5) / CHUNKS * n)][this.rises ? 'z' : 'y']);
     return { c, road, dpr, turned, done: '', order: high.map((_, i) => i).sort((a, b) => high[a] - high[b]), at: (x: number, z: number): [number, number] => turned ? [pad + (z - z0) * k, pad + (x1 - x) * k] : [pad + (x - x0) * k, pad + (z - z0) * k] };
   }
-  private heading(s: number) { const t = this.path.tan[this.path.index(s)], [x, y] = this.chart.turned ? [t.z, -t.x] : [t.x, t.z]; return Math.atan2(y, x); }
+  /** A course that winds upwards is drawn from the side and a little from above, so that its turns do not lie on top of each other. */
+  private flat(p: { x: number; y: number; z: number }) { return this.rises ? { x: p.x, z: p.z * .3 - p.y } : p; }
+  private heading(s: number) { const t = this.flat(this.path.tan[this.path.index(s)]), [x, y] = this.chart.turned ? [t.z, -t.x] : [t.x, t.z]; return Math.atan2(y, x); }
   /** The road itself, lowest parts first so crossings read right. What is left of this lap is bright. Only drawn again when a new piece of it is behind. */
   private pave(done: number, final: boolean) {
     const { road: c, at, order } = this.chart, P = this.path, n = P.n; c.clearRect(0, 0, 999, 999);
     for (const i of order) {
-      const a = Math.floor(i / CHUNKS * n), b = Math.floor((i + 1) / CHUNKS * n); c.beginPath(); for (let j = a; ; j = Math.min(b, j + 3)) { const q = P.pos[j % n]; c.lineTo(...at(q.x, q.z)); if (j === b) break; }
+      const a = Math.floor(i / CHUNKS * n), b = Math.floor((i + 1) / CHUNKS * n); c.beginPath(); for (let j = a; ; j = Math.min(b, j + 3)) { const q = this.flat(P.pos[j % n]); c.lineTo(...at(q.x, q.z)); if (j === b) break; }
       c.lineCap = 'butt'; c.strokeStyle = '#140c1780'; c.lineWidth = touch ? 5.5 : 7; c.stroke(); c.lineCap = 'round'; c.strokeStyle = i < done ? '#8b8496' : '#fffdf5'; c.lineWidth = touch ? 2.8 : 3.6; c.stroke();
     }
-    const u = final ? 2.6 : 2, q = P.pos[0]; c.save(); c.translate(...at(q.x, q.z)); c.rotate(this.heading(0)); c.fillStyle = '#17101f'; c.fillRect(-u - 1.2, -u * 2 - 1.2, u * 2 + 2.4, u * 4 + 2.4); c.fillStyle = final ? '#ffd21f' : '#fffdf5'; for (let i = 0; i < 4; i++) c.fillRect(i % 2 ? 0 : -u, (i - 2) * u, u, u); c.restore();
+    const u = final ? 2.6 : 2, q = this.flat(P.pos[0]); c.save(); c.translate(...at(q.x, q.z)); c.rotate(this.heading(0)); c.fillStyle = '#17101f'; c.fillRect(-u - 1.2, -u * 2 - 1.2, u * 2 + 2.4, u * 4 + 2.4); c.fillStyle = final ? '#ffd21f' : '#fffdf5'; for (let i = 0; i < 4; i++) c.fillRect(i % 2 ? 0 : -u, (i - 2) * u, u, u); c.restore();
   }
   private draw(p: Me, all: Racer[]) {
     const m = this.chart, c = m.c, final = p.lap >= this.laps - 1, done = p.progress < 0 ? 0 : Math.floor(this.path.wrap(p.progress) / this.path.length * CHUNKS); if (m.done !== `${done}${final}`) { m.done = `${done}${final}`; this.pave(done, final); }
     c.clearRect(0, 0, 999, 999); c.drawImage(m.road.canvas, 0, 0, m.road.canvas.width / m.dpr, m.road.canvas.height / m.dpr); c.strokeStyle = '#17101f';
-    const W = c.canvas.width / m.dpr, H = c.canvas.height / m.dpr, spot = (o: { x: number; z: number }): [number, number] => { const [x, y] = m.at(o.x, o.z); return [clamp(x, 8, W - 8), clamp(y, 8, H - 8)]; }; // a plane may stray off the chart
+    const W = c.canvas.width / m.dpr, H = c.canvas.height / m.dpr, spot = (p: { x: number; y: number; z: number }): [number, number] => { const o = this.flat(p), [x, y] = m.at(o.x, o.z); return [clamp(x, 8, W - 8), clamp(y, 8, H - 8)]; }; // a plane may stray off the chart
     const r = touch ? 3.2 : 4; for (const x of all) if (x !== p) { c.beginPath(); c.arc(...spot(x.pos), r, 0, 7); c.fillStyle = x.spec.color; c.lineWidth = 3; c.stroke(); c.fill(); }
     c.save(); c.translate(...spot(p.pos)); c.rotate(this.heading(p.progress)); if (touch) c.scale(.85, .85); c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, 6.500); c.lineTo(-3, 0); c.lineTo(-6, -6.500); c.closePath(); c.lineWidth = 6.500; c.stroke(); c.lineWidth = 3; c.strokeStyle = '#fffdf5'; c.stroke(); c.fillStyle = p.spec.color; c.fill(); c.restore();
   }
   pop(text: string, color = '#ffd21f', big = false) {
-    const box = ui().querySelector('.pops'); if (!box) return; const e = document.createElement('div'), flag = text === 'Final lap!'; e.className = `pop${big ? ' big' : ''}${flag ? ' flag' : ''}${text === 'Go!' ? ' go' : ''}`; e.style.setProperty('--c', color); e.textContent = text;
+    const box = ui().querySelector('.pops'); if (!box) return; if (/^([123]|Go!)$/.test(text)) { countdown(box, text); return; } const e = document.createElement('div'), flag = text === 'Final lap!'; e.className = `pop${big ? ' big' : ''}${flag ? ' flag' : ''}`; e.style.setProperty('--c', color); e.textContent = text;
     if (!big) box.querySelectorAll('.pop:not(.big)').forEach(x => x.remove()); box.append(e); setTimeout(() => e.remove(), flag ? 1500 : 900);
   }
 }

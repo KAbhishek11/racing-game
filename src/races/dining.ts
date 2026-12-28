@@ -7,37 +7,39 @@ import { Art, age, fill, grain, oval, random, serif, small } from '../art';
 export const TABLE = { x: 122, z: 79 }, TROLLEY = { x0: 134, x1: 194, z0: -4, z1: 66, y: -3 };
 
 export const DINING: PathDef = {
-  halfWidth: 6, bank: .055, grounds: [{ x0: -TABLE.x, x1: TABLE.x, z0: -TABLE.z, z1: TABLE.z, y: 0 }, { ...TROLLEY, kind: 'wood' }],
+  halfWidth: 6, bank: .055, // Bends at the top or the foot of a slope lean less: a full bank would make a hump there that throws cars off.
+  banks: [{ from: [112, 9.5], to: [96, -14], bank: .02 }, { from: [-86, -58.6], to: [-103, -35], bank: .03 }, { from: [-103, -22], to: [-84, 3], bank: .035 }, { from: [-13, -13], to: [9, 2.4], bank: .02 }, { from: [95.5, -44], to: [80, -60], bank: .03 }, { from: [67, .4], to: [62, -27], bank: .025 }, { from: [62, -27], to: [48, -13], bank: .02 }, { from: [48, 13.4], to: [36, 27.2], bank: .03 }],
+  grounds: [{ x0: -TABLE.x, x1: TABLE.x, z0: -TABLE.z, z1: TABLE.z, y: 0 }, { ...TROLLEY, kind: 'wood' }],
   points: [
     // Runner, then a leap across to the trolley and round the teapot
-    [-40, .1, 54], [-10, .1, 54], [25, .1, 54], [60, .1, 54], [90, .1, 54], [108, .3, 54], [120, .9, 54], [135, -2.2, 54], [150, -2.9, 53.5], [162, -2.9, 50.5], [171, -2.9, 42], [174.5, -2.9, 31], [171, -2.6, 20], [162, -1.6, 12.3], [151, .2, 10], [139, 1.3, 10],
+    [-40, .1, 54], [-10, .1, 54], [25, .1, 54], [60, .1, 54], [90, .1, 54], [102, .1, 54], [110, .6, 54], [118, 1.75, 54], [124, 2.45, 54], [129, 1.3, 54], [134, -.65, 54], [142, -1.65, 54], [150.8, -2.55, 54], [162, -2.9, 50.5], [171.2, -2.9, 41.9], [174.5, -2.9, 31], [171, -2.6, 20], [162, -1.6, 12.3], [151, .2, 10], [139, 1.3, 10],
     // Ruler bridge home, up on to the cookbooks, down through the loop and over the jump
-    [126, 1.3, 10], [112, 1.6, 9.5], [102, 2.8, 5], [97, 3.9, -4], [96, 4.4, -14], [96, 4.4, -30], [95.5, 4.4, -44], [91, 3.9, -55], [80, 2.7, -60], [65, 1, -60.5], [48, .1, -60],
-    [24, .1, -60], [2, .1, -60], [-12, .1, -60], [-24, .5, -60], [-37, 4.4, -60], [-48, 6.6, -60], [-58, 5.4, -60], [-70, 5.2, -59.5], [-84, 5.2, -59], [-95, 4.6, -55], [-101.5, 3.7, -46], [-103, 2.7, -35],
+    [126, 1.3, 10], [112, 1.9, 9.5], [102, 3.1, 5], [97, 4, -4], [96, 4.4, -14], [96, 4.4, -30], [95.5, 4.4, -44], [91, 3.9, -55], [80, 2.7, -60], [65, 1, -60.5], [48, .1, -60],
+    [24, .1, -60], [2, .1, -60], [-12, .1, -60], [-20, .8, -60], [-30, 3, -60], [-40, 5.1, -60], [-46, 6.35, -60], [-51, 6.4, -60], [-58, 4.6, -60], [-70, 4.4, -59.5], [-84, 4.4, -59], [-95, 4, -55], [-101.5, 3.3, -46], [-103, 2.4, -35],
     // Between the jars, over the towel and round the flour
     [-103, 1.3, -22], [-101.5, .3, -9], [-95, .1, 0], [-84, .1, 3], [-72, .1, 3], [-60, .1, 2], [-49, .1, -4], [-42, .1, -14], [-32, .1, -21], [-22, .1, -20.5], [-13, .1, -13], [-6, .1, -3], [4, .1, 2],
     // Tin, up round the milk carton and back over the top on the bread
-    [18, .1, 2.5], [34, .1, 2.5], [50, .1, 2.5], [62, .1, 1.5], [72, .9, -3.5], [76, 2.4, -13], [72, 4.2, -23], [62, 5.9, -27], [52, 7.2, -23], [48, 7.7, -13], [48, 7.7, 0], [47.6, 7.5, 13], [43.6, 6, 22], [36, 4.2, 27.2], [26, 2.4, 28.4],
-    [17, 1.8, 28], [6, 1.8, 28], [-10, 1, 28], [-28, .1, 28], [-46, .1, 28], [-64, .1, 28], [-79, .1, 28], [-90, .1, 32], [-94, .1, 41], [-90, .1, 50], [-79, .1, 54], [-60, .1, 54],
+    [18, .1, 2.5], [33, 1.2, 2.5], [40, .7, 2.5], [48, .15, 2.5], [62, .1, 1.5], [72, .9, -3.5], [76, 2.5, -13], [72, 4.6, -23], [62, 6.2, -27], [52, 7, -23], [48, 7.4, -13], [48, 7.7, 0], [47.6, 7.5, 13], [43.6, 6.1, 22], [36, 3.6, 27.2], [26, 1.4, 28.4],
+    [17, 1.6, 28], [6, 1.6, 28], [-10, 1, 28], [-28, .1, 28], [-46, .1, 28], [-64, .1, 28], [-79, .1, 28], [-90, .1, 32], [-94, .1, 41], [-90, .1, 50], [-79, .1, 54], [-60, .1, 54],
   ],
   loop: { x: 24, z: -60, radius: 8.5, shift: 14.5 },
-  gap: [{ from: [120, 54], to: [135, 54] }, { from: [-39, -60], to: [-58, -60] }],
+  gap: [{ from: [120.5, 54], to: [134.5, 54] }, { from: [-43, -60], to: [-57.5, -60] }],
   pads: [[8, 54, -2.6], [62, -60.5, 0], [-8, -60, 0], [12, 28, -3]],
   // tools/blender/kitchen_soft.py, kitchen_paper.py and dining_extras.py model these objects by id.
   surfaces: [
     { id: 'runner', kind: 'cloth', from: [0, 54], to: [70, 54], y: .3 },
-    { id: 'trolley', kind: 'wood', from: [142, 54], to: [174, 27], y: -2.95 },
+    { id: 'trolley', kind: 'wood', from: [158, 52], to: [174, 27], y: -2.95 },
     { id: 'rulers', kind: 'wood', from: [139, 10], to: [117, 10], y: 1.3 },
     { id: 'cookbooks', kind: 'book', from: [96, -10], to: [96, -44], y: 4.4 },
-    { id: 'cereal', kind: 'card', from: [-58, -60], to: [-86, -58.6], y: 5.2 },
+    { id: 'cereal', kind: 'card', from: [-58, -60], to: [-86, -58.6], y: 4.4 },
     { id: 'towel', kind: 'cloth', from: [-86, 2.8], to: [-62, 2.4], y: .12 },
     { id: 'flour', kind: 'cloth', from: [-55, -.4], to: [-3, -.4], y: .1 },
-    { id: 'tray', kind: 'metal', from: [6, 2.3], to: [32, 2.5], y: 2.2 },
+    { id: 'tray', kind: 'metal', from: [9, 2.4], to: [30, 2.5], y: 1.5 },
     { id: 'puddle', kind: 'table', from: [58, 2.2], to: [67, .4], y: .02 },
     { id: 'baguette', kind: 'wood', from: [48, -12], to: [48, 13.4], y: 7.7, rail: true },
-    { id: 'board', kind: 'wood', from: [18, 28], to: [-11, 28], y: 1.8 },
-    { id: 'crumbs', kind: 'table', from: [-20, 28], to: [-36, 28], y: .02 },
-    { id: 'picturebook', kind: 'book', from: [-47, 28], to: [-76, 28], y: 1.4 },
+    { id: 'board', kind: 'wood', from: [18, 28], to: [-5, 28], y: 1.6 },
+    { id: 'crumbs', kind: 'table', from: [-20, 28], to: [-31, 28], y: .02 },
+    { id: 'picturebook', kind: 'book', from: [-47, 28], to: [-76, 28], y: 1.1 },
   ],
   narrows: [
     { id: 'rulers', from: [139, 10], to: [117, 10], halfWidth: 3.8 }, { id: 'jars', from: [-103, -29], to: [-103, -17], halfWidth: 4 }, { id: 'baguette', from: [48, -12], to: [48, 13.4], halfWidth: 3.6 },
@@ -47,7 +49,7 @@ export const DINING: PathDef = {
     { kind: 'flour', at: [-46, -9], d: 2.6, w: 3, len: 18 }, { kind: 'flour', at: [-27, -21.5], d: -2.2, w: 3.4, len: 17 }, { kind: 'flour', at: [-10, -8], d: 2.8, w: 2.8, len: 14 },
     { kind: 'milk', at: [63, 1.3], d: 2.2, w: 2.7, len: 11 }, { kind: 'butter', at: [-1, 28], d: -2.4, w: 1.5, len: 6 }, { kind: 'crumbs', at: [-28, 28], d: -1.6, w: 4, len: 13 },
   ],
-  hops: [{ at: [115, 54], d: 0, w: 2.4 }, { at: [-18.5, 28], d: -2.2, w: 1.8 }],
+  hops: [{ at: [-18.5, 28], d: -2.2, w: 1.8 }],
 };
 
 const TRACK = new Path(DINING);
@@ -125,5 +127,5 @@ export function layout(): Layout {
   const path = TRACK;
   const colliders = [...STANDING.map(([x, z, r, h, y = 0]) => cyl(x, z, r, y, y + h)), ...trackLayout(path).colliders];
   return { id: 'dining', sun: [1, .4, .3], windows: [{ wall: 230, y0: -12, y1: 112, z0: -92, z1: -4 }, { wall: 230, y0: -12, y1: 112, z0: 14, z1: 102 }],
-    world: { kind: 'car', path, laps: 3, colliders, gates: [], movers: [{ id: 'chick', r: 2, h: 6, move: { k: 'slide', a: [44, .3, 46.6], b: [44, .3, 61.4], time: 8, face: true } }], winds: [], bounds: { x: TABLE.x, y: 200, z: TABLE.z } } };
+    world: { kind: 'car', path, laps: 3, colliders, gates: [], movers: [{ id: 'chick', r: 2, h: 6, floor: .3, move: { k: 'slide', by: 'motor', a: [44, .3, 46.6], b: [44, .3, 61.4], time: 8, rest: .2, face: true, step: 1.5 } }], winds: [], bounds: { x: TABLE.x, y: 200, z: TABLE.z } } };
 }

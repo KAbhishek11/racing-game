@@ -1,20 +1,35 @@
-/* Settings: one quiet column on dark, over whatever screen is up. */
-.options { position: absolute; inset: 0; pointer-events: auto; overflow: hidden; display: grid; place-items: center; background: #120a14f8; }
-.op-box { width: min(560px, 100% - 2 * var(--edge-x)); display: grid; gap: clamp(14px, 3vh, 34px); } .op-box .word { font-size: clamp(36px, 8vh, 76px); } .op-box .btn { justify-self: start; min-width: 7em; }
+/* Settings: a drawer from the right, over whatever screen is up. Filled with green means on, for switches and faders alike. */
+.options { --tray: #1c1225; --on: var(--green); --cream-lip: #a8977a; position: absolute; inset: 0; pointer-events: auto; overflow: hidden; display: grid; justify-items: end; }
+.options::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #120a14bf; }
+.op-box { position: relative; isolation: isolate; width: min(700px, 100%); height: 100%; padding: max(4vh, var(--edge-y)) max(4.500vw, var(--edge-x)) max(4vh, var(--edge-y)) calc(8vh + 26px); display: grid; align-content: center; gap: clamp(14px, 3vh, 34px); }
+.op-box::before { content: ""; position: absolute; inset: 0 -240px 0 0; z-index: -1; transform: skewX(-8deg); background: linear-gradient(270deg, #fff0 82%, #ffffff0d) var(--tray); box-shadow: inset 2px 0 0 #ffffff2b, 0 0 36px #0a060c99; }
+.op-box .word { font-size: clamp(36px, 8vh, 76px); } .op-box > .btn { justify-self: start; min-width: 7em; }
 .options .desk { display: grid; gap: clamp(4px, 1.3vh, 14px); font-size: clamp(17px, 2.5vh, 21px); }
-.options .fader { display: grid; grid-template-columns: 1.4em 7em 1fr 2.2em; align-items: center; gap: 0 .6em; } .options .fader .ico { color: var(--dim); } .options output { order: 3; text-align: right; font-variant-numeric: tabular-nums; }
-.options input { --thumb: 26px; order: 2; appearance: none; -webkit-appearance: none; width: 100%; height: 48px; margin: 0; background: none; cursor: grab; outline: 0; touch-action: none; } .options input:active { cursor: grabbing; }
-.options input::-webkit-slider-runnable-track { height: 7px; border-radius: 4px; background: linear-gradient(var(--yellow), var(--yellow)) 0 0 / calc(var(--thumb) / 2 + var(--v) * (100% - var(--thumb))) 100% no-repeat, #fffdf538; }
-.options input::-moz-range-track { height: 7px; border-radius: 4px; background: linear-gradient(var(--yellow), var(--yellow)) 0 0 / calc(var(--v) * 100%) 100% no-repeat, #fffdf538; }
-.options input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: var(--thumb); margin-top: -9.5px; border-radius: 50%; background: var(--white); }
-.options input::-moz-range-thumb { box-sizing: border-box; width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; background: var(--white); }
+
+/* a fader: a moulded knob in a slot */
+.options .fader { display: grid; grid-template-columns: 1.4em 6em 1fr 2.2em; align-items: center; gap: 0 .6em; } .options .fader .ico { color: var(--dim); } .options output { order: 3; text-align: right; font-variant-numeric: tabular-nums; }
+.options input { --thumb: 26px; --up: 5px; --deep: var(--up); order: 2; appearance: none; -webkit-appearance: none; width: 100%; height: 48px; margin: 0; background: none; cursor: grab; outline: 0; touch-action: none; transition: --deep .42s var(--spring); } .options input:active { cursor: grabbing; --deep: 1px; transition-duration: .05s; }
+.options input::-webkit-slider-runnable-track { height: 14px; border-radius: 5px; background: linear-gradient(#00000059, #0000 5px), linear-gradient(var(--on), var(--on)) 0 0 / calc(var(--thumb) / 2 + var(--v) * (100% - var(--thumb))) 100% no-repeat, #0b060e; box-shadow: 0 1px 0 #ffffff26; }
+.options input::-moz-range-track { height: 14px; border-radius: 5px; background: linear-gradient(#00000059, #0000 5px), linear-gradient(var(--on), var(--on)) 0 0 / calc(var(--v) * 100%) 100% no-repeat, #0b060e; box-shadow: 0 1px 0 #ffffff26; }
+/* three ribs for the thumb to hold on to */
+.options input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: 32px; margin-top: -12px; border-radius: 7px; transform: translateY(calc(var(--up) - var(--deep))) skewX(-8deg); background: repeating-linear-gradient(90deg, #17101f42 0 2px, #0000 2px 5px) 50% 45% / 12px 13px no-repeat, linear-gradient(#fff, #fff0 55%, #00000014) #f3ebda; box-shadow: inset 0 1px 0 #fff, 0 var(--deep) 0 var(--cream-lip), 0 calc(var(--deep) + 3px) 8px #0009; }
+.options input::-moz-range-thumb { box-sizing: border-box; width: var(--thumb); height: 32px; border: 0; border-radius: 7px; transform: translateY(calc(var(--up) - var(--deep))) skewX(-8deg); background: repeating-linear-gradient(90deg, #17101f42 0 2px, #0000 2px 5px) 50% 45% / 12px 13px no-repeat, linear-gradient(#fff, #fff0 55%, #00000014) #f3ebda; box-shadow: inset 0 1px 0 #fff, 0 var(--deep) 0 var(--cream-lip), 0 calc(var(--deep) + 3px) 8px #0009; }
 .by-key .options input:focus-visible::-webkit-slider-thumb { outline: 4px solid var(--cyan); outline-offset: 3px; } .by-key .options input:focus-visible::-moz-range-thumb { outline: 4px solid var(--cyan); outline-offset: 3px; }
 .options.silent input { opacity: .45; } .options.silent output { opacity: .6; }
+
+/* a switch: the knob slides over the half that is not true, so the word left to read is the one that is */
 .options .flip { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; text-align: left; width: 100%; } .options .flip .glyph { font-size: .62em; margin-left: .8em; }
-.options .flip i { position: relative; flex: none; width: 56px; height: 30px; border-radius: 15px; background: #fffdf538; transition: background .15s; } .options .flip b { position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--white); transition: transform .15s var(--out); }
-.options .flip[aria-checked="true"] i { background: var(--yellow); } .options .flip[aria-checked="true"] b { transform: translateX(26px); background: var(--ink); }
-.options .again { display: flex; align-items: center; gap: .6em; min-height: 48px; color: var(--dim); } @media (hover: hover) { .options .again:hover { color: var(--white); } }
-.options .flip:focus-visible, .options .again:focus-visible { outline-offset: 2px; border-radius: 4px; }
-.options.enter { animation: options-in .18s; } @keyframes options-in { from { opacity: 0; } }
-@media (max-height: 460px) and (orientation: landscape) { .op-box { width: min(760px, 100% - 2 * var(--edge-x)); gap: 8px; } .op-box .word { font-size: 30px; } .options .desk { grid-template-columns: 1fr 1fr; gap: 2px 40px; font-size: 16px; } .options .fader { grid-template-columns: 1.3em 4.4em 1fr 2em; } .options .flip, .options .again, .options input { min-height: 44px; height: 44px; } }
-@media (prefers-reduced-motion: reduce) { .options .flip b, .options .flip i { transition: none; } .options.enter { animation: none; } }
+.options .flip i { --up: 5px; --deep: var(--up); position: relative; isolation: isolate; flex: none; width: 82px; height: 34px; margin-right: 3px; font: 900 15px/34px var(--display); transition: --deep .42s var(--spring); }
+.options .flip i::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 8px; background: linear-gradient(#00000059, #0000 6px) #0b060e; box-shadow: 0 1px 0 #ffffff26; transition: background-color .16s; } .options .flip[aria-checked="true"] i::before { background-color: var(--on); }
+.options .flip i::after { content: "Off"; position: absolute; left: 41px; width: 38px; text-align: center; color: var(--dim); } .options .flip[aria-checked="true"] i::after { content: "On"; left: 3px; color: var(--ink); }
+.options .flip b { position: absolute; z-index: 1; left: 3px; top: 0; width: 37px; height: 29px; border-radius: 7px; transform: translate(0, calc(var(--up) - var(--deep) - 1px)) skewX(-8deg); background: linear-gradient(#fff, #fff0 55%, #00000014) #f3ebda; box-shadow: inset 0 1px 0 #fff, 0 var(--deep) 0 var(--cream-lip), 0 calc(var(--deep) + 3px) 8px #0009; transition: translate .4s var(--spring), scale .3s var(--spring); }
+.options .flip[aria-checked="true"] b { translate: 39px 0; } .options .flip:active i { --deep: 1px; transition-duration: .05s; } .options .flip:active b { scale: 1.1 .96; }
+.options .again { justify-self: start; margin-block: 6px 5px; min-width: 12.500em; }
+.options .flip:focus-visible { outline-offset: 2px; border-radius: 4px; }
+
+.options.enter::before { animation: options-in .18s; } .options.enter .op-box { animation: options-out .36s both; } @keyframes options-in { from { opacity: 0; } }
+@keyframes options-out { from { transform: translateX(100%); animation-timing-function: cubic-bezier(.25, .7, .45, 1); } 62% { transform: translateX(-9px); animation-timing-function: ease-in-out; } }
+.options.shut { pointer-events: none; } .options.shut::before { animation: options-in .17s reverse both; } .options.shut .op-box { animation: options-shut .17s cubic-bezier(.5, 0, .9, .6) both; } @keyframes options-shut { to { transform: translateX(110%); } }
+@media (orientation: portrait) { .op-box { padding-inline: var(--edge-x); } .op-box::before { transform: none; inset: 0; background: var(--tray); box-shadow: none; } .options .fader { grid-template-columns: 1.4em 4.600em 1fr 2.2em; } }
+@media (max-height: 460px) and (orientation: landscape) { .op-box { width: min(790px, 100%); padding-left: 60px; gap: 10px; } .op-box .word { font-size: 30px; } .options .desk { grid-template-columns: 1fr 1fr; gap: 3px 34px; font-size: 16px; } .options .fader { grid-template-columns: 1.3em 4em 1fr 2em; } .options .flip, .options input { min-height: 46px; height: 46px; } }
+@media (prefers-reduced-motion: reduce) { .options .flip b, .options .flip i, .options .flip i::before, .options input { transition: none; } }

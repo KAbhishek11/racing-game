@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { INK, canvasTexture, lettering } from './kit';
 import { Gate, gatePos } from './racers';
 import { Path, V, clamp, damp } from './path';
+import { GRAVITY } from './physics';
 import { airway, passes } from './airway';
 import { HAND, type PlayerPlane } from './plane';
 
@@ -64,7 +65,7 @@ export class Sparks {
         void main(){ u = position.xy; c = aCol; k = aVel.w; vec4 p = viewMatrix * vec4(aPos.xyz, 1.);
           vec3 v = (viewMatrix * vec4(aVel.xyz, 0.)).xyz; float s = length(v.xy); vec2 d = s > .01 && k < .5 ? v.xy / s : vec2(1., 0.);
           float len = aPos.w * (k < .5 ? 1. + min(s * .22, 7.) : 1.);
-          p.xy += d * position.x * len + vec2(-d.y, d.x) * position.y * aPos.w; gl_Position = projectionMatrix * p; c.a *= smoothstep(.6, 3.5, -p.z); if (aCol.a <= 0.) gl_Position = vec4(2., 2., 2., 1.); }`,
+          p.xy += d * position.x * len + vec2(-d.y, d.x) * position.y * aPos.w; gl_Position = projectionMatrix * p; c.a *= smoothstep(.6, 3.5, -p.z); if (k > .5) { vec4 q = projectionMatrix * vec4(p.xyz * max(.2, 1. - aPos.w * 2.2 / -p.z), 1.); gl_Position.z = q.z / q.w * gl_Position.w; } /* a cloud lies on the road and is not cut off by it */ if (aCol.a <= 0.) gl_Position = vec4(2., 2., 2., 1.); }`,
       fragmentShader: `varying vec2 u; varying vec4 c; varying float k;
         void main(){ float r = max(0., 1. - dot(u, u)), a = (k < .5 ? r * r : r * r * .8) * c.a; vec3 col = k < .5 ? mix(c.rgb, vec3(1.), .6 * r * r) * 3. : c.rgb;
           gl_FragColor = vec4(col, 1.);
@@ -90,7 +91,7 @@ export class Sparks {
     for (let i = 0; i < this.n; i++) {
       const o = i * 4; if (this.life[i] <= 0) { col[o + 3] = 0; continue; }
       const l = this.life[i] = Math.max(0, this.life[i] - dt), k = l / this.span[i], dust = vel[o + 3] > .5, drag = Math.exp(-dt * (dust ? 3.2 : .8));
-      vel[o + 1] -= (dust ? 1.2 : 40) * dt; for (let a = 0; a < 3; a++) { vel[o + a] *= drag; pos[o + a] += vel[o + a] * dt; }
+      vel[o + 1] -= (dust ? 1.2 : GRAVITY) * dt; for (let a = 0; a < 3; a++) { vel[o + a] *= drag; pos[o + a] += vel[o + a] * dt; }
       pos[o + 3] = this.size[i] * (dust ? 1 + (1 - k) * 2.4 : .4 + k * .6); col[o + 3] = dust ? k * Math.min(1, (1 - k) * 9) * .38 : Math.min(1, k * 2.5);
     }
     this.aPos.needsUpdate = this.aVel.needsUpdate = this.aCol.needsUpdate = true;
@@ -249,26 +250,32 @@ export class TyreMarks {
   tick(dt: number) { this.m.uniforms.t.value = this.time += dt; }
 }
 
-/** Crumbs and fluff knocked along the table. */
+/** Crumbs knocked up from the road or the table: they fall, bounce, roll out and lie there for a while. */
 export class Debris {
-  mesh: THREE.InstancedMesh; private pos: THREE.Vector3[]; private vel: THREE.Vector3[]; private spin: Float32Array; private size: Float32Array; private life: Float32Array; private next = 0; private o = new THREE.Object3D(); private c = new THREE.Color(); private live = 0;
-  constructor(private n = 48, private floor = 0) {
+  mesh: THREE.InstancedMesh; private pos: THREE.Vector3[]; private vel: THREE.Vector3[]; private spin: Float32Array; private size: Float32Array; private life: Float32Array; private next = 0; private o = new THREE.Object3D(); private c = new THREE.Color(); private live = 0; private floor: Float32Array;
+  constructor(private n = 48) {
+    this.floor = new Float32Array(n);
     this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .95 }), n); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.visible = false;
     this.pos = Array.from({ length: n }, () => V()); this.vel = Array.from({ length: n }, () => V()); this.spin = new Float32Array(n); this.size = new Float32Array(n); this.life = new Float32Array(n);
     for (let i = 0; i < n; i++) this.mesh.setColorAt(i, this.c.set('#c99a5b'));
   }
-  kick(at: THREE.Vector3, dir: THREE.Vector3, count: number, colors = ['#c99a5b', '#e6cf9c', '#8a5a2c']) {
+  /** `ground`: the height they fall back to. The callers point a little above what the wheels stand on. */
+  kick(at: THREE.Vector3, dir: THREE.Vector3, count: number, colors = ['#c99a5b', '#e6cf9c', '#8a5a2c'], ground = at.y - .4) {
     for (let k = 0; k < count; k++) {
       const i = this.next = (this.next + 1) % this.n, r = Math.random; this.pos[i].copy(at); this.pos[i].x += r() - .5; this.pos[i].z += r() - .5;
-      this.vel[i].set((r() - .5) * 9, 5 + r() * 9, (r() - .5) * 9).add(dir); this.size[i] = .018 + r() ** 2 * .06; this.life[i] = 1.6 + r(); this.spin[i] = 0; this.mesh.setColorAt(i, this.c.set(colors[Math.floor(r() * colors.length)]));
+      this.vel[i].set((r() - .5) * 7, 3 + r() * 6, (r() - .5) * 7).add(dir); this.size[i] = .018 + r() ** 2 * .06; this.life[i] = 2.2 + r(); this.floor[i] = ground; this.spin[i] = 0; this.mesh.setColorAt(i, this.c.set(colors[Math.floor(r() * colors.length)]));
     }
-    this.live = 3; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    this.live = 3.4; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
   tick(dt: number) {
     this.live -= dt; this.mesh.visible = this.live > 0; if (!this.mesh.visible) return;
     for (let i = 0; i < this.n; i++) {
-      const p = this.pos[i], v = this.vel[i], l = this.life[i] = Math.max(0, this.life[i] - dt), y = this.floor + this.size[i] * .7;
-      if (l > 0) { v.y -= 60 * dt; p.addScaledVector(v, dt); if (p.y < y) { p.y = y; v.y *= -.35; v.x *= .6; v.z *= .6; } this.spin[i] += (Math.abs(v.x) + Math.abs(v.z)) * dt; }
+      const p = this.pos[i], v = this.vel[i], l = this.life[i] = Math.max(0, this.life[i] - dt), y = this.floor[i] + this.size[i] * .7;
+      if (l > 0) {
+        v.y -= GRAVITY * dt; p.addScaledVector(v, dt);
+        if (p.y < y) { p.y = y; if (v.y < -1.2) { v.y *= -.35; v.x *= .6; v.z *= .6; } else { v.y = 0; const rub = Math.exp(-7 * dt); v.x *= rub; v.z *= rub; } } // the last bounce is too small to see: it lies down and rolls out
+        this.spin[i] += (Math.abs(v.x) + Math.abs(v.z)) * dt * 2;
+      }
       this.o.position.copy(p); this.o.rotation.set(this.spin[i] * 2 + i, i, this.spin[i]); this.o.scale.set(1.3, .7, 1).multiplyScalar(this.size[i] * Math.min(1, l * 3)); this.o.updateMatrix(); this.mesh.setMatrixAt(i, this.o.matrix);
     }
     this.mesh.instanceMatrix.needsUpdate = true;

@@ -1,0 +1,19 @@
+/* What a vehicle is good at, in the garage: four slots in dark plastic with room for ten pegs each. Where it stands on the page for each size of screen is here too. stats.ts moves the pegs. */
+.g-stats { --peg: clamp(20px, 3vh, 27px); display: grid; gap: clamp(8px, 1.3vh, 12px); margin-top: 3.2vh; max-width: 450px; font-size: clamp(15px, 1.25vw, 18px); }
+.g-stat { position: relative; display: grid; grid-template-columns: 1.350em 6.300em 1fr 2em 2em; column-gap: 8px; align-items: center; height: var(--peg); line-height: 1; text-shadow: 0 1px 4px #120a14b3; }
+.g-stat svg { width: 1.350em; height: 1.350em; fill: currentColor; overflow: visible; } .g-stat .m { transform-origin: 12px 12px; }
+[data-stat="speed"] .m { transform-origin: 12px 14px; rotate: calc((var(--v, 0) - 5.500) * 22deg); transition: rotate .5s var(--spring); fill: var(--yellow); } .g-stat circle { fill: var(--yellow); } .g-stat circle:not(.go) { opacity: 0; } [data-stat="boost"] .m { transform-origin: 12px 23px; }
+/* the slot, its ten holes, and the pegs: yellow at the start, hot at the end */
+.g-stat i { display: flex; gap: 2px; height: 100%; padding: 3px; border-radius: 5px; transform: skewX(-8deg); background: #120a14d1; box-shadow: inset 0 1px 3px #000a, 0 1px 0 #fffdf51f; }
+.g-stat u { flex: 1; border-radius: 3px; background: #fffdf517; box-shadow: inset 0 1px 2px #0009; }
+.g-stat u b { display: block; height: 100%; border-radius: 3px; opacity: 0; background: linear-gradient(180deg, #ffffff6b, #fff0 52%, #00000026) color-mix(in oklab, #ffd02b, #ff3a1c calc(var(--j) * 11.100%)); box-shadow: inset 0 1px 0 #ffffff80, inset 0 -2px 0 #0000002e; } .g-stat u .in { opacity: 1; }
+/* the number is on a wheel that turns behind a small window */
+.g-stat em { font: 900 1.500em/1 var(--display); height: 1em; margin-block: -.3em; overflow: hidden; text-align: center; } .g-stat em b { display: block; font: inherit; translate: 0 calc(var(--v, 0) * -1em); transition: translate .42s var(--in); }
+/* better or worse than the one before */
+.g-stat s { justify-self: start; position: relative; isolation: isolate; opacity: 0; padding: .16em .4em .14em; font: 900 .95em/1 var(--display); text-decoration: none; text-shadow: none; color: var(--ink); } .g-stat s::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 3px; background: #ff8d76; } .g-stat .up::before { background: #4be36f; }
+@media (max-height: 460px) { .g-stats { --peg: 16px; margin-top: 9px; gap: 5px; max-width: 280px; font-size: 13px; } .g-stat { column-gap: 5px; } .g-stat i { padding: 2px; gap: 1.500px; } .g-stat u, .g-stat u b { border-radius: 2px; } }
+@media (max-aspect-ratio: 4/5) {
+  .g-stats { --peg: 20px; font-size: clamp(15px, 2.2vw, 19px); position: absolute; left: var(--edge-x); right: var(--edge-x); bottom: calc(var(--edge-y) + clamp(150px, 19vh, 158px) + max(0px, 15vw - 92px) * .667); max-width: 520px; margin: 0; gap: 7px; transition: transform .25s var(--out); }
+  .poor .g-stats { transform: translateY(-46px); }
+}
+@media (prefers-reduced-motion: reduce) { .g-stats, .g-stats * { transition: none !important; } }

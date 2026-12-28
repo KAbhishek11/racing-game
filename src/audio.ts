@@ -12,7 +12,7 @@ let ctx: AudioContext | undefined, master: GainNode, effects: GainNode, sfx: Gai
 const silent = new URLSearchParams(location.search).has('mute');
 
 export type Surface = SurfaceKind | 'none';
-export type EngineKind = 'car' | 'plane' | 'paper';
+export type EngineKind = 'car' | 'bike' | 'plane' | 'copter' | 'paper';
 /** Optional detail for engineTick; every field has a sensible fallback. */
 export interface Ride {
   /** What the wheels are on. */ surface?: Surface;
@@ -20,22 +20,24 @@ export interface Ride {
   /** 0..1, rubbing along a wall or lip. */ scrape?: number;
   /** Distance along the track, so clicks land on the moulded joints. */ s?: number;
   /** Planes, -1 climbing hard to 1 diving hard. */ dive?: number;
+  /** Helicopters, -1 sinking fast to 1 climbing hard. Taken from `dive` when omitted. */ climb?: number;
+  /** Bikes, 0..1, how far the front wheel is up. */ wheelie?: number;
   /** Planes, 0..1, how tightly it is turning. The skid setting is used when omitted. */ turn?: number;
   /** Paper planes, 0..1, how far into a stall. Estimated from the speed when omitted. */ stall?: number;
 }
 
 /** Loops and the length in seconds of one turn. Each file repeats a little of itself at both ends; see build.py. */
 export const LOOPS = {
-  motor_low: 1.22408, motor_high: 5.1966, wheels_spin: 2.24048, prop: 4.2749, whir: 3.1032, rush: 4.59814, flutter: 3.4766, rustle: 3.5881, wind: 5.32027, skid: 1.19884, scrape: 2.1334,
+  motor_low: 1.22408, motor_high: 5.1966, wheels_spin: 2.24048, buzz: 2.153832, rotor: 3.272721, prop: 4.2749, whir: 3.1032, rush: 4.59814, flutter: 3.4766, rustle: 3.5881, wind: 5.32027, skid: 1.19884, scrape: 2.1334,
   roll_track: 2.15646, roll_table: 2.15646, roll_wood: 2.69619, roll_metal: 2.69619, roll_card: 2.69619, roll_soft: 2.4, roll_paper: 2.4, roll_stone: 2.1, roll_felt: 2.4,
-  room_kitchen: 14, room_cosy: 9.36157, room_attic: 14, room_garden: 14, room_seaside: 14, room_games: 14,
+  room_kitchen: 14, room_cosy: 9.36157, room_attic: 14, room_garden: 14, room_seaside: 14, room_games: 14, room_garage: 11,
   music_kitchen: 51.2, music_cosy: 46.08, music_attic: 44.30769, music_garden: 32, music_seaside: 32, music_games: 31.135125,
 };
 export const SHOTS = [
   'knock1', 'knock2', 'knock3', 'knock4', 'slam1', 'slam2', 'wood1', 'wood2', 'wood3', 'table', 'tray', 'card1', 'card2', 'paper', 'cloth', 'joint1', 'joint2', 'clatter',
   'boost1', 'boost2', 'pad1', 'pad2', 'jump1', 'jump2', 'fall', 'chirp1', 'chirp2', 'chirp3',
   'spring1', 'spring2', 'slip1', 'slip2', 'stick1', 'stick2', 'crumbs1', 'crumbs2', 'gust1', 'gust2', 'glock_low', 'bell', 'bar_f4', 'bar_c5', 'bar_g5', 'bar_f6',
-  'tap1', 'tap2', 'tap3', 'tick1', 'tick2', 'tick3', 'press1', 'press2', 'let_go', 'toy1', 'toy2', 'drawer_out', 'drawer_in', 'thump', 'latch1', 'latch2', 'dull1', 'dull2', 'bead1', 'bead2',
+  'tap1', 'tap2', 'tap3', 'tick1', 'tick2', 'tick3', 'press1', 'press2', 'let_go', 'step', 'toy1', 'toy2', 'drawer_out', 'drawer_in', 'thump', 'latch1', 'latch2', 'dull1', 'dull2', 'bead1', 'bead2',
 ] as const;
 type LoopName = keyof typeof LOOPS; type ShotName = typeof SHOTS[number]; type Name = LoopName | ShotName;
 
@@ -45,9 +47,12 @@ const bank = new Map<Name, Clip>(), asked = new Map<Name, Promise<void>>(), fail
 /** For checking a build: how many sounds are ready, and any that did not load. */
 export const loaded = () => ({ ready: bank.size - failed.filter(n => bank.has(n)).length, failed: [...failed] });
 
+const get = (name: Name) => fetch(`${import.meta.env.BASE_URL}sounds/${name}.m4a`, { priority: ctx ? 'auto' : 'low' }).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); });
+/** What the very first press needs, fetched before it comes: a browser lets nothing sound until then, and a flourish that has to be downloaded first would be late. */
+const early = new Map<Name, Promise<ArrayBuffer | undefined>>(); if (typeof document !== 'undefined' && !silent) for (const n of ['press1', 'press2', 'tick1', 'tick2', 'tick3', 'tap1', 'tap2', 'tap3', 'toy1', 'toy2', 'thump', 'bar_f4', 'bar_c5', 'bar_g5', 'bar_f6', 'glock_low'] as const) early.set(n, get(n).catch(() => undefined));
 function load(name: Name) {
   let p = asked.get(name); if (p || !ctx) return p ?? Promise.resolve(); const c = ctx;
-  p = fetch(`${import.meta.env.BASE_URL}sounds/${name}.m4a`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => c.decodeAudioData(b)).then(buf => {
+  p = (early.get(name) ?? Promise.resolve(undefined)).then(b => b ?? get(name)).then(b => c.decodeAudioData(b)).then(buf => {
     let at = 0; if (!(name in LOOPS)) { const d = buf.getChannelData(0), n = Math.min(d.length, buf.sampleRate * .15); let top = 0, i = 0; for (const v of d) top = Math.max(top, Math.abs(v)); while (i < n && Math.abs(d[i]) < top * .02) i++; at = i < n ? Math.max(0, i / buf.sampleRate - .001) : 0; }
     bank.set(name, { buf, at });
   }).catch(() => { failed.push(name); if (name in LOOPS && !name.startsWith('music')) bank.set(name, { buf: standIn(c, name as LoopName), at: 0 }); });
@@ -55,7 +60,7 @@ function load(name: Name) {
 }
 /** A plain loop for one that did not load: a soft buzz for motors, filtered noise for everything else. */
 function standIn(c: AudioContext, name: LoopName) {
-  const n = Math.ceil(c.sampleRate * (LOOPS[name] + .25)), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0), hz = { motor_low: 700, motor_high: 1500, prop: 262, whir: 786 }[name as string], dull = name.startsWith('room') ? .02 : /^(wind|roll_soft|roll_felt)$/.test(name) ? .05 : .2, vol = name.startsWith('room') ? .03 : .1; let low = 0;
+  const n = Math.ceil(c.sampleRate * (LOOPS[name] + .25)), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0), hz = { motor_low: 700, motor_high: 1500, buzz: 208, prop: 262, whir: 786 }[name as string], dull = name.startsWith('room') ? .02 : /^(wind|roll_soft|roll_felt)$/.test(name) ? .05 : .2, vol = name.startsWith('room') ? .03 : .1; let low = 0;
   const turn = LOOPS[name], tuned = hz && Math.round(hz * turn) / turn; for (let i = 0; i < n; i++) { low += (noise.getChannelData(0)[Math.floor(i % (turn * c.sampleRate))] - low) * dull; const w = tuned ? 2 * Math.PI * tuned * i / c.sampleRate : 0; d[i] = tuned ? (Math.sin(w) + .4 * Math.sin(2 * w) + .2 * Math.sin(3 * w)) * .05 : low * vol; }
   return buf;
 }
@@ -77,7 +82,7 @@ export function unlock() {
     for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); let low = 0; for (let i = 0; i < len; i++) { low += ((Math.random() * 2 - 1) - low) * (.55 - .4 * i / len); x[i] = low * Math.exp(-i / len * 6.5) * (i < 90 ? 0 : 1); } }
     conv.buffer = ir; wet.gain.value = .5; sfx.connect(conv).connect(wet).connect(effects);
     // Buttons first, as those are heard first. Rooms and music wait for a race.
-    void Promise.all([...PRESS, ...TICK, ...TAP].map(load)).then(() => { for (const n of [...MENU, ...SHOTS]) void load(n); for (const n in LOOPS) if (!/^(room|music)/.test(n)) void load(n as LoopName); });
+    void Promise.all([...PRESS, ...TICK, ...TAP].map(load)).then(() => { for (const n of [...MENU, 'rush', 'roll_track', ...SHOTS] as const) void load(n); for (const n in LOOPS) if (!/^(room|music)/.test(n)) void load(n as LoopName); });
   }
   if (ctx.state !== 'running') void ctx.resume();
   menu();
@@ -109,13 +114,13 @@ function standInShot(name: ShotName, vol: number, when: number, rate: number) {
   if (/^(boost|pad|jump|fall|spring|gust)$/.test(n)) hiss(500 * rate, n === 'fall' ? 380 : 3200 * rate, .9, .55, v, when, .08);
   else if (/^(glock|bar_|bell)/.test(name)) bar((BARS.find(b => b[0] === name)?.[1] ?? (name === 'bell' ? 2640 : 1576)) * rate, v * .7, when);
   else if (/^(chirp|paper|cloth|slip|stick|crumbs)$/.test(n)) hiss(1500 * rate, 1100 * rate, 3, .12, v * .4, when);
-  else clack(v * (/^(joint|tick|press|let_go|bead|latch)$/.test(n) ? .5 : 1), when, rate * (/^(wood|table|card|thump|dull|drawer)/.test(n) ? .6 : 1));
+  else clack(v * (/^(joint|tick|press|let_go|step|bead|latch)$/.test(n) ? .5 : 1), when, rate * (/^(wood|table|card|thump|dull|drawer)/.test(n) ? .6 : 1));
 }
 
 // ---- One-shots ----------------------------------------------------------------------------------------------------
 const last: Record<string, number> = {};
 /** Heard in the menus, so fetched first. */
-const MENU = ['let_go', 'toy1', 'toy2', 'drawer_out', 'drawer_in', 'dull1', 'dull2', 'latch1', 'latch2', 'bar_f4', 'bar_c5', 'bar_g5', 'bar_f6', 'glock_low', 'paper', 'card1', 'card2', 'thump', 'bead1', 'bead2', 'slam1', 'bell'] as const;
+const MENU = ['let_go', 'step', 'toy1', 'toy2', 'drawer_out', 'drawer_in', 'dull1', 'dull2', 'latch1', 'latch2', 'bar_f4', 'bar_c5', 'bar_g5', 'bar_f6', 'glock_low', 'paper', 'card1', 'card2', 'thump', 'bead1', 'bead2', 'slam1', 'bell'] as const;
 /** Optional tailoring of a take: no echo, filters in Hz, a slower start, an early end (seconds heard, faded out), how far in to begin. */
 interface Cut { dry?: boolean; lp?: number; hp?: number; rise?: number; end?: number; from?: number }
 /** Plays one of several takes, never the same take twice running, each a touch different in pitch. */
@@ -123,7 +128,7 @@ function hit(names: readonly ShotName[], vol: number, when = 0, rate = 1, wander
   if (!ctx) return; const key = names[0]; let i = Math.floor(Math.random() * names.length); if (names.length > 1 && i === last[key]) i = (i + 1) % names.length; last[key] = i;
   const clip = bank.get(names[i]), r = rate * (1 + (Math.random() - .5) * 2 * wander); const at = ctx.currentTime + when; if (clip) { shot(clip, vol, at, r, cut); return; }
   // Still on its way, as on the very first press: a moment late is better than a beep. If it never comes, the stand-in does.
-  const p = asked.get(names[i]); if (!p || failed.includes(names[i])) { standInShot(names[i], vol, when, r); return; }
+  const p = load(names[i]); if (failed.includes(names[i])) { standInShot(names[i], vol, when, r); return; }
   void p.then(() => { const c = bank.get(names[i]), late = ctx!.currentTime - at; if (late > .25) return; if (c) shot(c, vol, Math.max(at, ctx!.currentTime), r, cut); else standInShot(names[i], vol, Math.max(0, -late), r); });
 }
 function shot(clip: Clip, vol: number, at: number, rate: number, cut?: Cut) {
@@ -132,6 +137,13 @@ function shot(clip: Clip, vol: number, at: number, rate: number, cut?: Cut) {
   if (cut?.rise) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + cut.rise); } else g.gain.value = vol;
   n.connect(g).connect(cut?.dry ? dry : sfx); s.start(at, clip.at + (cut?.from ?? 0));
   if (cut?.end) { g.gain.setTargetAtTime(0, at + cut.end, .025); s.stop(at + cut.end + .2); }
+}
+/** A few moments of one of the loops, as something passes: it swells to `vol` at `peak` seconds and is gone by `sec`, sliding from one speed to another. It begins anywhere in the loop, so no two are alike. */
+function pass(name: LoopName, vol: number, when: number, sec: number, peak: number, r0: number, r1: number, cut: { hp?: number; lp?: number } = {}) {
+  const clip = ctx && bank.get(name); if (!ctx || !clip) return; const c = ctx, t = c.currentTime + when, s = c.createBufferSource(), g = c.createGain(), L = LOOPS[name]; s.buffer = clip.buf; s.loop = true; s.loopStart = .1; s.loopEnd = .1 + L; let n: AudioNode = s;
+  for (const type of ['highpass', 'lowpass'] as const) { const hz = type === 'highpass' ? cut.hp : cut.lp; if (!hz) continue; const f = c.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = .4; n = n.connect(f); }
+  s.playbackRate.setValueAtTime(r0, t); s.playbackRate.linearRampToValueAtTime(r1, t + sec); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + peak); g.gain.setTargetAtTime(0, t + peak, (sec - peak) / 4.5);
+  n.connect(g).connect(sfx); s.start(t, .1 + Math.random() * L); s.stop(t + sec + .25);
 }
 const SOFT = ['knock1', 'knock2'] as const, HARD = ['knock3', 'knock4'] as const, SLAM = ['slam1', 'slam2'] as const, WOOD = ['wood1', 'wood2', 'wood3'] as const, CARD = ['card1', 'card2'] as const, JOINT = ['joint1', 'joint2'] as const;
 // The interface: knuckles on a table, a radio's button, wooden toys, a drawer, a latch, beads.
@@ -159,6 +171,10 @@ function touch(on: SurfaceKind, vol: number, when = 0, rate = 1) {
     case 'felt': case 'cloth': hit(['cloth'], vol * 1.2, when, rate); break;
   }
 }
+
+const heard: Record<string, number> = {};
+/** Seconds since this sound last began, or 0 if that is under `least` and it should be left out, so nothing asked for again and again can pile up. */
+function since(what: string, least: number) { if (!ctx) return 0; const gap = ctx.currentTime - (heard[what] ?? -9); if (gap < least) return 0; heard[what] = ctx.currentTime; return gap; }
 
 export const play = {
   // ---- Stars and the garage
@@ -191,8 +207,8 @@ export const play = {
   },
   drift: () => { note(784, .3, 0, .1); note(1175, .3, .08, .25); }, gate: () => { note(880, .55, 0, .12); note(1319, .5, .07, .3); chime(1319, .2, .07); }, miss: () => { hit(DULL, .4); note(392, .55, 0, .15); note(311, .55, .13, .35); },
   jump: () => hit(['jump1', 'jump2'], .7),
-  /** Pass what the car came down on; card is the cereal-box ramp. */
-  land: (on: SurfaceKind = 'card') => { touch(on, .85); hit(HARD, .5, .004, .9); hit(SOFT, .35, .075); hit(SOFT, .16, .15, 1.12); },
+  /** Pass what the car came down on (card is the cereal-box ramp) and how hard, 0 to 1. A light one is only the tyres; the frame knocks and rattles in a heavy one. */
+  land: (on: SurfaceKind = 'card', power = .7) => { const p = Math.min(1, Math.max(0, power)); touch(on, .3 + .6 * p); if (p > .15) { hit(HARD, .65 * p, .004, 1 - .16 * p); hit(SOFT, .45 * p, .075); } if (p > .45) hit(SOFT, .24 * p, .15, 1.12); },
   fall: () => { hit(['fall'], .8); hit(['table'], .6, .72, .8); hit(['clatter'], .5, .73); hit(SOFT, .2, 1.02, 1.1); },
   /** Spring pad; wading into honey; crumbs under the wheels; caught by moving air. */
   spring: () => { hit(['spring1', 'spring2'], .85); hit(['jump1', 'jump2'], .35, .03, 1.2); }, stick: () => hit(['stick1', 'stick2'], .85), rattle: () => { hit(['crumbs1', 'crumbs2'], .8); hit(JOINT, .3, .05, .8); }, gust: () => hit(['gust1', 'gust2'], .8),
@@ -207,8 +223,8 @@ export const play = {
   // ---- Menus. All small wooden and plastic things, with a marimba for notes, tuned to C as the menu tune is, so any two may overlap.
   /** Focus moves from one thing to another: a fingertip on wood. Quieter still while a key is held down. */
   move: () => { if (!ctx) return; const gap = ctx.currentTime - moved; if (gap < .045) return; moved = ctx.currentTime; hit(TICK, gap < .2 ? .24 : .4, 0, 1, .06, { dry: true }); },
-  /** Back out of a screen: the button comes up, a step lower. */
-  menuBack: () => { hit(['let_go'], .34, 0, .92); hit(TAP, .28, .03, .8); },
+  /** Back out of a screen: the button comes up, and the two notes of `pick` go down instead of up. Light and quick, as it is pressed many times in a row. */
+  menuBack: () => { hit(['let_go'], .26, 0, 1.15); hit(['step'], .42, .004, 1, .01); },
   /** Not yet: the latch is tried and holds. */
   locked: () => { hit(['latch1'], .34); hit(DULL, .4, .05); hit(['latch1'], .22, .115, .9); hit(DULL, .34, .15, .85); },
   /** A piece of toy track clicks into place: it touches, then snaps. */
@@ -227,6 +243,27 @@ export const play = {
   house: () => { quieten(2.2); play.unlock(); run([392, 523, 659, 784, 1047, 1319], .08, .46, .42); hit(['thump'], .4, 1, 1.1); [392, 523, 784, 1047, 1319].forEach((f, i) => note(f, .42 - i * .03, 1 + i * .012)); chime(1047, .16, 1.01); chime(1568, .15, 1.1); },
   /** 3, 2, 1 after a pause, stepping up; 0 is go. */
   tick: (n: number) => { const f = n > 2 ? 523 : n > 1 ? 587 : n > 0 ? 659 : 1047; hit(TAP, .25, 0, .9, .01); note(f, .55, 0, n > 0 ? .3 : .6); if (n < 1) { note(523, .35, .003, .5); note(1568, .22, .02, .4); chime(1047, .14, .003); } },
+
+  // ---- Openings and the way between screens
+  /** The player goes in: a toy is set down, and the bars run up from a deep, warm C. */
+  start: () => { if (!since('start', .5)) return; quieten(1.2); hit(TOY, .38, 0, .95); hit(['thump'], .33, .002, 1.05); [262, 392, 523, 659, 784].forEach((f, i) => note(f, .45 - i * .02, .02 + i * .07, i ? .5 : .7)); note(1047, .36, .4, .55); chime(1047, .12, .4, .55); },
+  /** From one screen to another: a light panel slides past on its rail, a little lower on the way back. Into a race it is a toy rushing by, over a joint in the track. */
+  whoosh: (way: 'on' | 'back' | 'race') => {
+    if (way === 'race') { if (!since('race', .5)) return; pass('rush', 1.5, 0, .8, .28, 1.2, .7, { lp: 3400 }); pass('roll_track', 1, .02, .75, .26, 1.25, .75, { lp: 3200 }); hit(JOINT, .4, .24, .95); hit(JOINT, .32, .31, .9); return; }
+    if (!since('panel', .12)) return; const r = (way === 'on' ? 1 : .8) * (.95 + Math.random() * .1); pass('rush', .68, 0, .25, .09, r * .9, r * 1.1, { lp: 2600 }); pass('roll_track', .3, .01, .22, .08, r * .85, r, { hp: 250, lp: 2200 });
+  },
+  /** One peg of a stat bar clicks in, n from 0, or drops out. Many come at once, so they are very quiet and never crowd each other. */
+  peg: (n: number, up = true) => { const gap = since('peg', .04); if (!gap) return; const i = Math.min(9, Math.max(0, Math.round(n) || 0)); hit(TICK, (up ? .2 : .14) * (gap < .2 ? .75 : 1), 0, (up ? .95 : .72) + i * .04, .015, { dry: true }); },
+  /** A start light comes on, n from 0: the switch behind it. It goes with the note of `count`. */
+  lamp: (n: number) => { if (!since('lamp', .1)) return; const r = 1 + .05 * Math.min(2, Math.max(0, Math.round(n) || 0)); hit(['latch1'], .42, 0, r, .01); hit(TICK, .32, .03, r, .02); },
+  /** The rig with the start lights drops in and catches. */
+  lights: () => { if (!since('lights', .3)) return; hit(['drawer_out'], .35, 0, 1.1); hit(['latch2'], .4, .24, .95); hit(DULL, .25, .245); },
+  /** Soft air as the camera flies in on the start, under the music. */
+  sweep: () => { if (since('sweep', 1)) { pass('wind', .24, 0, 2, .8, .85, 1.15, { hp: 180, lp: 2200 }); pass('rush', .2, .1, 1.8, .75, .65, .8, { lp: 2000 }); } },
+  /** Something with weight lands on a table: the logo, or the number of a place. */
+  thud: () => { if (!since('thud', .08)) return; hit(['thump'], .6, 0, 1.05); hit(['table'], .35, .002, .95); hit(TOY, .2, .003, .85); },
+  /** A place on the podium: a shaker and a few low bars, in step with `win` and in its chord. */
+  cheer: () => { if (!since('cheer', 1)) return; for (let i = 0; i < 11; i++) { const v = i % 2 ? .6 : 1; hit(BEAD, .3 * v, i * .0675, 1.1); hit(['crumbs1', 'crumbs2'], .22 * v, i * .0675, 1, .03, { lp: 6000, from: .1, rise: .008, end: .03 }); } [262, 392, 523].forEach((f, i) => note(f, .35, i * .27, .25)); hit(['thump'], .25, .7, 1.1); note(262, .34, .7, .55); note(392, .26, .712, .55); },
 };
 let moved = -1;
 
@@ -253,23 +290,34 @@ const ROLL: Record<SurfaceKind, { loop: LoopName; vol: number; rate: number }> =
   card: { loop: 'roll_card', vol: .62, rate: 1 }, book: { loop: 'roll_paper', vol: .45, rate: .95 }, cloth: { loop: 'roll_soft', vol: .5, rate: .85 }, felt: { loop: 'roll_felt', vol: .5, rate: 1 }, stone: { loop: 'roll_stone', vol: .5, rate: 1 },
 };
 interface Engine {
-  kind: EngineKind; out: GainNode; tone: BiquadFilterNode; bright: Knob; low: Layer; high: Layer; gears: Layer; prop: Layer; whir: Layer; rush: Layer; flutter: Layer; rustle: Layer; wind: Layer; skid: Layer; scrape: Layer; layers: Layer[];
-  roll?: Layer; on: Surface; since: number; v: number; t: number; load: number; dist: number; joint: number; rough: number; sliding: boolean; chirp: number;
+  kind: EngineKind; out: GainNode; tone: BiquadFilterNode; bright: Knob; low: Layer; high: Layer; buzz: Layer; gears: Layer; rotor: Layer; prop: Layer; whir: Layer; rush: Layer; flutter: Layer; rustle: Layer; wind: Layer; skid: Layer; scrape: Layer; layers: Layer[];
+  roll?: Layer; on: Surface; since: number; v: number; t: number; load: number; /** Bikes: how fast the wheel and motor turn. */ revs: number; dist: number; joint: number; rough: number; sliding: boolean; chirp: number;
 }
 let engine: Engine | undefined;
 
-/** Starts the vehicle's own sounds. Pass true for a propeller plane, 'paper' for a paper plane. */
+/** Starts the vehicle's own sounds. Pass its kind; true is a propeller plane and false a car. */
 export function startEngine(which: boolean | EngineKind) {
   stopEngine(); if (!ctx) return; const kind: EngineKind = which === true ? 'plane' : which === false ? 'car' : which, c = ctx, out = c.createGain(), tone = c.createBiquadFilter();
   out.gain.value = 0; out.gain.setTargetAtTime(1.8, c.currentTime, .15); out.connect(ride); suspend(false); tone.type = 'lowpass'; tone.Q.value = .4; tone.connect(out); const bright = knob(tone.frequency, 1500);
-  const low = layer(c, 'motor_low', tone), high = layer(c, 'motor_high', tone), gears = layer(c, 'wheels_spin', tone), prop = layer(c, 'prop', tone), whir = layer(c, 'whir', tone), rush = layer(c, 'rush', tone), flutter = layer(c, 'flutter', out), rustle = layer(c, 'rustle', out), wind = layer(c, 'wind', out), skid = layer(c, 'skid', out), scrape = layer(c, 'scrape', out);
-  engine = { kind, out, tone, bright, low, high, gears, prop, whir, rush, flutter, rustle, wind, skid, scrape, layers: [low, high, gears, prop, whir, rush, flutter, rustle, wind, skid, scrape], on: 'none', since: 0, v: 0, t: c.currentTime, load: 0, dist: 0, joint: NaN, rough: 5, sliding: false, chirp: 0 };
+  const low = layer(c, 'motor_low', tone), high = layer(c, 'motor_high', tone), buzz = layer(c, 'buzz', tone), gears = layer(c, 'wheels_spin', tone), rotor = layer(c, 'rotor', tone), prop = layer(c, 'prop', tone), whir = layer(c, 'whir', tone), rush = layer(c, 'rush', tone), flutter = layer(c, 'flutter', out), rustle = layer(c, 'rustle', out), wind = layer(c, 'wind', out), skid = layer(c, 'skid', out), scrape = layer(c, 'scrape', out);
+  engine = { kind, out, tone, bright, low, high, buzz, gears, rotor, prop, whir, rush, flutter, rustle, wind, skid, scrape, layers: [low, high, buzz, gears, rotor, prop, whir, rush, flutter, rustle, wind, skid, scrape], on: 'none', since: 0, v: 0, t: c.currentTime, load: 0, revs: .36, dist: 0, joint: NaN, rough: 5, sliding: false, chirp: 0 };
 }
 export function engineTick(v: number, top: number, boosting: boolean, skid: number, air: boolean, ride: Ride = {}) {
-  if (!ctx || !engine) return; const e = engine, t = ctx.currentTime, dt = Math.min(.1, Math.max(.001, t - e.t)), sp = Math.abs(v), k = Math.min(1.35, sp / top), car = e.kind === 'car';
+  if (!ctx || !engine) return; const e = engine, t = ctx.currentTime, dt = Math.min(.1, Math.max(.001, t - e.t)), sp = Math.abs(v), k = Math.min(1.35, sp / top), car = e.kind === 'car' || e.kind === 'bike';
   e.load += ((ride.load ?? Math.min(1, Math.max(0, (sp - e.v) / dt / 22))) - e.load) * Math.min(1, dt * 7); e.v = sp; e.t = t;
   const go = Math.min(1, k * 8), push = 1 + e.load * .5 + (boosting ? .35 : 0), dive = Math.max(-1, Math.min(1, ride.dive ?? 0)), turning = Math.min(1, Math.max(skid, Math.abs(ride.turn ?? 0)));
-  if (car) {
+  if (e.kind === 'bike') {
+    // A battery toy with a card clipped in its spokes. One gear: the flicks and the tiny motor keep time with the wheel, from a slow tick to a purr, and stop when it stops. With the back wheel off the ground or sliding, or the front one up, it spins faster.
+    const up = Math.min(1, Math.max(0, ride.wheelie ?? 0)), want = Math.min(1.3, (.36 + .66 * k + e.load * .04 + Math.min(1, skid) * .07 + (boosting ? .08 : 0)) * (air ? 1.22 : 1 + .14 * up));
+    e.revs += (want - e.revs) * Math.min(1, dt * (air ? 9 : 14)); const n = e.revs * (1 + .009 * Math.sin(t * 1.9) + .006 * Math.sin(t * 4.3)); // no small motor runs quite evenly
+    drive(e.buzz, (.3 + .14 * k) * go * Math.min(1.45, push + .15 * up), n, t, .04); drive(e.high, .03 + .07 * go * n * push, .55 + .42 * n, t); drive(e.gears, (.03 + .13 * k) * go * (air ? 1.4 : 1), .7 + .5 * k, t);
+    turn(e.bright, 1500 + n * 2100 + e.load * 700 + up * 500 + (boosting ? 900 : 0), .05, t); drive(e.wind, .2 * k * k + (boosting ? .12 : 0), .75 + .75 * k, t, .1);
+  } else if (e.kind === 'copter') {
+    // A toy: light blades that flutter, never thump, 17 to 26 times a second. Working harder they flutter faster and the little motor in the same recording sings higher; sinking or hovering, both ease off. A breath of air with speed.
+    const rise = Math.max(-1, Math.min(1, ride.climb ?? -dive)), work = Math.min(1, Math.max(e.load * .8, rise, turning * .4)), beat = .8 + .14 * Math.min(1, k) + .22 * work + (boosting ? .1 : 0) + Math.min(0, rise) * .1;
+    drive(e.rotor, (.36 + .05 * Math.min(1, k) + .1 * work) * (boosting ? 1.12 : 1), beat, t, .1);
+    drive(e.rush, .12 * k * k + turning * .04 * k + (boosting ? .06 : 0), .8 + .3 * k, t, .14); turn(e.bright, 1900 + 700 * Math.min(1, k) + 700 * work + (boosting ? 400 : 0), .12, t);
+  } else if (car) {
     // Two motors take over from each other with speed, with the gears of a real RC car on top. Wheels spinning free in the air let it race.
     const m = Math.min(1, Math.max(0, (k - .25) / .6)), free = (boosting ? 1.12 : 1) * (air ? 1.18 : 1) * (1 - e.load * .05);
     drive(e.low, (.09 + .23 * go) * Math.cos(m * 1.35) * push, (.42 + .62 * k) * free, t); drive(e.high, .27 * go * Math.sin(m * Math.PI / 2) * push, (.42 + .4 * k) * free, t); drive(e.gears, (.06 + .2 * k) * go * push, (.5 + .5 * k) * free, t);
@@ -321,9 +369,11 @@ function fade(b: Bed | undefined, tc: number) { if (!b || !ctx) return; const t 
 
 const endTune = (b: Bed | undefined, tc: number) => { if (b?.src) clear = Math.max(clear, ctx!.currentTime + tc * 4); fade(b, tc); };
 
-/** The house itself. Kitchen: old fridge, wall clock, faint birds. Cosy: an old clock. Attic: rain on the roof, a creak. Garden: blackbird. Seaside: waves and gulls. Games: a humming light, a far-off bell. Each has its own tune. */
-export type Mood = 'kitchen' | 'cosy' | 'attic' | 'garden' | 'seaside' | 'games';
-export function startRoom(which: Mood) { stopRoom(); if (ctx) room = bed(`room_${which}`, 1, .8, air, b => b === room); }
+/** The house itself. Kitchen: old fridge, wall clock, faint birds. Cosy: an old clock. Attic: rain on the roof, a creak. Garden: blackbird. Seaside: waves and gulls. Games: a humming light, a far-off bell. Each has its own tune.
+ * Garage: a strip light, birds beyond the door, a tick of metal, and the rock'n'roll tune. Tower: the old clock slowed until it is a big one, and the driving tune. */
+export type Mood = 'kitchen' | 'cosy' | 'attic' | 'garden' | 'seaside' | 'games' | 'garage' | 'tower';
+const PLACES: Partial<Record<Mood, { room: LoopName; rate?: number; tune: LoopName }>> = { garage: { room: 'room_garage', tune: 'music_cosy' }, tower: { room: 'room_cosy', rate: .72, tune: 'music_games' } };
+export function startRoom(which: Mood) { stopRoom(); const p = PLACES[which]; if (ctx) room = bed(p?.room ?? `room_${which}` as LoopName, 1, .8, air, b => b === room, undefined, p?.rate); }
 export function stopRoom() { fade(room, .15); room = undefined; }
 
 /** The menus' own tune: the seaside one played softly, as if in the next room. Slowed from D to C, the key of the menu sounds, with the deep bass and the bright top taken off. */
@@ -343,6 +393,6 @@ function lift() { if (!ctx || !tune?.src) return; const t = ctx.currentTime; tun
 export const mood = { get lead() { return lead; }, set lead(on: boolean) { if (on !== lead) { lead = on; lift(); } } };
 export function startMusic(which: Mood) {
   menuMusic(false); stopMusic(); if (!ctx) return; startRoom(which); lead = false; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = .3;
-  tune = bed(`music_${which}`, TUNE, .5, score, b => b === tune, lp);
+  tune = bed(PLACES[which]?.tune ?? `music_${which}` as LoopName, TUNE, .5, score, b => b === tune, lp);
 }
 export function stopMusic() { endTune(tune, .2); tune = undefined; }

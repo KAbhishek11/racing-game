@@ -57,8 +57,8 @@ export function layout(): Layout {
       movers: [
         { id: 'disco', r: 0, h: 0, move: { k: 'spin', at: [44, 74, 24], time: 9 } },
         { id: 'blades', r: 0, h: 0, move: { k: 'spin', at: [-121, 5.5, -14], time: .7 } },
-        { id: 'chopper', r: 6, h: 6, move: { k: 'circle', at: [72, 57, 16], r: 9, time: 7 } },
-        { id: 'balloon', r: 5.5, h: 13, move: { k: 'slide', a: [-44, 78, 62], b: [20, 72, 44], time: 21 } },
+        { id: 'chopper', r: 6, h: 6, move: { k: 'circle', at: [72, 57, 16], r: 9, time: 7, fly: true } },
+        { id: 'balloon', r: 5.5, h: 13, move: { k: 'slide', by: 'air', a: [-44, 78, 62], b: [20, 72, 44], wide: 3, time: 21 } },
       ],
       winds: [{ min: [-140, 9, -34], max: [-102, 80, 8], push: [0, 13, 0], time: 6 }, { min: [96, 50, -40], max: [140, 92, 30], push: [-6, 0, 0] }],
       bounds: ROOM,

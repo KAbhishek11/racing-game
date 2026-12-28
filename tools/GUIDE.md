@@ -32,11 +32,11 @@ Aim for a race of 80-110 seconds: car laps 850-1200 long at about 37 per second;
 ## Flying numbers (settled)
 | | Toy plane | Paper plane |
 |---|---|---|
-| Speed of the starters / with boost | 41.5-43 / 50-53 | 36-37 gliding, 39-40 at best / 49-50 |
-| Turn radius, stick held .4 s / tight turn held | 14-15 / 9.3-9.8 | 14-15 / 9.4-9.9 |
+| Speed of the starters / with boost | 41.5-43 / 50-53 | 36-37 gliding, 39-40 at best / 48-49 |
+| Turn radius, stick held .4 s / tight turn held | 14-15 / 9.1-9.4 | 14-15 / 9.2-9.5 |
 | Half the full turn after / still turns after letting go | .13-.15 s / 4 degrees | .15-.17 s / 4 degrees |
 | Tap of .1 s | 5 degrees, 1.8 aside | 4 degrees, 1.6 aside |
-| Sink, nose level | none | .6-.7/s |
+| Sink, nose level | none | .6/s |
 
 - The plane never steers by itself. A turn the player already makes may be up to 1.3 times stronger if it leads to the next hoop; nothing at rest, nothing against the stick (`test/flying.test.ts`).
 - Hoops: radius 7.5-8.5, 100 apart or more, better 110-150, 9-12 a lap, the next one on the screen soon after the last. Over 70 degrees from hoop to hoop only as one bend, with 25 of straight before the next hoop and no wall within 45 behind it. `gate()` takes `off` and `face`, `hoops()` takes places in clear air; at most 8 off the course line, or rivals and the drawn road cannot follow.

@@ -1,6 +1,7 @@
 /** How hard and how annoying flying is, for people who only know what the screen shows (`flier` in people.ts). `EASE=1 vitest run test/ease` prints everything; `EASE=living,attic` only those races; SEEDS=8 flies more. */
 import { describe, expect, it } from 'vitest';
-import { PLANE_GRID, PlayerPlane } from '../src/plane';
+import { PLANE_GRID, type PlayerPlane } from '../src/plane';
+import { makePlayer } from '../src/field';
 import { RACES } from '../src/races';
 import { type World, gatePos } from '../src/racers';
 import { V } from '../src/path';
@@ -15,7 +16,7 @@ interface Stay { from: number; to: number; hits: number; v: number; low: number 
 const bump = (s: Stay) => s.hits > 0 || s.low < s.v * .9;
 /** Alone on the course, from the back of the grid to the flag. */
 function flight(w: World, mine: Spec, seed: number, level: Level) {
-  const p = new PlayerPlane(mine, w, true), fly = flier(seed, level), n = w.gates.length, miss = new Array<number>(n).fill(0), past = new Array<number>(n).fill(0); p.place(-5 - 3 * PLANE_GRID.slot, PLANE_GRID.side); p.v = PLANE_GRID.v0;
+  const p = makePlayer(mine, w) as PlayerPlane, fly = flier(seed, level), n = w.gates.length, miss = new Array<number>(n).fill(0), past = new Array<number>(n).fill(0); p.place(-5 - 3 * PLANE_GRID.slot, PLANE_GRID.side); p.v = PLANE_GRID.v0;
   const o = V(), was = V(), off = { late: 0, over: 0, height: 0, away: 0 }, bend = w.gates.map((g, i) => { let j = (i + n - 1) % n; while (w.gates[j].gold) j = (j + n - 1) % n; const a = w.gates[j].pos; return Math.sign((g.pos.x - a.x) * w.gates[j].dir.z - (g.pos.z - a.z) * w.gates[j].dir.x) || 1; });
   let cross: { k: number; x: number; y: number; r: number } | undefined;
   let t = 0, knocks = 0, resets = 0, run = 0, most = 0, keys = 0, full = 0, swings = 0, side = 0, x = 0, y = 0, slow = 0, got = false, stay: Stay | undefined; const stays: Stay[] = [], inside = p as unknown as { touch: number }; p.onEvent = e => { if (e === 'hit') knocks++; if (e === 'respawn') resets++; };
@@ -41,7 +42,7 @@ const LEVELS: Level[] = ['practised', 'ordinary', 'beginner', 'phone'], pc = (x:
 const legs = async (kind: Kind) => { const out: [string, World][] = []; for (const r of RACES) if (flies(r.kind) || r.then && flies(r.then)) { if (SHOW && SHOW !== '1' && !SHOW.split(',').includes(r.id)) continue; const l = (await r.load()).layout(); for (const w of [l.world, l.next]) if (w?.kind === kind) out.push([r.id, w]); } return out; };
 
 describe('flying is easy enough', () => {
-  for (const kind of ['plane', 'paper'] as const) it(`for people with a ${kind}`, async () => {
+  for (const kind of ['plane', 'copter', 'paper'] as const) it(`for people with a ${kind}`, async () => {
     const out: string[] = [], bad: string[] = [];
     if (SHOW) for (const s of starters(kind)) { const f = feel(s), g = (x: number[], k: number) => x.slice(1).map(v => (v * k).toFixed(k > 1 ? 0 : 1).padStart(5)).join(''); out.push(`${s.id.padEnd(10)} held .1 .2 .35 .6 1 s: turns${g(f.turn, 180 / Math.PI)} deg  climbs${g(f.up, 1)}  drops${g(f.down, 1)}`); }
     for (const [id, w] of await legs(kind)) for (const l of SHOW ? LEVELS : ['ordinary', 'beginner'] as Level[]) {

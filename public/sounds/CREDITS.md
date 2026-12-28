@@ -19,6 +19,10 @@ Files were cut and mixed by `tools/sounds/build.py`. A file made from several re
 | prop.m4a | A small propeller plane.wav | straget | https://freesound.org/s/403316/ | CC0 1.0 | held on one note, raised to 1.6x speed so it is the size of a model plane, engine throb between its overtones removed, evened out and looped |
 | whir.m4a | Hairdryer_Low.wav | Q.K. | https://freesound.org/s/56248/ | CC0 1.0 | tuned to the plane's sixth overtone, evened out and looped |
 | rush.m4a | hairdryer2.wav | UncleSigmund | https://freesound.org/s/31466/ | CC0 1.0 | only the air kept, its tones removed, evened out and looped |
+| buzz.m4a | Something_Stucked_In_The_Fan_01.wav | moai15 | https://freesound.org/s/336379/ | CC0 1.0 | single flicks cut out, raised in pitch and set in an even row like a card in the spokes, over a small drill made lighter, then looped |
+| buzz.m4a | Electric Drill | stomachache | https://freesound.org/s/262213/ | CC0 1.0 | single flicks cut out, raised in pitch and set in an even row like a card in the spokes, over a small drill made lighter, then looped |
+| rotor.m4a | RC helicopter in the middle of a city | edfuentesg | https://freesound.org/s/416418/ | CC0 1.0 | the blades of a real radio-controlled toy, city rumble removed, their flutter made clearer, 22 a second, with a toy drill held on one note as the motor |
+| rotor.m4a | Electric toydrill. | PappaBert | https://freesound.org/s/417983/ | CC0 1.0 | the blades of a real radio-controlled toy, city rumble removed, their flutter made clearer, 22 a second, with a toy drill held on one note as the motor |
 | flutter.m4a | Flag in the wind #1 | Joseph SARDIN | https://bigsoundbank.com/flag-in-the-wind-1-s1632.html | CC0 1.0 | raised to 1.4x speed so the cloth is as light as paper, low flaps reduced, looped |
 | rustle.m4a | paper_rustle_2.wav | StarTowerStudio | https://freesound.org/s/426815/ | CC0 1.0 | levelled, looped, handling rumble removed |
 | wind.m4a | Soft Wind Blowing.mp3 | Aeonemi | https://freesound.org/s/180328/ | CC0 1.0 | levelled and looped |
@@ -114,6 +118,8 @@ Files were cut and mixed by `tools/sounds/build.py`. A file made from several re
 | press2.m4a | Wood_Knocks_2.aif | RutgerMuller | https://freesound.org/s/103999/ | CC0 1.0 | a flat radio button going down, softened, over one light knock on wood |
 | let_go.m4a | Flat Button Clicks | Phil25 | https://freesound.org/s/202909/ | CC0 1.0 | the same button coming up, softened, over one light knock on wood |
 | let_go.m4a | Wood_Knocks_4.aif | RutgerMuller | https://freesound.org/s/104001/ | CC0 1.0 | the same button coming up, softened, over one light knock on wood |
+| step.m4a | Marimba - E#6 (Marimba_hit_Outrigger_F5_loud_01.wav) | Samulis | https://freesound.org/s/373584/ | CC0 1.0 | two bars, the higher one lowered to C6, each stopped short: one step down |
+| step.m4a | Marimba - F#5 (Marimba_hit_Outrigger_G4_loud_01.wav) | Samulis | https://freesound.org/s/373586/ | CC0 1.0 | two bars, the higher one lowered to C6, each stopped short: one step down |
 | toy1.m4a | Rummaging Through Wooden Toys v2 - tight micing.wav | rodincoil | https://freesound.org/s/271375/ | CC0 1.0 | one wooden toy knocking on another, cut out, softened |
 | toy2.m4a | Rummaging Through Wooden Toys v2 - tight micing.wav | rodincoil | https://freesound.org/s/271375/ | CC0 1.0 | one wooden toy knocking on another, cut out, softened |
 | drawer_out.m4a | Wooden_Drawer_open_close_2 (of 2) | Rudmer_Rotteveel | https://freesound.org/s/364105/ | CC0 1.0 | the last of the slide and the stop, softened |
@@ -138,6 +144,11 @@ Files were cut and mixed by `tools/sounds/build.py`. A file made from several re
 | room_garden.m4a | Strong wind #2 | Joseph SARDIN | https://bigsoundbank.com/strong-wind-2-s0152.html | CC0 1.0 | a blackbird, an evening chorus and a light breeze, filtered and mixed into one loop |
 | room_seaside.m4a | Small waves and beach #1 | Joseph SARDIN | https://bigsoundbank.com/small-waves-and-beach-1-s1446.html | CC0 1.0 | small waves and gulls over a harbour, filtered and mixed into one loop |
 | room_seaside.m4a | Gulls on the Harbor | Joseph SARDIN | https://bigsoundbank.com/gulls-on-the-harbor-s2573.html | CC0 1.0 | small waves and gulls over a harbour, filtered and mixed into one loop |
+| room_garage.m4a | Neon or transformer #1 | Joseph SARDIN | https://bigsoundbank.com/neon-or-transformer-1-s2118.html | CC0 1.0 | a humming light, still air, birds beyond a shut door and a few ticks of metal, filtered and mixed into one loop |
+| room_garage.m4a | birds 01.wav | Anthousai | https://freesound.org/s/398736/ | CC0 1.0 | a humming light, still air, birds beyond a shut door and a few ticks of metal, filtered and mixed into one loop |
+| room_garage.m4a | Fan med far.wav | Adam_N | https://freesound.org/s/330265/ | CC0 1.0 | a humming light, still air, birds beyond a shut door and a few ticks of metal, filtered and mixed into one loop |
+| room_garage.m4a | lego 09.wav | Anthousai | https://freesound.org/s/398508/ | CC0 1.0 | a humming light, still air, birds beyond a shut door and a few ticks of metal, filtered and mixed into one loop |
+| room_garage.m4a | aluminum09.wav | Necrosensual | https://freesound.org/s/33913/ | CC0 1.0 | a humming light, still air, birds beyond a shut door and a few ticks of metal, filtered and mixed into one loop |
 | room_games.m4a | Neon or transformer #1 | Joseph SARDIN | https://bigsoundbank.com/neon-or-transformer-1-s2118.html | CC0 1.0 | a humming light, a fan, and a far-off pinball bell and glockenspiel notes, filtered and mixed into one loop |
 | room_games.m4a | Fan med far.wav | Adam_N | https://freesound.org/s/330265/ | CC0 1.0 | a humming light, a fan, and a far-off pinball bell and glockenspiel notes, filtered and mixed into one loop |
 | room_games.m4a | Glockenspiel_17_g3_03 | cabled_mess | https://freesound.org/s/348883/ | CC0 1.0 | a humming light, a fan, and a far-off pinball bell and glockenspiel notes, filtered and mixed into one loop |

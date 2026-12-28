@@ -11,7 +11,7 @@ import { settingsSheet } from './options';
 
 /** Seconds of racing after which leaving is worth a question. */
 const WORTH = 10;
-const row = (what: string, i: Icon, text: string, ask = false) => `<li${ask ? ` data-ask="${what}"` : ''}><button class="row" data-do="${what}">${icon(i)}<span>${text}</span></button></li>`;
+const row = (what: string, i: Icon, text: string, ask = false) => `<li${ask ? ` data-ask="${what}"` : ''}><button class="key row" data-do="${what}">${icon(i)}<span>${text}</span></button></li>`;
 const word = (t: string) => `<h2 class="word">${t}</h2>`;
 
 /** Shown over a stopped race. main.ts removes the returned element when the race goes on. */
@@ -23,7 +23,7 @@ export function paused(p: { race: RaceInfo; kind?: Kind; lap: number; laps: numb
       <div class="how" hidden>${word('Controls')}<button class="btn" data-do="list">${icon('back')}Back</button></div></div>
     <div class="stand glass"><b class="at">${p.place}<i>${ordinal(p.place).toLowerCase()}</i></b><div><h3>${p.race.title}</h3>
       <dl><div><dt>Lap</dt><dd>${p.lap} of ${p.laps}</dd></div><div><dt>Time</dt><dd>${clock(p.time)}</dd></div><div><dt>Best</dt><dd>${record ? clock(record) : 'None yet'}</dd></div></dl></div>
-      <p>${cupIcon(won)}<span>${won ? `${cupName(won)}<br>if you finish like this` : 'The top 3 win<br>a cup and stars'}</span></p></div>
+      <p>${cupIcon(won)}<span>${won ? `${cupName(won)} <br>if you finish like this` : 'The top 3 win <br>a cup and stars'}</span></p></div>
     <div class="board glass" hidden>${controlsCard(p.kind ?? p.race.kind)}</div>`);
   e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', 'Paused');
   const $ = (q: string) => e.querySelector<HTMLElement>(q)!;
@@ -35,7 +35,7 @@ export function paused(p: { race: RaceInfo; kind?: Kind; lap: number; laps: numb
   const unask = () => { const li = e.querySelector<HTMLElement>('li.ask'); if (!li) return; li.classList.remove('ask'); li.querySelector('.sure')!.remove(); const b = li.querySelector<HTMLElement>('.row')!; b.hidden = false; lead($('[data-do="resume"]')); return b; };
   const ask = (what: string) => {
     unask(); const li = $(`[data-ask="${what}"]`), box = document.createElement('div'); box.className = 'sure'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Lose this race?');
-    box.innerHTML = `<span>Lose this race?</span><button class="yes" data-do="yes-${what}">Yes</button><button data-do="no">No</button>`;
+    box.innerHTML = `<span>Lose this race?</span><button class="key yes" data-do="yes-${what}">Yes</button><button class="key" data-do="no">No</button>`;
     li.classList.add('ask'); li.firstElementChild!.toggleAttribute('hidden', true); li.append(box); const no = box.lastElementChild as HTMLElement; lead(no); focus(no);
   };
   const show = (how: boolean) => { unask(); $('.main').hidden = $('.stand').hidden = how; $('.how').hidden = $('.board').hidden = !how; e.classList.toggle('reading', how); const b = $(how ? '[data-do="list"]' : '[data-do="resume"]'); lead(b); focus(how ? b : $('[data-do="controls"]')); };
@@ -50,7 +50,9 @@ export function paused(p: { race: RaceInfo; kind?: Kind; lap: number; laps: numb
   const stop = () => { clearTimeout(timer); removeEventListener('keydown', skip, true); document.removeEventListener('visibilitychange', hide); };
   function count() {
     if (p.time <= 0) { go(); return; } // the race's own countdown is still to come
-    state = 'count'; e.className = 'pause counting'; e.innerHTML = '<button data-do="now" data-back data-first aria-label="Go now"></button><b class="digit" aria-hidden="true"></b>'; focus(e.firstElementChild as HTMLElement);
+    // The race is in sight at once; the drawer is still sliding shut behind the first number.
+    const shut = document.createElement('div'); shut.className = 'shut'; shut.inert = true; if (!calm()) { shut.append(...e.childNodes); setTimeout(() => shut.remove(), 200); }
+    state = 'count'; e.className = 'pause counting'; e.innerHTML = '<button data-do="now" data-back data-first aria-label="Go now"></button><b class="digit" aria-hidden="true"></b>'; if (shut.firstChild) e.append(shut); focus(e.firstElementChild as HTMLElement);
     addEventListener('keydown', skip, true); document.addEventListener('visibilitychange', hide); let n = 3; const digit = $('.digit');
     const beat = () => { if (!e.isConnected) { stop(); return; } if (!n) { go(); return; } digit.replaceWith(digit); digit.textContent = String(n); audio.play.tick(n--); timer = window.setTimeout(beat, 400); }; beat();
   }

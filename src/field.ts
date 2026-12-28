@@ -1,19 +1,23 @@
 import { Color } from 'three';
 import { AiCar, CAR_GRID, PlayerCar, bumpCars } from './car';
+import { AiBike, PlayerBike } from './bike';
+import { AiCopter, PlayerCopter } from './copter';
 import { AiPlane, PLANE_GRID, PlayerPlane, bumpPlanes } from './plane';
 import { clamp } from './path';
 import { Racer, World, noControls } from './racers';
 import { type Kind, Spec, flies, vehiclesFor } from './specs';
 
 export type Player = PlayerCar | PlayerPlane;
-export const makePlayer = (s: Spec, w: World): Player => flies(w.kind) ? new PlayerPlane(s, w, true) : new PlayerCar(s, w, true);
-export const makeRival = (s: Spec, w: World, skill: number, lane: number, waits = false): Racer => flies(w.kind) ? new AiPlane(s, w, skill, lane, waits) : new AiCar(s, w, skill, lane);
+/** A bike is a kind of car and a helicopter a kind of plane, so `instanceof` still tells road from air. */
+const DRIVERS = { car: PlayerCar, bike: PlayerBike, plane: PlayerPlane, copter: PlayerCopter, paper: PlayerPlane }, RIVALS = { car: AiCar, bike: AiBike, plane: AiPlane, copter: AiCopter, paper: AiPlane };
+export const makePlayer = (s: Spec, w: World): Player => new DRIVERS[w.kind](s, w, true);
+export const makeRival = (s: Spec, w: World, skill: number, lane: number, waits = false): Racer => new RIVALS[w.kind](s, w, skill, lane, waits);
 export const bumpRacers = (racers: Racer[], onBump: (strength: number) => void) => (flies(racers[0].world.kind) ? bumpPlanes : bumpCars)(racers, onBump);
 
-/** How much a rival's lap time changes, in percent, for each point of speed, acceleration and handling above 7. Measured with `FAIR=1 npx vitest run test/vehicles.test.ts`. */
-const PACE: Record<Kind, [number, number, number]> = { car: [-.5, -.1, 0], plane: [-.43, -.07, -.03], paper: [-.44, 0, -.3] };
+/** How much a rival's lap time changes, in percent, for each point of speed, acceleration and handling above 5. Measured with `FAIR=1 npx vitest run test/vehicles.test.ts`. */
+const PACE: Record<Kind, [number, number, number]> = { car: [-.5, -.1, 0], bike: [-.5, -.03, 0], copter: [-.33, -.01, 0], plane: [-.36, -.03, 0], paper: [-.36, 0, -.24] };
 /** Evens rivals out, so that a race is as hard whoever turns up. */
-const even = (s: Spec) => { const [a, b, c] = PACE[s.kind]; return 1 + (a * (s.speed - 7) + b * (s.accel - 7) + c * (s.handling - 7)) / 100; };
+const even = (s: Spec) => { const [a, b, c] = PACE[s.kind]; return 1 + (a * (s.speed - 5) + b * (s.accel - 5) + c * (s.handling - 5)) / 100; };
 
 /** Player first, lined up at the back of the grid. When a race carries on in a new vehicle, each starts `behind` units back at speed v. `harder` is added to every rival's skill. */
 export function makeField(mine: Spec, rivals: Spec[], w: World, behind?: number[], v = 24, harder = 0) {

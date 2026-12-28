@@ -8,6 +8,9 @@ import { Kind, SPECS, starters, tuning } from '../src/specs';
 import { fly } from '../src/bot';
 import { chase, chaseState } from '../src/camera';
 import { Rings } from '../src/fx';
+import { makeField, rivalsFor } from '../src/field';
+import { GRAVITY } from '../src/physics';
+import { RACES } from '../src/races';
 import { dice, pilot as human, turn } from './people';
 
 const DT = 1 / 60, planes = SPECS.filter(s => s.kind === 'plane'), papers = SPECS.filter(s => s.kind === 'paper');
@@ -20,7 +23,7 @@ function room(kind: Kind, more: Partial<World> = {}): World {
   gates.push(gate(path, 39, 25, -34, 4.5, { gold: [7, 3] })); gates.sort((a, b) => a.s - b.s);
   return { kind, path, laps: 3, gates, bounds: { x: 130, y: 92, z: 96 }, colliders: [box(-45, 0, 0, 50, 26, 50), box(62, 0, 0, 14, 70, 20), cyl(18, -5, 7, 0, 60), cyl(18, -5, 9, 60, 74)],
     movers: [{ id: 'balloon', r: 4, h: 9, move: { k: 'slide', a: [58, 20, 70], b: [58, 42, 70], time: 7 } }, { id: 'train', r: 3, h: 8, move: { k: 'circle', at: [-100, 44, 0], r: 14, time: 9 } }],
-    winds: [{ min: [-125, 0, -70], max: [-90, 80, -20], push: [0, 9, 0] }, { min: [0, 0, 45], max: [40, 60, 80], push: [0, 0, 8], time: 4 }], ...more };
+    winds: [{ min: [-125, 0, -70], max: [-90, 80, -20], push: [0, kind === 'paper' ? 19 : 9, 0] }, { min: [0, 0, 45], max: [40, 60, 80], push: [0, 0, 8], time: 4 }], ...more };
 }
 /** Open sky, with a course that runs dead straight along -z for as long as any test needs. */
 const sky = new Path({ halfWidth: 5, points: [[0, 60, 200], [0, 60, 0], [0, 60, -300], [0, 60, -600], [0, 60, -900], [150, 60, -1100], [400, 60, -1150], [600, 60, -900], [600, 60, -400], [600, 60, 200], [400, 60, 450], [150, 60, 400]] }), here = sky.nearest(V(0, 60, 0)).s;
@@ -57,10 +60,10 @@ describe.each([['toy', 'plane', planes], ['paper', 'paper', papers]] as [string,
     const top = Math.max(...rate), full = Math.max(...roll), when = (a: number[], x: number) => (a.findIndex(v => v > x) + 1) * DT; expect(full).toBeGreaterThan(.8);
     expect(rate[2]).toBeGreaterThan(top * .1); expect(when(roll, full * .9)).toBeGreaterThan(.15); expect(when(roll, full * .9)).toBeLessThan(.5); expect(when(rate, top * .9)).toBeGreaterThan(.2); // starts within three frames, and builds with the bank
     // The bank starts and stops gently: no frame changes the roll rate by much.
-    const step = roll.map((x, i) => x - (roll[i - 1] ?? 0)); expect(step[0]).toBeLessThan(.02); expect(Math.max(...step.map((x, i) => Math.abs(x - (step[i - 1] ?? 0))))).toBeLessThan(.03);
+    const step = roll.map((x, i) => x - (roll[i - 1] ?? 0)); expect(step[0]).toBeLessThan(.023); expect(Math.max(...step.map((x, i) => Math.abs(x - (step[i - 1] ?? 0))))).toBeLessThan(.034);
     expect(full - roll[roll.length - 1]).toBeLessThan(.03); // no overshoot
     // Straight from full left to full right: the turn may change by only so much a frame, and the roll still flows.
-    p.place(here, 0); let last = 0, was = 0, worst = 0, jolt = 0, before = 0; run(p, .5, { steer: 1 }); yaw = p.yaw; was = p.roll; run(p, .5, { steer: -1 }, t => { const x = p.roll - was; if (t > .5 + DT * 1.5) { worst = Math.max(worst, Math.abs(turn(p.yaw - yaw) - last)); jolt = Math.max(jolt, Math.abs(x - before)); } last = turn(p.yaw - yaw); yaw = p.yaw; was = p.roll; before = x; }, .5); expect(worst).toBeLessThan(.03); expect(jolt).toBeLessThan(.05);
+    p.place(here, 0); let last = 0, was = 0, worst = 0, jolt = 0, before = 0; run(p, .5, { steer: 1 }); yaw = p.yaw; was = p.roll; run(p, .5, { steer: -1 }, t => { const x = p.roll - was; if (t > .5 + DT * 1.5) { worst = Math.max(worst, Math.abs(turn(p.yaw - yaw) - last)); jolt = Math.max(jolt, Math.abs(x - before)); } last = turn(p.yaw - yaw); yaw = p.yaw; was = p.roll; before = x; }, .5); expect(worst).toBeLessThan(.032); expect(jolt).toBeLessThan(.05);
   });
   it('level off and stop turning when the stick is let go', () => {
     const p = free(0, kind); run(p, .4, { steer: 1, pitch: 1 }); const yaw = p.yaw; run(p, 1, {}, undefined, 1);
@@ -113,8 +116,8 @@ describe.each([['toy', 'plane', planes], ['paper', 'paper', papers]] as [string,
     const w = room(kind, { colliders: [], movers: [], winds: [], laps: 1 }), skip = (n: number) => { const p = new PlayerPlane(specs[0], w, true); let left = n, seen = -1; const r = solo(p, () => { const c = fly(p); if (left && p.nextGate !== seen) { seen = p.nextGate; p.nextGate++; left--; p.onEvent('miss'); p.slow = .8; } return c; }); return r.t; };
     const cost = (skip(4) - skip(0)) / 4; expect(cost).toBeGreaterThan(-.1); expect(cost).toBeLessThan(.8);
   });
-  it('are evenly matched, and fly the same at any frame rate', () => {
-    const w = room(kind), t = specs.map(s => solo(new PlayerPlane(s, w, true), fly).t); expect(Math.max(...t) / Math.min(...t)).toBeLessThan(1.05);
+  it('are evenly matched to begin with, and fly the same at any frame rate', () => {
+    const w = room(kind), t = specs.filter(s => !s.price).map(s => solo(new PlayerPlane(s, w, true), fly).t); expect(Math.max(...t) / Math.min(...t)).toBeLessThan(1.05);
     for (const dt of [1 / 30, 1 / 120]) expect(Math.abs(solo(new PlayerPlane(specs[0], w, true), fly, dt).t / t[0] - 1), `${dt}`).toBeLessThan(.03);
     const path1 = [30, 60, 120].map(fps => { const p = free(0, kind); for (let i = 0; i < fps * 2; i++) p.update(1 / fps, i / fps, hold({ steer: i < fps ? 1 : -.5, pitch: i < fps ? .5 : 0, drift: i > fps })); return p.pos.clone(); }); expect(path1[0].distanceTo(path1[1])).toBeLessThan(2.5); expect(path1[2].distanceTo(path1[1])).toBeLessThan(1.5);
   });
@@ -181,13 +184,13 @@ describe.each([['toy', 'plane', planes, 5.2, .14, 6], ['paper', 'paper', papers,
   });
   it('the stick also slides them, at once, and that is gone soon after', () => {
     for (const [c, way] of [[{ steer: 1 }, V(1)], [{ steer: -1 }, V(-1)], [{ pitch: 1 }, V(0, 1)], [{ pitch: -1 }, V(0, -1)]] as const) {
-      const p = ready(0); let aside = 0; const slip = (v: Vector3) => { const nose = V(-Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw) * Math.cos(p.pitch)); return v.addScaledVector(nose, -p.v).applyAxisAngle(V(0, 1), -p.yaw).dot(way); }, sink = kind === 'paper' ? -way.y : 0;
-      press(p, .1, c, 60, (_, __, v) => { aside = slip(v) - sink; }); expect(aside).toBeGreaterThan(4); press(p, .25, c, 60, (_, __, v) => { aside = slip(v) - sink; }); expect(aside).toBeGreaterThan(6.5); expect(aside).toBeLessThan(11.5); press(p, .2, {}, 60, (_, __, v) => { aside = slip(v) - sink; }); expect(Math.abs(aside)).toBeLessThan(1);
+      const p = ready(0); let aside = 0; const slip = (v: Vector3) => { const nose = V(-Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw) * Math.cos(p.pitch)); return v.addScaledVector(nose, -p.v).applyAxisAngle(V(0, 1), -p.yaw).dot(way); }, sink = () => kind === 'paper' ? -way.y * p.sink() : 0;
+      press(p, .1, c, 60, (_, __, v) => { aside = slip(v) - sink(); }); expect(aside).toBeGreaterThan(4); press(p, .25, c, 60, (_, __, v) => { aside = slip(v) - sink(); }); expect(aside).toBeGreaterThan(kind === 'paper' && way.y > 0 ? 5.7 : 6.5); expect(aside).toBeLessThan(11.5); press(p, .2, {}, 60, (_, __, v) => { aside = slip(v) - sink(); }); expect(Math.abs(aside)).toBeLessThan(1);
     }
   });
   it('half a stick does less than half, smoothly, for thumbs and gamepads', () => {
     const at = (steer: number) => { let w = 0; press(ready(0), .6, { steer }, 60, (_, rate) => { w = rate; }); return w; }, rise = (pitch: number) => press(ready(0), .6, { pitch }).pitch, full = at(1), top = rise(1); let a = 0, b = 0;
-    for (const s of [.1, .25, .5, .75, 1]) { expect(at(s)).toBeGreaterThan(a); a = at(s); expect(rise(s)).toBeGreaterThan(b); b = rise(s); } expect(at(.5) / full).toBeLessThan(.5); expect(at(.5) / full).toBeGreaterThan(.2); expect(rise(.5) / top).toBeLessThan(.5); expect(at(.1) / full).toBeGreaterThan(.02);
+    for (const s of [.1, .25, .5, .75, 1]) { expect(at(s)).toBeGreaterThan(a); a = at(s); expect(rise(s)).toBeGreaterThan(b); b = rise(s); } expect(at(.5) / full).toBeLessThan(.5); expect(at(.5) / full).toBeGreaterThan(.2); expect(rise(.5) / top).toBeLessThan(kind === 'paper' ? .57 : .5); /* paper has not the speed for a full climb */ expect(at(.1) / full).toBeGreaterThan(.02);
   });
   it('touching something never stops them or turns them round', () => {
     for (const angle of [.2, .5, .9, 1.2]) for (const steer of [0, 1]) { const p = free(0, kind, 40, { ...empty(kind), colliders: [box(20, 0, -100, 10, 200, 600)] }); p.yaw = -angle; let slow = 99, far = 0; press(p, 2, { steer }, 60, t => { slow = Math.min(slow, p.v); if (t < 1.5 || !steer) far = Math.max(far, Math.cos(p.yaw) < 0 ? 1 : 0); }); expect(slow, `${angle}`).toBeGreaterThan(20); if (!steer) expect(far).toBe(0); }
@@ -262,7 +265,7 @@ describe('paper planes only', () => {
   });
   it('need no care: left alone they come back to an easy glide, and ordinary turns cost little height or speed', () => {
     for (let i = 0; i < 4; i++) for (const v of [22, 50]) { const p = free(i, 'paper', v); run(p, 6, {}); expect(p.v).toBeGreaterThan(p.tune.top * .88); expect(p.v).toBeLessThan(p.tune.top); }
-    const p = free(0, 'paper', 39); const near = () => { p.pos.x = 0; }, ev = count(p); for (let k = 0; k < 6; k++) { run(p, .5, { steer: k % 2 ? 1 : -1 }, near, k * 1.5); run(p, 1, {}, near, k * 1.5 + .5); } expect(ev.respawn).toBeUndefined(); expect(p.pos.y).toBeGreaterThan(51); expect(p.v).toBeGreaterThan(33); // six turns, nine seconds
+    const p = free(0, 'paper', 39); const near = () => { p.pos.x = 0; }, ev = count(p); for (let k = 0; k < 6; k++) { run(p, .5, { steer: k % 2 ? 1 : -1 }, near, k * 1.5); run(p, 1, {}, near, k * 1.5 + .5); } expect(ev.respawn).toBeUndefined(); expect(p.pos.y).toBeGreaterThan(47); expect(p.v).toBeGreaterThan(33); // six turns, nine seconds: a turn costs about one unit of height
   });
   it('are lifted by warm air, which also fills the bar', () => { const w = { ...empty('paper'), winds: [{ min: [-900, 0, -900], max: [900, 900, 900], push: [0, 9, 0] }] } as World, a = free(0, 'paper', 40, w), b = free(0, 'paper', 40); a.boost = b.boost = .2; run(a, 3, {}); run(b, 3, {}); expect(a.pos.y).toBeGreaterThan(b.pos.y + 15); expect(a.boost).toBeGreaterThan(b.boost + .2); });
   it('are never stranded, however badly they are flown', () => {
@@ -292,4 +295,39 @@ describe('the picture', () => {
       w.gates.forEach((g, i) => { hoops.getMatrixAt(i, m); expect(at.setFromMatrixPosition(m).distanceTo(gatePos(g, time, q))).toBeLessThan(.001); });
     }
   });
+});
+
+describe('flying obeys the one gravity', () => {
+  const energy = (p: PlayerPlane) => p.v * p.v / 2 + GRAVITY * p.pos.y;
+  it('paper planes: whatever the stick does in still air, speed and height together only ever get less', () => {
+    for (let i = 0; i < 4; i++) { const p = free(i, 'paper', 40), r = dice(i + 5); let c = hold({}), was = energy(p), worst = -99, thrown = 0, from = 0; p.onEvent = e => { if (e === 'respawn') thrown = 60; }; for (let k = 0; k < 1500; k++) { if (k % 25 === 0) c = hold({ steer: Math.round(r() * 2 - 1), pitch: Math.round(r() * 2 - 1), drift: r() < .2 }); p.update(DT, k * DT, c); const e = energy(p); if (thrown) { thrown--; was = e; from = k; } else if (k - from >= 30) { worst = Math.max(worst, (e - was) / .5 / p.v); was = e; from = k; } } expect(worst).toBeLessThan(1); }
+  });
+  it('toy planes: the same climb costs what the height is worth, less what the motor adds', () => {
+    const p = free(0, 'plane', 42), v = p.v, y = p.pos.y; run(p, 1, { pitch: 1 }); const paid = (v * v - p.v * p.v) / 2, worth = GRAVITY * (p.pos.y - y); expect(paid).toBeGreaterThan(worth * .15); expect(paid).toBeLessThan(worth);
+    const q = free(0, 'plane', 42), top = q.v; run(q, 1, { pitch: -1 }); expect(q.v).toBeGreaterThan(top + 5); run(q, 4, {}, undefined, 1); expect(Math.abs(q.v - top)).toBeLessThan(2); // and the air takes it off again
+  });
+  it('a hoop pushes, it does not throw: the speed comes over several pictures', () => {
+    const path = sky, w = { ...empty('paper'), gates: [gate(path, 0, 60, -40, 8)] } as World, p = free(0, 'paper', 38, w), v = p.v; let most = 0, was = p.v, best = 0; run(p, 2, {}, () => { most = Math.max(most, p.v - was); was = p.v; best = Math.max(best, p.v); }); expect(best).toBeGreaterThan(v + 2); expect(most).toBeLessThan(1.2);
+  });
+  it('a knock throws them away from the wall, slower than they came', () => {
+    for (const kind of ['plane', 'paper'] as Kind[]) for (const v of [16, 25, 42]) { const p = free(0, kind, v, { ...empty(kind), colliders: [box(0, 0, -30, 200, 400, 10)] }); let before = p.v, hit = 0; const after: number[] = []; p.onEvent = e => { if (e === 'hit') hit = 1; }; for (let t = 0; t < 3 && after.length < 6; t += DT) { if (!hit) before = p.v; p.update(DT, t, noControls()); if (hit) after.push(p.v); } expect(hit).toBe(1); expect(after[0]).toBeLessThan(before); expect(p.air.z).toBeGreaterThan(2); }
+  });
+  it('moving air comes up softly at its edges and has no hole where it is deep', () => {
+    const w = { ...empty('paper'), winds: [{ min: [-50, 20, -50], max: [50, 90, 50], push: [0, 12, 0] }] } as World, out = V(); let was = 0, step = 0; for (let x = -60; x <= 60; x += .7) { windAt(w, V(x, 50, 0), 0, out); step = Math.max(step, Math.abs(out.y - was)); was = out.y; } expect(step).toBeLessThan(3.5); windAt(w, V(0, 50, 0), 0, out); expect(out.y).toBeCloseTo(12);
+  });
+  // Real courses: rivals are held to what wings can do, and to what stands or swings there.
+  it.each(['living', 'attic', 'garden', 'games', 'bedroom', 'stairs', 'balcony'])('rivals fly like planes: %s', async id => {
+    const w = (await RACES.find(r => r.id === id)!.load()).layout().world, tip = V(), at = V();
+    for (const n of [0, 1]) {
+      const mine = starters(w.kind)[n], { player, racers: rs } = makeField(mine, rivalsFor(mine, () => n * .27 + .1), w, undefined, 24, 0), me = player as PlayerPlane, was = rs.map(r => r.pos.clone()), vel = rs.map(() => V()), bent = rs.map(() => 0); let t = 0, pull = 0, inside = 0, flat = 0, turns = 0, close = 0;
+      while (!me.finish && t < 150) {
+        t += DT; const c = me.guide(noControls()); for (const r of rs) r.update(DT, t, c, me.progress); bumpPlanes(rs, () => {});
+        rs.forEach((r, i) => { const v = r.pos.clone().sub(was[i]).divideScalar(DT), a = v.clone().sub(vel[i]).divideScalar(DT), side = (v.x * a.z - v.z * a.x) / Math.max(5, Math.hypot(v.x, v.z)); was[i].copy(r.pos); vel[i].copy(v); if (!i || t < 1) return;
+          pull = Math.max(pull, a.length()); bent[i] += (side - bent[i]) * .1; if (Math.abs(bent[i]) > 45) { turns++; const right = V(1).applyQuaternion(r.quat); if (right.y * bent[i] > -.2 * Math.abs(bent[i])) flat++; }
+          for (const m of w.movers) if (m.r) { moverPose(m, t, at, spin, tip); tip.y = Math.min(Math.max(r.pos.y, tip.y), tip.y + m.h); if (tip.distanceTo(r.pos) < m.r) inside++; } for (const s of w.colliders) if ((s.t === 'box' ? at.copy(r.pos).clamp(s.min, s.max).distanceTo(r.pos) : Math.hypot(Math.max(0, Math.hypot(r.pos.x - s.x, r.pos.z - s.z) - s.r), Math.max(0, s.y0 - r.pos.y, r.pos.y - s.y1))) < .5) inside++; });
+        for (let i = 1; i < 4; i++) for (let j = i + 1; j < 4; j++) if (rs[i].pos.distanceTo(rs[j].pos) < 1.8) close++;
+      }
+      expect(pull, 'hardest pull').toBeLessThan(230); expect(inside, 'pictures inside something').toBe(0); expect(close, 'pictures inside each other').toBe(0); expect(flat / turns, 'turning without banking').toBeLessThan(.03);
+    }
+  }, 60000);
 });

@@ -1,0 +1,13 @@
+/* From one screen to the next: two slanted panels, like the sliding lid of a toy box. The front one is lighter and has a coloured edge on both sides; the back one is dark with grooves, and is what one sees while the next screen is being built.
+   Panels lie at rest over the whole screen; wipe.ts moves them with `translate` only. */
+.cut { --edge: var(--kind, var(--yellow)); --e: clamp(7px, 1vw, 12px); position: fixed; inset: 0; z-index: 100; overflow: hidden; contain: strict; }
+.c-front, .c-back { --wide: calc(112vw + 15vh); position: absolute; top: 0; bottom: 0; left: calc(-6vw - 7.5vh); width: var(--wide); transform: skewX(-8deg); will-change: translate; }
+.c-front { background: linear-gradient(90deg, #ffffff73 2px, var(--edge) 2px var(--e), var(--plum-lip) var(--e) calc(var(--e) + 6px), #0000 calc(var(--e) + 6px) calc(100% - var(--e) - 6px), var(--plum-lip) calc(100% - var(--e) - 6px) calc(100% - var(--e)), var(--edge) calc(100% - var(--e)) calc(100% - 2px), #ffffff73 calc(100% - 2px)) var(--plum); }
+.c-back { --slat: max(100px, var(--wide) / 9); overflow: hidden; background: repeating-linear-gradient(90deg, #ffffff2b 0 2px, #ffffff0d 2px, #ffffff03 calc(var(--slat) - 5px), #0000008c calc(var(--slat) - 5px) var(--slat)) #20142a; }
+/* The toy, and what it leaves on the ground: tread behind wheels, a dotted line behind wings. */
+.c-toy { --y: 72%; position: absolute; width: var(--toy); height: auto; left: calc(-6vw - 7.5vh - var(--toy) * .84); top: calc(var(--y) - var(--toy) * .3); will-change: translate, transform; }
+.c-track { --y: 72%; position: absolute; left: -90vw; right: -20vw; top: calc(var(--y) - var(--toy) * .24); height: calc(var(--toy) * .28); transform: skewX(8deg) rotate(-8deg); transform-origin: 90vw 50%; background: repeating-linear-gradient(100deg, #0000 0 5px, #0d0710 5px 14px); mask: linear-gradient(#000 0 26%, #0000 26% 74%, #000 74%); }
+[data-kind="bike"] .c-track { top: calc(var(--y) + var(--toy) * .1); height: calc(var(--toy) * .07); mask: none; }
+[data-kind="car"] .c-toy, [data-kind="bike"] .c-toy { background: radial-gradient(closest-side, #0a060c99, #0a060c00) 50% 100% / 92% 42% no-repeat; }
+:is([data-kind="plane"], [data-kind="copter"], [data-kind="paper"]) :is(.c-toy, .c-track) { --y: 56%; }
+:is([data-kind="plane"], [data-kind="copter"], [data-kind="paper"]) .c-track { top: calc(var(--y) - var(--toy) * .04); height: 7px; mask: none; opacity: .5; background: repeating-linear-gradient(90deg, #fffdf5 0 22px, #0000 22px 44px); }

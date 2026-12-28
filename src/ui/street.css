@@ -1,18 +1,20 @@
 /* The street: three houses in one picture. Classes start with st-. */
 .street { isolation: isolate; } .street header { display: flex; align-items: center; gap: 22px; } .street .ib { flex: none; } .street .word { font-size: min(5.300vw, 10vh); text-shadow: 0 2px 14px #120a1466; } .st-corner { margin-left: auto; display: flex; gap: 10px; } .st-corner .purse { min-height: 50px; }
 
-.street .pv-plate { display: grid; justify-items: center; gap: .3em; padding: .55em 1.15em .6em; font-size: clamp(16px, 1.5vw, 26px); text-align: center; } .street .is-shut .pv-plate > b { color: #fffdf5d9; }
+.street .pv-plate { font-size: clamp(16px, 1.5vw, 26px); } .street .pv-sign { display: grid; justify-items: center; gap: .3em; padding: .55em 1.15em .6em; text-align: center; } .street .is-shut .pv-sign > b { color: #fffdf5d9; }
 .st-cups { display: flex; align-items: center; gap: .55em; } .st-cups .cups { font-size: 1.05em; } .st-key { display: flex; align-items: center; gap: .55em; } .st-key .ico { color: var(--white); font-size: 1.15em; } .street .no .st-key, .street .is-sel .st-key { color: var(--white); }
 
 .st-go { position: absolute; right: var(--edge-x); bottom: var(--edge-y); display: grid; gap: 10px; padding-right: 5px; width: clamp(290px, 28vw, 440px); }
 .st-what { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: clamp(54px, 8.6vh, 76px); padding: 8px 20px; font-size: clamp(17px, 1.5vw, 24px); } .st-what > span:first-child { display: grid; gap: 3px; } .st-what .cups { font-size: 1.15em; }
-.st-enter { min-height: clamp(62px, 10vh, 88px); font-size: clamp(28px, 2.8vw, 46px); padding-block: 0; } .st-enter .ico { font-size: .72em; } .st-enter.alt { font-size: clamp(22px, 2vw, 32px); color: var(--dim); }
+.st-enter { min-height: clamp(62px, 10vh, 88px); font-size: clamp(28px, 2.8vw, 46px); padding-block: 0; } .st-enter .ico { font-size: .72em; } /* the arrow pushes at the door */ @media (hover: hover) { .st-enter:not(.alt):hover .ico { animation: st-push .42s ease-in-out 2; } } .by-key .st-enter:not(.alt):focus-visible .ico { animation: st-push .42s ease-in-out 2; } @keyframes st-push { 45% { transform: translateX(.42em); } } .st-enter.alt { font-size: clamp(22px, 2vw, 32px); color: var(--dim); }
 
 /* The unveiling, on the beats of play.house(), which starts at .5 s: the lock gives at .7, everything has landed at 1.6. */
 .street .wake { --at: .7s; } .wake .st-cups { animation: st-in .4s 1.6s both; } @keyframes st-in { from { opacity: 0; } }
 
-@media (max-height: 460px) and (orientation: landscape) { .street .word { font-size: 9.500vh; } .street header { gap: 14px; } .st-corner .purse { min-height: 44px; } .st-go { width: 176px; } .st-what { display: none; } .st-enter { min-height: 56px; font-size: 26px; } .st-enter.alt { font-size: 20px; } .street .pv-plate { font-size: 15px; padding: .4em .8em; } .st-key .ico { display: none; } .st-key span { max-width: 9.5em; } }
+@media (max-height: 460px) and (orientation: landscape) { .street .word { font-size: 9.500vh; } .street header { gap: 14px; } .st-corner .purse { min-height: 44px; } .st-go { width: 176px; } .st-what { display: none; } .st-enter { min-height: 56px; font-size: 26px; } .st-enter.alt { font-size: 20px; } .street .pv-plate { font-size: 15px; } .street .pv-sign { padding: .4em .8em; } .st-key .ico { display: none; } .st-key span { max-width: 9.5em; } }
+/* the cups stand under the house as well */ @media (max-width: 1100px) { .st-what .cups { display: none; } }
 @media (max-aspect-ratio: 85/100) {
   .street .word { font-size: min(7.400vw, 6vh); } .street header { gap: 14px; } .st-go { left: var(--edge-x); width: auto; grid-template-columns: 1fr auto; padding-left: 5px; } .st-what { padding: 6px 16px; font-size: clamp(15px, 4.1vw, 26px); } .st-what .cups { display: none; } .st-enter { font-size: clamp(24px, 5vw, 40px); }
-  .street .pv-plate { font-size: clamp(15px, 4vw, 26px); padding: .4em .9em .45em; } .st-key .ico { display: none; } .st-key span { max-width: 9.5em; }
+  .street .pv-plate { font-size: clamp(15px, 4vw, 26px); } .street .pv-sign { padding: .4em .9em .45em; } .st-key .ico { display: none; } .st-key span { max-width: 9.5em; }
 }
+@media (prefers-reduced-motion: reduce) { .st-enter .ico { animation: none !important; } }

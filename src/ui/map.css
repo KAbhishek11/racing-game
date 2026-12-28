@@ -2,45 +2,48 @@
 .housemap { isolation: isolate; }
 .housemap .pv-shade { background: radial-gradient(46vmax 32vmax at 0 0, #120a1485, #120a1400), linear-gradient(0deg, #120a1466, #120a1400 24%); }
 /* a few steps closer: the picture settles as one comes in */
-.housemap .pv-fit { animation: hm-near .7s var(--out); } @keyframes hm-near { from { transform: scale(1.05); } }
+.housemap .pv-fit { animation: hm-near .55s var(--out); } @keyframes hm-near { from { transform: scale(1.05); } }
 
 /* rooms: the selected one is at its brightest, the others wait a little behind it */
 .housemap .pv-spot:not(.is-shut, .is-sel) .pv-dim { opacity: .24; } @media (hover: hover) { .housemap .pv-spot:not(.is-shut, .is-sel):hover .pv-dim { opacity: .06; } .housemap .pv-spot:not(.is-sel):hover .pv-line { opacity: .45; } }
-/* The plate grows upwards from the lower edge of its room, however many lines it has. */
-.housemap .pv-plate { display: flex; align-items: center; gap: .55em; max-width: 96%; padding: .38em .85em .38em .5em; font-size: clamp(13px, 1.3cqw, 21px); transform: translate(-50%, calc(-100% + 1.2em)); } .hm-name { display: grid; gap: .1em; text-wrap: balance; } .hm-next { white-space: nowrap; } .pv-plate .hm-next { color: var(--yellow); }
-.plate .hm-no { flex: none; width: 1.7em; height: 1.7em; display: grid; place-items: center; transform: skewX(-8deg); border-radius: 2px; background: #fffdf526; font-variant-numeric: proportional-nums; } .is-next .hm-no { background: var(--yellow); color: var(--ink); } .housemap .pv-plate .cup { font-size: 1.35em; } .housemap .is-shut .pv-plate { color: #fffdf5d9; } .is-shut .hm-no:last-child { margin-right: -.35em; }
+/* The sign grows upwards from the lower edge of its room, however many lines it has. */
+.housemap .pv-plate { max-width: 110%; font-size: clamp(13px, 1.3cqw, 21px); transform: translate(-50%, calc(-100% + 1.2em)); } .housemap .pv-sign { display: flex; align-items: center; gap: .55em; padding: .36em .85em .36em .5em; } .hm-name { display: grid; gap: .1em; text-wrap: balance; } .hm-next { white-space: nowrap; } .pv-sign .hm-next { color: var(--yellow); }
+/* the number: a tile let into the sign, in the colour of the vehicle that races there, yellow on the chosen one */
+.housemap .hm-no { flex: none; width: 1.7em; height: 1.7em; display: grid; place-items: center; transform: skewX(-8deg); border-radius: 3px; background: var(--kind); color: var(--ink); box-shadow: inset 0 1.5px 0 #ffffff66, inset 0 -2px 0 #0000002e; font-variant-numeric: proportional-nums; transition: background-color .14s; } .housemap .is-shut .hm-no { background: color-mix(in srgb, var(--kind) 34%, #3b2c47); color: var(--white); } .housemap .is-sel .hm-no { background: var(--yellow); } .housemap .pv-sign .cup { font-size: 1.35em; } .housemap .is-shut .pv-sign { color: #fffdf5d9; } .is-shut .hm-no:last-child { margin-right: -.35em; }
 /* the rooms that open the selected one */
 .is-key .pv-line { animation: hm-key .5s ease-in-out 6 alternate; } .is-key .pv-line polygon { stroke: var(--yellow); } @keyframes hm-key { from { opacity: 0; } to { opacity: 1; } }
 
 /* words */
-.housemap header { position: absolute; left: var(--edge-x); top: var(--edge-y); display: flex; align-items: flex-start; gap: 22px; pointer-events: none; } .housemap .ib { flex: none; }
+.housemap header { position: absolute; left: var(--edge-x); right: var(--edge-x); top: var(--edge-y); display: flex; align-items: flex-start; gap: 22px; pointer-events: none; } .housemap .ib { flex: none; }
 .housemap .word { font-size: min(4.400vw, 9vh); max-width: 5em; text-shadow: 0 2px 14px #120a1466; }
-.hm-total { display: flex; align-items: center; gap: .5em; margin-top: .9em; font-size: clamp(16px, 1.3vw, 22px); } .hm-total .cups { font-size: 1.15em; }
-.hm-goal { margin-top: .4em; max-width: 14em; font-size: clamp(14px, 1.1vw, 18px); line-height: 1.3; color: #fffdf5d9; text-wrap: balance; } .hm-goal b { color: var(--white); }
+/* The cups hang under the stars, over open sky: below the name they would run across the roof. */
+.hm-won { position: absolute; right: 5px; top: 62px; padding: 11px 18px 12px; isolation: isolate; } .hm-won::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 3px; background: var(--glass); }
+.hm-total { display: flex; align-items: center; gap: .5em; font-size: clamp(16px, 1.3vw, 22px); } .hm-total .cups { font-size: 1.15em; }
+.hm-goal { margin-top: .45em; max-width: 14em; font-size: clamp(14px, 1.1vw, 18px); line-height: 1.3; color: #fffdf5d9; text-wrap: balance; } .hm-goal b { color: var(--white); }
 .hm-corner { position: absolute; right: var(--edge-x); top: var(--edge-y); display: flex; gap: 10px; } .hm-corner .purse { min-height: 50px; }
 
 .hm-facts { position: absolute; left: calc(var(--edge-x) + 8px); bottom: var(--edge-y); width: clamp(250px, 22.5vw, 420px); padding: clamp(12px, 1.8vh, 18px) 24px; font-size: clamp(15px, 1.15vw, 19px); line-height: 1.3; }
 .hm-info h2 { font: 900 1.45em/1.08 var(--display); } .hm-info h2 .ico { display: inline-block; vertical-align: -.08em; margin-right: .4em; font-size: .85em; } .hm-sub, .hm-need { margin-top: .3em; color: var(--dim); text-wrap: pretty; } .hm-need b { font: inherit; color: var(--white); }
-.hm-row { display: grid; gap: .35em; margin-top: .6em; } .hm-kinds, .hm-score { display: flex; align-items: center; flex-wrap: wrap; gap: .2em .55em; font-variant-numeric: tabular-nums; } .hm-kinds .ico, .hm-score .cup { font-size: 1.2em; } .hm-then { font-style: normal; color: var(--dim); }
-.hm-info.new { animation: hm-in .25s var(--out); } @keyframes hm-in { from { opacity: 0; transform: translateY(6px); } }
+.hm-row { display: grid; gap: .35em; margin-top: .6em; } .hm-kinds, .hm-score { display: flex; align-items: center; flex-wrap: wrap; gap: .2em .55em; font-variant-numeric: tabular-nums; } .hm-kind { display: inline-flex; align-items: center; gap: .55em; } .hm-kinds .ico, .hm-score .cup { font-size: 1.2em; } .hm-kinds .ico { color: var(--kind); } .hm-then { font-style: normal; color: var(--dim); }
 #ui .hm-go { position: absolute; right: calc(var(--edge-x) + 5px); bottom: var(--edge-y); min-width: clamp(210px, 18vw, 290px); min-height: clamp(62px, 10vh, 88px); padding-block: 0; font-size: clamp(30px, 3vw, 48px); } .hm-go .ico { font-size: .72em; } #ui .hm-go.long { font-size: clamp(17px, 1.5vw, 25px); } .hm-go span { display: grid; gap: .25em; text-align: left; } .hm-go small { font: 700 clamp(13px, .95vw, 16px)/1 var(--hud); }
+/* the flag waves from its pole */ .hm-go .ico { transform-origin: 14% 100%; } @media (hover: hover) { .hm-go:hover .ico { animation: hm-wave .5s ease-in-out 2; } } .by-key .hm-go:focus-visible .ico { animation: hm-wave .5s ease-in-out 2; } @keyframes hm-wave { 25% { transform: rotate(-9deg) skewY(-9deg); } 70% { transform: rotate(7deg) skewY(8deg); } }
 
-/* squarer screens leave little beside the house: words go over its roof, the facts lie flat below it */
+/* squarer screens leave little beside the house: the name goes over its roof, the facts lie flat below it */
 @media (max-aspect-ratio: 3/2) and (min-aspect-ratio: 85/100) {
-  .housemap .word { font-size: min(4.400vw, 5.500vh); max-width: none; white-space: nowrap; } .hm-total { margin-top: .4em; } .hm-goal { position: absolute; left: 0; top: 66px; width: 12.5vw; }
+  .housemap .word { font-size: min(4.400vw, 5.500vh); max-width: none; white-space: nowrap; }
   .hm-facts { width: min(56vw, 640px); } .hm-info { display: grid; grid-template-columns: 1fr auto; column-gap: 24px; } .hm-info h2, .hm-sub, .hm-need { grid-column: 1; } .hm-row { grid-area: 1 / 2 / span 2; margin: 0; align-content: center; }
 }
 /* a phone on its side, a phone upright */
 @media (max-height: 460px) and (orientation: landscape) {
-  .housemap .word { font-size: 8vh; max-width: none; white-space: nowrap; } .housemap header { gap: 14px; } .hm-total { margin-top: 5px; font-size: 14px; } .hm-goal { position: absolute; left: 0; top: 54px; width: 20vw; font-size: 13px; line-height: 1.2; } .hm-corner .purse { min-height: 44px; }
+  .housemap .word { font-size: 8vh; max-width: none; white-space: nowrap; } .housemap header { gap: 14px; } .hm-won { top: 56px; padding: 7px 12px 8px; } .hm-total { font-size: 14px; } .hm-goal { margin-top: 4px; font-size: 13px; line-height: 1.2; } .hm-corner .purse { min-height: 44px; }
   /* the facts stand in the free corner left of the house, so that no room is covered */
-  .hm-facts { width: 20.5vw; padding: 7px 12px; font-size: 13px; line-height: 1.2; } .hm-info h2 { font-size: 15px; text-wrap: balance; } .hm-info h2 .ico { margin-right: .3em; } .hm-sub { display: none; } .hm-row { gap: 2px; margin-top: 4px; }
+  .hm-facts { width: 15.5vw; padding: 7px 10px; font-size: 13px; line-height: 1.2; } .hm-info h2 { font-size: 15px; text-wrap: balance; } .hm-info h2 .ico { margin-right: .3em; } .hm-sub { display: none; } .hm-row { gap: 2px; margin-top: 4px; }
   .hm-kinds .ico, .hm-score .cup { font-size: 1.05em; } .is-shut .hm-row { display: none; } #ui .hm-go { min-width: 0; min-height: 54px; padding-inline: 20px; font-size: 24px; gap: .4em; } #ui .hm-go.long { font-size: 14px; padding-inline: 14px; }
-  .housemap .pv-plate { gap: .3em; max-width: 112%; padding: .25em .5em .25em .3em; } .plate .hm-no { width: 1.4em; height: 1.4em; }
+  .housemap .pv-plate { max-width: 112%; } .housemap .pv-sign { gap: .3em; padding: .25em .5em .25em .3em; } .housemap .hm-no { width: 1.4em; height: 1.4em; }
 }
 @media (max-aspect-ratio: 85/100) {
   .housemap .pv-shade { background: linear-gradient(180deg, #120a14c4, #120a14a3 14%, #120a1400 25%), linear-gradient(0deg, #120a1499, #120a1400 38%); }
-  .housemap .word { font-size: min(5.700vw, 5.5vh); } .housemap header { gap: 14px; right: var(--edge-x); } .hm-total { margin-top: 8px; font-size: 15px; } .hm-goal { position: absolute; left: 0; top: 100%; margin-top: 3px; max-width: none; font-size: clamp(13px, 3.4vw, 20px); white-space: nowrap; }
-  .housemap .pv-plate { font-size: clamp(13px, 3.4vw, 22px); gap: .45em; padding-inline: .4em .7em; } .hm-facts { left: calc(var(--edge-x) + 5px); right: calc(var(--edge-x) + 5px); width: auto; bottom: calc(var(--edge-y) + clamp(62px, 10vh, 88px) + 12px); font-size: clamp(14px, 3.8vw, 20px); } #ui .hm-go { left: calc(var(--edge-x) + 5px); }
+  .housemap .word { font-size: min(5.700vw, 5.5vh); } .housemap header { gap: 14px; } .hm-won { position: static; padding: 0; } .hm-won::before { display: none; } .hm-total { margin-top: 8px; font-size: 15px; } .hm-goal { position: absolute; left: 0; top: 100%; margin-top: 3px; max-width: none; font-size: clamp(13px, 3.4vw, 20px); white-space: nowrap; }
+  .housemap .pv-plate { font-size: clamp(13px, 3.4vw, 22px); } .housemap .pv-sign { gap: .45em; padding-inline: .4em .7em; } .hm-facts { left: calc(var(--edge-x) + 5px); right: calc(var(--edge-x) + 5px); width: auto; bottom: calc(var(--edge-y) + clamp(62px, 10vh, 88px) + 12px); font-size: clamp(14px, 3.8vw, 20px); } #ui .hm-go { left: calc(var(--edge-x) + 5px); }
 }
 @media (prefers-reduced-motion: reduce) { .housemap * { animation: none !important; transition: none !important; } }

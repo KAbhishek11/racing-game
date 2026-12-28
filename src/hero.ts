@@ -29,6 +29,8 @@ export const SHOTS: Record<string, Shot> = {
   living: { ...FLY, s: .2778, who: 3, az: 38, rest: [], key: 3 },
   bedroom: { ...FLY, s: .4444, who: 2, az: 38 },
   kitchen: { ...CAR, s: .8375, who: 1, az: 25 },
+  garage: { ...CAR, s: .3825, run: 5, who: 0, az: 37, key: 1.4, sun: .25 },
+  tower: { ...FLY, s: .621, who: 0, az: 38, el: 18.6 },
   sewing: { ...CAR, s: .03, who: 2 },
   attic: { ...FLY, s: .3667, who: 0, az: 38 },
   stairs: { ...FLY, s: .2, who: 2, az: 38, rest: [] },
@@ -39,6 +41,12 @@ export const SHOTS: Record<string, Shot> = {
   final: { ...CAR, s: .92, who: 0, az: 37 },
   /** The second half of The Big One. */ final_air: { ...FLY, s: .3, who: 0 },
 };
+/** The opening (ui/opening.ts), measured from home's picture: how far round the star the lens waits for the first press, how far round it starts, both in degrees, and how high it goes. Found with tools as the shots were: on these ways nothing stands between lens and star, or near the lens. */
+const WAYS: Record<string, [wait: number, from: number, el: number]> = {
+  dining: [56, 100, 15], living: [-28, -88, 6], bedroom: [-32, -88, 3], garage: [16, 80, 6], kitchen: [18, 84, 5], sewing: [58, 104, 4], attic: [-36, -80, 4], stairs: [40, 88, 4], tower: [-36, -76, 9], garden: [46, 100, 6], pool: [-46, -96, 5], balcony: [48, 100, 4], games: [-36, -90, 4], final: [30, 82, 10],
+};
+/** Seconds the lens takes to come in, and to go on to home's picture. */
+const COME = 2.8, GO = .85;
 const RAD = Math.PI / 180;
 /** In the garage every vehicle can be on show. All other pictures were composed with the four starters. */
 const shotOf = (race: number, leg = 0) => { const { id } = RACES[race]; return SHOTS[leg ? `${id}_air` : id]; };
@@ -48,13 +56,14 @@ const casting = (shot: Shot, list: Spec[]) => [[0, shot.side ?? 0, 0, shot.lean 
 export class Hero {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(36, 1, .2, 2400); exposure: number; level: number; focus: [number, number]; shot: Shot;
   private cast: { m: Model; e: Extra; blob?: THREE.Mesh; at: THREE.Vector3; q: THREE.Quaternion }[] = []; private sun: THREE.DirectionalLight; private key = new THREE.DirectionalLight('#fff4e2', 1); private rim = new THREE.DirectionalLight('#ffe2c0', 1); private dust?: Dust; private t = 0; private still = calm();
-  private look = new THREE.Vector2(); private to = new THREE.Vector2(); private frame: Frame = newFrame(); private air: boolean; private lit = 0;
+  private look = new THREE.Vector2(); private to = new THREE.Vector2(); private frame: Frame = newFrame(); private air: boolean; private lit = 0; /** It comes up slowly: the photograph before the living picture has none. */ private wind = 0;
   private aim = (e: PointerEvent) => { if (e.pointerType === 'mouse') this.to.set(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); };
 
   /** In the garage one vehicle stands here alone, and turns under the player's finger. */
   private solo: boolean; private turn = 0; private speed = 0; private held = -1; private x = 0; private when = 0; private came = 9; private off = new AbortController();
   /** Where the star stands, whether or not it is here yet. */ private star = { at: V(), q: new THREE.Quaternion() }; private list: Spec[]; private asks = 0; private bare = false;
   /** She is part of the place, so she stays when the vehicles go. */ cat?: Cat; /** Where the mouse is and where a finger came down, to tell a tap on her from a turn of the vehicle. */ private over?: PointerEvent; private down?: PointerEvent; private ray = new THREE.Raycaster(); private nap?: HomeNap; private upright = false;
+  /** The way in at the opening: what it does now and for how long. */ private way?: { to: [number, number, number]; step: 'hold' | 'come' | 'home'; t: number; k: number };
   private world: World; private mat = contactShadow(); private ground?: Ground;
 
   /** Ids of the vehicles in the picture, to have ready before it is made. Without them the place is shown first and they turn up later. */
@@ -64,7 +73,7 @@ export class Hero {
   /** `who` is given in the garage: the vehicle on show, for the first or second `leg`. */
   constructor(private room: Room, race: number, shadow: number, dust: number, who?: number, leg = 0, /** On the first page it stands in the middle. */ private home = false, tier = 2) {
     const base = shotOf(race, leg); this.world = leg ? room.next! : room.world; this.air = flies(this.world.kind); this.solo = who !== undefined; this.list = (this.solo ? vehiclesFor : starters)(this.world.kind); this.mat.opacity = .9;
-    this.shot = this.solo ? { ...base, who: who!, rest: [], at: [.63, this.air ? .5 : .53], tall: [.5, .43], d: this.air ? 8.6 : 6.2, fit: (home ? { car: .47, plane: .65, paper: .57 } : { car: .53, plane: .78, paper: .65 })[this.world.kind], flat: home ? undefined : [.63, .455], sun: !home && RACES[race].id === 'stairs' ? .3 : 1, /* it falls flat on paper there and turned it white */ ...home ? { at: [.5, this.air ? .5 : .56], tall: [.5, this.air ? .36 : .355], far: this.air ? 1.65 : 2.4 } satisfies Partial<Shot> : {} } : base; this.focus = this.shot.focus; if (this.solo) this.grab();
+    this.shot = this.solo ? { ...base, who: who!, rest: [], at: [.63, this.air ? .5 : .53], tall: [.5, .43], d: this.air ? 8.6 : 6.2, fit: (home ? { car: .47, bike: .47, plane: .65, copter: .65, paper: .57 } : { car: .53, bike: .53, plane: .78, copter: .78, paper: .65 })[this.world.kind], flat: home ? /* clear of the two rows of names */ [.535, this.air ? .45 : .52] : [.63, .455], sun: base.sun ?? (!home && RACES[race].id === 'stairs' ? .3 : 1), /* it falls flat on paper there and turned it white */ ...home ? { at: [.5, this.air ? .5 : .56], tall: [.5, this.air ? .36 : .355], far: this.air ? 1.65 : 2.4 } satisfies Partial<Shot> : {} } : base; this.focus = this.shot.focus; if (this.solo) this.grab();
     this.scene.environment = room.env; this.scene.add(room.group); this.exposure = room.exposure * (this.shot.light ?? 1); this.level = room.level;
     this.sun = new THREE.DirectionalLight(room.sunColor, 0); this.sun.castShadow = shadow > 0; const s = Math.max(1024, shadow); this.sun.shadow.mapSize.set(s, s); this.sun.shadow.bias = -.0006; this.sun.shadow.normalBias = .04; this.sun.shadow.radius = 2.4;
     Object.assign(this.sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 190 }); this.scene.add(this.sun, this.sun.target, this.key, this.key.target, this.rim, this.rim.target);
@@ -107,7 +116,7 @@ export class Hero {
   private park(fresh: boolean) {
     this.cast.forEach(c => { c.m.dispose(); c.blob?.removeFromParent(); c.blob?.geometry.dispose(); }); if (fresh) { this.turn = this.speed = 0; this.came = this.still ? 9 : 0; }
     this.cast = casting(this.shot, this.list).map(({ e, spec }, i) => {
-      const at = V(), q = new THREE.Quaternion(), m = new Model(spec.id, spec.color);
+      const at = V(), q = new THREE.Quaternion(), m = new Model(spec.id, spec.color); m.calm = this.solo;
       this.pose(e, i, { at, q }); m.root.position.copy(at); m.root.quaternion.copy(q); this.scene.add(m.root); let blob: THREE.Mesh | undefined;
       if (!this.air) { blob = new THREE.Mesh(shadowSheet(2.7 * shadowWidth(m.feet), 4.4), this.mat); blob.frustumCulled = false; this.scene.add(blob); }
       return { m, e, blob, at, q };
@@ -115,12 +124,21 @@ export class Hero {
     if (this.bare) this.empty(); if (this.solo) { const n = this.list.length, at = this.shot.who; void ahead(...[n - 1, 1].map(d => this.list[(at + d) % n].id)); } // the ones beside it are the likeliest next
   }
 
+  /** The opening. `hold` puts the lens at the far end of its way in, `come` brings it to where it waits, drifting, and `home` takes it on to the picture of the first page. */
+  open(step: 'hold' | 'come' | 'home') { if (step === 'home' && (!this.way || this.still)) { this.way = undefined; return; } this.way = { to: this.way?.to ?? WAYS[this.room.id] ?? [30, 80, 6], step, t: 0, k: this.way?.k ?? (this.still ? 0 : 1) }; }
+  /** How far the lens is off home's picture right now: round, up to which height, how much further, how much wider, how much lower the star stands. */
+  private away(dt: number, el: number, tall: boolean) {
+    const w = this.way!, [wait, from, high] = w.to; w.t += dt; if (w.step === 'come' && !this.still) w.k = (1 - clamp(w.t / COME, 0, 1)) ** 3;
+    const on = w.step === 'home' ? (1 - clamp(w.t / GO, 0, 1) ** 1.5) ** 3 : 1; if (!on) { this.way = undefined; return { az: 0, el, d: 1, fov: 0, y: 0 }; }
+    return { az: (lerp(wait, from, w.k) + Math.sin(this.t * .35) * (this.still ? 0 : 3.5) * (1 - w.k)) * on, el: lerp(el, high, on), d: lerp(1, lerp(tall ? 1 : this.air ? 1.05 : 1.36, tall ? 1.1 : 1.6, w.k), on), fov: (tall ? 0 : 10) * on, y: (tall ? .25 : .155) * on };
+  }
+
   /** Sends everyone away, for a photograph of the place alone. */
   empty() { this.bare = true; this.cast.forEach(c => { c.m.root.visible = false; if (c.blob) c.blob.visible = false; }); }
 
   tick(dt: number, aspect: number) {
     this.t += dt; const t = this.still ? 0 : this.t, { shot, camera: c, star } = this, tall = aspect < .85;
-    this.room.tick(t, t); this.look.lerp(this.to, damp(3, dt));
+    this.room.tick(t, t); this.wind = this.still || this.bare ? 0 : Math.min(1, this.wind + dt / 2.5); this.room.air(t, this.wind * this.wind * (3 - 2 * this.wind)); this.look.lerp(this.to, damp(3, dt));
     if (this.held < 0) { this.turn += this.speed * dt; this.speed *= Math.exp(-dt * 3.2); }
     this.came += dt; const back = (1 - clamp(this.came / .5, 0, 1)) ** 3 * (shot.run ?? 9);
     this.cast.forEach(({ m, at, q, e, blob }, i) => {
@@ -129,16 +147,18 @@ export class Hero {
         if (!this.air) { if (back > .001) this.pose([-back, e[1]], 0, IN); else { IN.at.copy(at); IN.q.copy(q); } m.root.position.copy(IN.at); m.root.quaternion.copy(IN.q); } else { m.root.quaternion.copy(q); m.root.position.addScaledVector(BACK.set(0, 0, 1).applyQuaternion(q), back); } // a car comes along the road
         m.root.quaternion.multiply(TILT.setFromAxisAngle(UP, this.turn));
       } else if (!this.air) { m.root.position.copy(at); m.root.quaternion.copy(q); }
-      if (this.ground) { const s = this.s + e[0]; blob!.position.copy(m.root.position); blob!.quaternion.copy(m.root.quaternion); m.stand(this.ground, s - (this.solo ? back : 0), 0); drape(blob!, this.ground, s - (this.solo ? back : 0)); }
+      if (this.ground) { const s = this.s + e[0]; blob!.position.copy(m.root.position); blob!.quaternion.copy(m.root.quaternion); m.stand(this.ground, s - (this.solo ? back : 0), 0); drape(blob!, this.ground, s - (this.solo ? back : 0)); if (this.solo) m.hum(t, this.wind); }
       m.tick(dt, this.air ? 26 : back * 5, i || this.air ? 0 : shot.turn ? .5 : 0, this.air && e[0] >= 0, this.air ? .5 : .1);
     });
     // The lens drifts a little by itself and leans the way the pointer goes. Less on the first page: there it would carry the sleeping cat behind the logo.
-    const sway = this.home ? .5 : 1, f = V(0, 0, -1).applyQuaternion(star.q).setY(0).normalize(), swing = this.still ? 0 : Math.sin(t * .13) * 3.2 * sway, view = { ...this.nap?.view, ...tall ? this.nap?.tall?.view : undefined }, az = ((view.az ?? shot.az) + swing + this.look.x * 3 * sway) * RAD, el = ((view.el ?? shot.el) + (this.still ? 0 : Math.sin(t * .17) * .7) + this.look.y * 1.4) * RAD, d = shot.d * (tall ? shot.far ?? 1.5 : lerp(1.18, 1, clamp((aspect - 1.2) / .5, 0, 1)));
+    const sway = this.home ? .5 : 1, f = V(0, 0, -1).applyQuaternion(star.q).setY(0).normalize(), swing = this.still ? 0 : Math.sin(t * .13) * 3.2 * sway, view = { ...this.nap?.view, ...tall ? this.nap?.tall?.view : undefined };
+    let az = ((view.az ?? shot.az) + swing + this.look.x * 3 * sway) * RAD, el = ((view.el ?? shot.el) + (this.still ? 0 : Math.sin(t * .17) * .7) + this.look.y * 1.4) * RAD, d = shot.d * (tall ? shot.far ?? 1.5 : lerp(1.18, 1, clamp((aspect - 1.2) / .5, 0, 1)));
     if (this.nap?.view || this.nap?.tall?.view) this.focus = view.focus === undefined ? shot.focus : [shot.focus[0], view.focus];
+    const way = this.way && this.away(dt, el / RAD, tall); if (way) { az += way.az * RAD; el = way.el * RAD; d *= way.d; }
     const dir = f.applyAxisAngle(V(0, 1, 0), -az), mid = star.at.clone().add(V(0, this.air ? 0 : .75, 0));
     c.position.copy(mid).addScaledVector(dir, Math.cos(el) * d); c.position.y += Math.sin(el) * d;
     if (this.solo && this.ground) { const y = this.ground.gap(c.position, this.s + 9, UP); if (y > -LOW) c.position.y += y + LOW; } // the road may rise towards the lens, which must not go under it
-    c.up.set(0, 1, 0); c.lookAt(mid); c.fov = tall && shot.fit ? Math.atan(Math.tan(shot.fov / 2 * RAD) * Math.max(1, shot.fit / aspect)) * 2 / RAD : shot.fov; const [x, y] = tall ? shot.tall ?? [.5, .58] : innerHeight <= 460 && shot.flat || shot.at; c.setViewOffset(aspect, 1, (.5 - x) * aspect, .5 - y, aspect, 1);
+    c.up.set(0, 1, 0); c.lookAt(mid); c.fov = tall && shot.fit ? Math.atan(Math.tan(shot.fov / 2 * RAD) * Math.max(1, shot.fit / aspect)) * 2 / RAD : shot.fov; if (way) c.fov += way.fov; const [x, y] = tall ? shot.tall ?? [.5, .58] : innerHeight <= 460 && shot.flat || shot.at; c.setViewOffset(aspect, 1, (.5 - x) * aspect, .5 - y - (way?.y ?? 0), aspect, 1);
     this.sun.intensity = this.lit * .58 * (shot.sun ?? 1); this.sun.target.position.copy(star.at); this.sun.position.copy(star.at).addScaledVector(this.room.sun, 90);
     // The room has its light baked in, so these two reach only the vehicles: a soft lamp beside the lens and one behind that draws the edges.
     const side = V(dir.z, 0, -dir.x), k = this.level * 3.1; this.key.intensity = k * (shot.key ?? 1); this.rim.intensity = k * 1.5 * (shot.key ?? 1); this.key.target.position.copy(star.at); this.rim.target.position.copy(star.at);
@@ -146,7 +166,7 @@ export class Hero {
     if (this.nap?.tall && tall !== this.upright) { this.upright = tall; this.cat!.place(tall ? { ...this.nap, ...this.nap.tall } : this.nap); if (shot.tallS) this.place(); }
     this.cat?.tick(dt, c.position, this.still); if (this.over) { if (this.cat && this.held < 0) document.getElementById('game')!.style.cursor = this.onCat(this.over) ? 'pointer' : ''; this.over = undefined; } this.dust?.tick(t, c.position, innerHeight);
   }
-  dispose() { this.asks = NaN; this.cat?.dispose(); removeEventListener('pointermove', this.aim); this.off.abort(); this.mat.dispose(); this.cast.forEach(c => { c.m.dispose(); c.blob?.geometry.dispose(); }); this.sun.shadow.map?.dispose(); this.room.group.removeFromParent(); }
+  dispose() { this.asks = NaN; this.room.air(0, 0); this.cat?.dispose(); removeEventListener('pointermove', this.aim); this.off.abort(); this.mat.dispose(); this.cast.forEach(c => { c.m.dispose(); c.blob?.geometry.dispose(); }); this.sun.shadow.map?.dispose(); this.room.group.removeFromParent(); }
 }
 /** Least height of the lens over the road. */ const LOW = .6;
 const IN = { at: V(), q: new THREE.Quaternion() }, TILT = new THREE.Quaternion(), AXIS = V(0, 0, 1), UP = V(0, 1, 0), BACK = V();

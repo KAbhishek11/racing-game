@@ -1,14 +1,16 @@
-/* Loading. .boot is there before the toys arrive, .for is the page of a race, over its photograph. */
+/* While a race loads: its page, over its photograph. */
 .load { position: absolute; inset: 0; display: flex; flex-direction: column; color: var(--white); }
-.boot { align-items: center; justify-content: center; gap: 5vh; } .boot .l-bar { width: min(46vw, 50vh); }
 .for { padding: max(6vh, var(--edge-y)) max(4vw, var(--edge-x)); }
 .for::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #120a14d9 0, #120a1480 34%, #120a1400 64%), linear-gradient(0deg, #120a14d9, #120a1400 38%); }
 .for .word { max-width: 7.2em; font-size: min(8.4vw, 17vh); text-wrap: balance; }
 .l-sub { display: flex; align-items: center; gap: .55em; margin-top: 1.1em; font-size: clamp(16px, 1.5vw, 24px); } .l-sub .ico { font-size: 1.3em; color: var(--yellow); }
-.l-tip { margin-top: auto; margin-bottom: 1.1em; max-width: 34em; font-size: clamp(16px, 1.6vw, 25px); line-height: 1.35; text-wrap: balance; }
-.l-bar { height: 5px; flex: none; background: #fffdf536; border-radius: 3px; overflow: hidden; } .l-bar i { display: block; height: 100%; background: var(--yellow); transform-origin: 0 50%; transform: scaleX(var(--f, 0)); transition: transform .45s cubic-bezier(.3, .6, .5, 1); }
-@media (max-aspect-ratio: 85/100) { .for::before { background: linear-gradient(180deg, #120a14d9 0, #120a1400 46%), linear-gradient(0deg, #120a14e6 0, #120a1400 34%); } .for .word { font-size: min(15vw, 9vh); } .boot .l-bar { width: 56vw; } }
-@media (prefers-reduced-motion: reduce) { .l-bar i { transition: none; } }
-
-/* the moment of dark between two screens */
-.cut { position: fixed; inset: 0; z-index: 100; background: var(--night); opacity: 0; }
+.l-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.2em 3em; margin-top: auto; }
+.l-tip { max-width: 30em; font-size: clamp(16px, 1.6vw, 25px); line-height: 1.35; text-wrap: balance; }
+.l-cast { display: flex; gap: .5em; padding: 0; list-style: none; flex: none; } .l-cast li { position: relative; width: clamp(84px, 9.5vw, 150px); padding: 4px 6px 7px; font-size: clamp(14px, 1.05vw, 17px); line-height: 1.1; text-align: center; } .l-cast li::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #140c17c4; border-radius: 4px; transform: skewX(-8deg); } .l-cast li:first-child { color: var(--yellow); } .l-cast img { display: block; width: 100%; height: auto; }
+/* a groove in the floor with the player's own toy in it, which stands exactly where the loading has got to; what lies behind it is filled */
+.l-bar { --car: clamp(96px, 11vw, 190px); position: relative; flex: none; height: calc(var(--car) * .6 + 18px); } .l-bar::before { content: ""; position: absolute; inset: auto 0 0; height: 14px; border-radius: 7px; background: #0d0810e6; box-shadow: inset 0 3px 4px #000c, inset 0 -1px 0 #ffffff1f, 0 1px 0 #ffffff33; }
+.l-bar i { position: absolute; left: 4px; right: calc(var(--car) / 2); bottom: 4px; height: 6px; border-radius: 3px; background: linear-gradient(#ffffff59, #fff0 55%) var(--yellow); transform-origin: 0 50%; transform: scaleX(calc(.08 + var(--f, 0) * .92)); transition: transform .45s cubic-bezier(.3, .6, .5, 1); }
+.l-bar span { position: absolute; left: 0; right: var(--car); bottom: 5px; transform: translateX(calc(var(--f, 0) * 100%)); transition: transform .45s cubic-bezier(.3, .6, .5, 1); } .l-bar img { display: block; width: var(--car); height: auto; /* the pictures look to the left */ scale: -1 1; filter: drop-shadow(0 3px 2px #0a060c99); }
+@media (max-aspect-ratio: 85/100) { .for::before { background: linear-gradient(180deg, #120a14d9 0, #120a1400 46%), linear-gradient(0deg, #120a14f2 0, #120a14b3 30%, #120a1400 52%); } .for .word { font-size: min(15vw, 9vh); } .l-foot { flex-direction: column; align-items: stretch; } .l-cast { order: -1; } .l-cast li { flex: 1; width: 0; } }
+@media (max-height: 460px) { .l-bar { --car: 84px; } .l-cast li { width: 78px; padding-bottom: 5px; } }
+@media (prefers-reduced-motion: reduce) { .l-bar i, .l-bar span { transition: none; } }

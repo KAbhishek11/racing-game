@@ -20,7 +20,7 @@ export function berth(w: World, pos: THREE.Vector3, quat: THREE.Quaternion, half
       let deep = Infinity; for (const a of ['x', 'y', 'z'] as const) for (const s of [-1, 1]) { const e = s > 0 ? c.max[a] - p[a] : p[a] - c.min[a]; if (e < deep) { deep = e; n.set(0, 0, 0); n[a] = s; } } push(-deep); // its middle is inside: out by the nearest face
     }
     for (const m of w.movers) if (m.r) { moverPose(m, time, at, q, tip); p.copy(pos).add(out); tube(tip.x, tip.z, m.r, tip.y, tip.y + m.h); }
-    for (const a of ['x', 'z'] as const) for (const s of [-1, 1]) { p.copy(pos).add(out); n.set(0, 0, 0); n[a] = -s; push(b[a] - s * p[a] - TRIM); }
+    if (b.round) { p.copy(pos).add(out); const l = Math.hypot(p.x, p.z) || 1; n.set(-p.x / l, 0, -p.z / l); push(b.x - l - TRIM); } else for (const a of ['x', 'z'] as const) for (const s of [-1, 1]) { p.copy(pos).add(out); n.set(0, 0, 0); n[a] = -s; push(b[a] - s * p[a] - TRIM); }
     p.copy(pos).add(out); n.set(0, 1, 0); push(p.y);
   }
   function tube(x: number, z: number, rad: number, y0: number, y1: number) {

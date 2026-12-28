@@ -1,15 +1,15 @@
-/** Ten vehicles of each kind: a real choice, and no matter who else turns up. `FAIR=1 npx vitest run test/vehicles.test.ts` prints every vehicle's time in every race. */
+/** The vehicles of each kind: the free ones are equals, every dearer one is a little better than the last, and it does not matter who else turns up. `FAIR=1 npx vitest run test/vehicles.test.ts` prints every vehicle's time in every race. */
 import { describe, expect, it } from 'vitest';
 import { drive, fly } from '../src/bot';
 import { makeField, makePlayer, makeRival, rivalsFor, unlike } from '../src/field';
 import { PlayerPlane } from '../src/plane';
 import { type Controls, type World, noControls } from '../src/racers';
 import { RACES } from '../src/races';
-import { type Kind, SPECS, flies, starters, vehiclesFor } from '../src/specs';
+import { type Kind, SPECS, type Spec, flies, starters, vehiclesFor } from '../src/specs';
 import { dice, driver } from './people';
 
 declare const process: { env: Record<string, string | undefined> };
-const DT = 1 / 60, KINDS: Kind[] = ['car', 'plane', 'paper'];
+const DT = 1 / 60, KINDS: Kind[] = ['car', 'bike', 'plane', 'copter', 'paper'];
 /** Time alone round a race: a rival, the test driver, or for cars an ordinary person. */
 function solo(w: World, i: number, who: 'rival' | 'bot' | 'person', seed = 1) {
   const s = vehiclesFor(w.kind)[i], r = who === 'rival' ? makeRival(s, w, .94, 0) : makePlayer(s, w), p = driver(seed, .5); if (r instanceof PlayerPlane) r.place(-10, 0);
@@ -21,12 +21,19 @@ describe('the ten vehicles of a kind', () => {
   it('each have a model, and a picture for the garage (npm run thumbs)', () => { expect(SPECS.filter(s => !models.includes(`/public/models/${s.id}.glb`)).map(s => s.id), 'no model').toEqual([]); expect(SPECS.filter(s => !thumbs.includes(`/public/thumbs/${s.id}.webp`)).map(s => s.id), 'no picture').toEqual([]); });
   it.each(KINDS)('meet three others that can be told apart: %s', kind => {
     expect(vehiclesFor(kind).slice(0, 4)).toEqual(starters(kind)); // the pictures of the races count on it
-    for (const s of vehiclesFor(kind)) { const met = new Set<string>(); for (let i = 0; i < 80; i++) { const all = [s, ...rivalsFor(s, dice(i))]; expect(new Set(all).size).toBe(4); all.forEach((a, k) => { expect(a.kind).toBe(kind); if (k) met.add(a.id); for (const b of all.slice(k + 1)) expect(unlike(a, b), a.id + ' ' + b.id).toBeGreaterThan(.12); }); } expect(met.size, s.id).toBeGreaterThan(5); }
+    for (const s of vehiclesFor(kind)) { const met = new Set<string>(); for (let i = 0; i < 80; i++) { const all = [s, ...rivalsFor(s, dice(i))]; expect(new Set(all).size).toBe(4); all.forEach((a, k) => { expect(a.kind).toBe(kind); if (k) met.add(a.id); for (const b of all.slice(k + 1)) expect(unlike(a, b), a.id + ' ' + b.id).toBeGreaterThan(.12); }); } expect(met.size, s.id).toBeGreaterThan(vehiclesFor(kind).length / 2); }
   });
-  it.each(RACES.map(r => [r.id, r] as const))('are all a real choice, and none is a must: %s', async (_, r) => {
+  it.each(KINDS)('get better with every one unlocked, on paper: %s', kind => {
+    const list = vehiclesFor(kind), free = starters(kind), dear = list.slice(4), all = (s: Spec) => s.speed + s.accel + s.handling + s.boost, KEYS = ['speed', 'accel', 'handling', 'boost'] as const;
+    expect(dear.map(s => s.price)).toEqual(dear.map(s => s.price).sort((a, b) => a - b)); for (const s of free) { expect(all(s), s.id).toBeGreaterThan(18); expect(all(s), s.id).toBeLessThan(21); }
+    dear.forEach((s, i) => { for (const o of [...free, ...dear.slice(0, i)]) { expect(all(s) - all(o), `${s.id} over ${o.id}`).toBeGreaterThan(1); for (const k of KEYS) expect(s[k], `${k}: ${s.id}, ${o.id}`).toBeGreaterThanOrEqual(o[k]); } if (i) expect(all(s) - all(dear[i - 1]), s.id).toBeLessThan(5); for (const k of KEYS) expect(s[k], s.id).toBeLessThan(10); }); // a little better, and never perfect
+  });
+  it.each(RACES.map(r => [r.id, r] as const))('get faster with every one unlocked, but not by much: %s', async (_, r) => {
     const l = (await r.load()).layout(); for (const w of [l.world, l.next]) if (w) {
-      const list = vehiclesFor(w.kind), t = list.map((_, i) => solo(w, i, 'bot')); expect(Math.max(...t) / Math.min(...t)).toBeLessThan(1.05); expect(Math.min(...t.slice(4)) / Math.min(...t.slice(0, 4)), 'a dear one against the best starter').toBeGreaterThan(.98);
-      const even = list.map(s => { const a = makeField(list[0], [s], w).racers[1]; let t = 0; while (!a.finish && t < 260) a.update(DT, t += DT, noControls(), a.progress); return t; }); expect(Math.max(...even) / Math.min(...even), 'as rivals').toBeLessThan(1.012);
+      const list = vehiclesFor(w.kind), t = list.map((_, i) => solo(w, i, 'bot')), free = t.slice(0, 4), best = Math.min(...free), names = list.map((s, i) => `${s.id} ${t[i].toFixed(1)}`).join(', ');
+      expect(Math.max(...free) / best, 'the free ones are equals: ' + names).toBeLessThan(1.03); t.slice(4).forEach((x, i) => expect(x / (i ? t[i + 3] : best), `${list[i + 4].id}: ${names}`).toBeLessThan(1.001)); // a hundredth or two is only where a boost happened to fall
+      expect(t.at(-1)! / best, 'the dearest: ' + names).toBeLessThan(.98); expect(t.at(-1)! / best, 'the dearest: ' + names).toBeGreaterThan(.93);
+      const clear = { ...w, movers: [] }, /* a pool ball that rolls into one of them says nothing about its vehicle */ even = list.map(s => { const a = makeField(list[0], [s], clear).racers[1]; let t = 0; while (!a.finish && t < 260) a.update(DT, t += DT, noControls(), a.progress); return t; }); expect(Math.max(...even) / Math.min(...even), 'as rivals').toBeLessThan(1.012);
     }
   }, 60000);
 });

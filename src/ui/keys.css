@@ -11,9 +11,9 @@
 /* down: held by the player, or shown as held */
 .k.down { --cap: var(--yellow); --side: #e2ad00; } .k.down .k-top { transform: translateY(6.500px); } .k.k-round.down .k-top { transform: translateY(1.500px); }
 .k.k-stick .k-top { transform: translate(var(--x, 0), var(--y, 0)); } .k.k-stick .k-nub { transition: transform .1s ease-out; }
-/* on-screen buttons are flat; a thumb lights them up */
-.k-onscreen .k-disc { fill: #17101f; } .k-onscreen .k-mark { fill: var(--white); }
-.k-onscreen.down .k-top { transform: none; } .k-onscreen.down .k-disc { fill: var(--yellow); } .k-onscreen.down .k-mark { fill: var(--ink); } .k-onscreen.down .k-skid { stroke: var(--ink); }
+/* on-screen buttons, as moulded as the real ones; a thumb lights them up */
+.k-onscreen .k-disc { fill: var(--plum); } .k-onscreen .k-mark { fill: var(--white); }
+.k-onscreen.down .k-top { transform: translateY(1.500px); } .k-onscreen.down .k-disc { fill: var(--yellow); } .k-onscreen.down .k-mark { fill: var(--ink); } .k-onscreen.down .k-skid { stroke: var(--ink); }
 
 /* shown being tapped or held */
 .glyph.tap .k-top { animation: key-tap 1.1s infinite; } .glyph.hold .k-top { animation: key-hold 2.6s infinite; }

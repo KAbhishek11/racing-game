@@ -4,7 +4,7 @@ import { type Kind, flies } from '../specs';
 
 /** Things a player can do. The single directions are parts of steer and climb, for when only one is meant. */
 export type Action = 'steer' | 'climb' | 'drift' | 'boost' | 'brake' | 'pause' | 'reset' | 'mute' | 'ok' | 'back' | 'left' | 'right' | 'up' | 'down';
-export interface GlyphOptions { /** Shows the key being tapped or held down, over and over. */ act?: 'tap' | 'hold'; /** Planes brake with another key. */ plane?: boolean; /** Draws the pause and reset buttons on touch too, where a glyph is normally left out because the button itself is on screen. */ always?: boolean }
+export interface GlyphOptions { /** Shows the key being tapped or held down, over and over. */ act?: 'tap' | 'hold'; /** Planes brake with another key. */ plane?: boolean; /** The drift button shows a bike. */ bike?: boolean; /** Draws the pause and reset buttons on touch too, where a glyph is normally left out because the button itself is on screen. */ always?: boolean }
 
 // ---------------------------------------------------------------- one key or button
 /** `.top` is the part that goes down; `data-k` says which control it is, so a live prompt can press it along with the player. */
@@ -31,6 +31,7 @@ const SIGN: Partial<Record<Action, string>> = {
   pause: '<path class="k-mark" d="M14 12h5.500v20H14zm10.500 0H30v20h-5.500z"/>', reset: '<path class="k-mark" transform="translate(10 9.500)" d="M.5 14C.5 5.500 4 1 9 1c4.300 0 7 2.300 7.400 5.800H20l-5.800 5.700-5.800-5.700H12C11.700 5.300 10.700 4.600 9 4.600 6 4.600 4.300 7.800 4.300 14zM9.600 13.500h2.600L10.600 23H3.500zM16.200 13.500h2.600L24 23h-6.200zM13.300 16h1.800l.6 7h-3z"/>',
 };
 const TIGHT = '<path class="k-mark" transform="translate(9.500 10)" d="M3 23V10.500C3 5 6.500 2 11 2s8 3 8 8v2.500h4L16.500 20 10 12.500h4.500V10c0-2.300-1.300-3.700-3.500-3.700S7.500 7.700 7.500 10.500V23z"/>';
+const SLIDE = '<g class="k-mark" transform="translate(10 9.500)"><g transform="translate(4 -1.200) rotate(-14 10 20) scale(.86)"><path fill-rule="evenodd" d="M5.200 11.600a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 3.100a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800zM18.800 11.600a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 3.100a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z"/><path d="M1 6.200l7.500 1.600L12 6.400l3.300 1.200-1.200-3.400h-2.300V2h4l3.700 9-1.900.8-.9-2-3 8.200H9.800L8 12.800 4.500 9.900z"/></g><path class="k-skid" d="M1.500 21.800c4.500.6 8-1.700 12-1.300 3 .3 5 1.500 8.500.7"/></g>';
 const disc = (k: Action, ring = '#fffdf5', sign = SIGN[k]) => svg(44, k, `<g class="k-top"><circle class="k-disc" cx="22" cy="22" r="20" style="stroke:${ring}"/>${sign}</g>`, 'k-onscreen');
 
 const KEYS: Record<Device, Partial<Record<Action, string>>> = {
@@ -45,6 +46,7 @@ const KEYS: Record<Device, Partial<Record<Action, string>>> = {
 KEYS.keys.steer = KEYS.keys.left! + KEYS.keys.right!; KEYS.keys.climb = KEYS.keys.up! + KEYS.keys.down!;
 /** Controls that are not the same in a plane. */
 const PLANE: Record<Device, Partial<Record<Action, string>>> = { keys: { brake: cap(44, 'brake', word('X', 22, 22)) }, pad: {}, touch: { drift: disc('drift', '#fffdf5', TIGHT) } }, PLANE_BRAKE = PLANE.keys.brake!;
+const BIKE = disc('drift', '#fffdf5', SLIDE);
 const SPARE: Partial<Record<Action, string>> = { pause: disc('pause'), reset: disc('reset') };
 
 /** The same in words, for screen readers. */
@@ -53,11 +55,11 @@ const SAY: Record<Device, Partial<Record<Action, string>>> = {
   pad: { steer: 'left stick, left and right', climb: 'left stick, up and down', left: 'left stick to the left', right: 'left stick to the right', up: 'left stick up', down: 'left stick down', drift: 'right shoulder button', boost: 'bottom button', brake: 'left shoulder button', pause: 'start button', reset: 'top button', ok: 'bottom button', back: 'right button' },
   touch: { steer: 'thumb stick, left and right', climb: 'thumb stick, up and down', left: 'thumb stick to the left', right: 'thumb stick to the right', up: 'thumb stick up', down: 'thumb stick down', drift: 'drift button', boost: 'boost button', brake: 'brake button', pause: 'pause button', reset: 'reset button' },
 };
-const inner = (a: Action, plane = false, always = false) => ((plane ? PLANE[device()][a] : undefined) ?? KEYS[device()][a]) ?? (always && device() === 'touch' ? SPARE[a] : undefined) ?? '';
+const inner = (a: Action, plane = false, always = false, bike = false) => (bike && a === 'drift' && device() === 'touch' ? BIKE : undefined) ?? ((plane ? PLANE[device()][a] : undefined) ?? KEYS[device()][a]) ?? (always && device() === 'touch' ? SPARE[a] : undefined) ?? '';
 const said = (a: Action, plane = false) => device() === 'keys' && a === 'brake' && plane ? 'X key' : SAY[device()][a] ?? '';
 
 /** The key, button or thumb control for an action, drawn for whatever the player last used. It redraws itself when that changes. Sized by the text round it. */
-export const glyph = (a: Action, o: GlyphOptions = {}) => `<span class="glyph ${o.act ?? ''}" role="img" aria-label="${said(a, o.plane)}" data-glyph="${a}"${o.plane ? ' data-plane' : ''}${o.always ? ' data-always' : ''}>${inner(a, o.plane, o.always)}</span>`;
+export const glyph = (a: Action, o: GlyphOptions = {}) => `<span class="glyph ${o.act ?? ''}" role="img" aria-label="${said(a, o.plane)}" data-glyph="${a}"${o.plane ? ' data-plane' : ''}${o.always ? ' data-always' : ''}${o.bike ? ' data-bike' : ''}>${inner(a, o.plane, o.always, o.bike)}</span>`;
 
 // ---------------------------------------------------------------- all of them, in one picture
 /** Puts a key or button into a bigger drawing. */
@@ -65,7 +67,7 @@ const put = (art: string, x: number, y: number, h: number) => art.replace('<svg 
 const label = (t: string, x: number, y: number, at = 'middle') => `<text class="k-say" x="${x}" y="${y}" text-anchor="${at}">${t}</text>`;
 const wire = (d: string) => `<path class="k-wire under" d="${d}"/><path class="k-wire" d="${d}"/>`;
 
-function keyboard(plane: boolean) {
+function keyboard(plane: boolean, copter = false) {
   const K = KEYS.keys, P = 40, x0 = 16, y0 = 42, row = (n: number) => y0 + n * P, blank = (x: number, n: number, w: number) => `<rect class="k-blank" x="${x}" y="${row(n)}" width="${w - 4}" height="${P - 4}" rx="5"/>`;
   const line = (n: number, xs: number[]) => xs.slice(1).map((x, i) => xs[i] < 0 ? '' : blank(xs[i], n, Math.abs(x) - xs[i])).join('');
   const every = (a: number, b: number) => Array.from({ length: Math.round((b - a) / P) + 1 }, (_, i) => a + i * P), end = 400;
@@ -79,10 +81,10 @@ function keyboard(plane: boolean) {
     ${wire(`M${cx + 19.500} ${row(4)}V${row(2) - 26}M${mid + P} ${row(4)}V${row(2) - 26}M${cx + 19.500} ${row(2) - 26}H${mid + P}`)}${plane ? wire(`M${mid} ${row(3)}V${row(2) + 26}`) : ''}
     ${put(K.pause!, x0, row(0) - 1, P - 1)}${key('reset', 192, 1)}${put(K.boost!, x0, row(3) - 1, P - 1)}${plane ? put(PLANE_BRAKE, 144, row(3) - 1, P - 1) : ''}${key('mute', 344, 3)}${put(K.drift!, 108, row(4) - 1, P - 1)}
     ${key('left', cx, 4)}${key('down', cx + P, 4)}${key('right', cx + P * 2, 4)}${plane ? key('up', cx + P, 3) : blank(cx + P + 1, 3, P + 1)}
-    ${label('Pause', x0, 24, 'start')}${plane ? label('Brake', 174, 24, 'end') : ''}${label('Reset', plane ? 202 : 212, 24, plane ? 'start' : 'middle')}${label('Boost', x0, 272, 'start')}${label(plane ? 'Tight turn' : 'Hold to drift', 176, 272)}${label('Sound', 364, 272)}
-    ${label('Steer', mid, row(2) - 36)}${plane ? label('Climb', mid, row(2) + 18) : ''}${label(plane ? 'Dive' : 'Brake', mid, 272)}</svg>`;
+    ${label('Pause', x0, 24, 'start')}${plane ? label(copter ? 'Hover' : 'Brake', 174, 24, 'end') : ''}${label('Reset', plane ? 202 : 212, 24, plane ? 'start' : 'middle')}${label('Boost', x0, 272, 'start')}${label(plane ? 'Tight turn' : 'Hold to drift', 176, 272)}${label('Sound', 364, 272)}
+    ${label('Steer', mid, row(2) - 36)}${plane ? label('Climb', mid, row(2) + 18) : ''}${label(copter ? 'Sink' : plane ? 'Dive' : 'Brake', mid, 272)}</svg>`;
 }
-function controller(plane: boolean) {
+function controller(plane: boolean, copter = false) {
   const K = KEYS.pad, dim = (x: number, y: number, r: number) => `<circle class="k-blank" cx="${x}" cy="${y}" r="${r}"/>`;
   return `<svg class="ctl pad" viewBox="0 0 580 288" role="img" aria-label="Controller controls">
     ${put(K.brake!, 178, 22, 44)}${put(K.drift!, 344, 22, 44)}
@@ -91,22 +93,22 @@ function controller(plane: boolean) {
     ${wire('M112 112H156')}${wire('M112 44H176')}${wire('M468 44H404')}${wire('M468 90H412')}${wire('M468 138H412')}${wire('M290 30V96')}
     ${put(plane ? ALL('L') : K.steer!, 157, 81, 62)}
     ${[[400, 92], [400, 136]].map(([x, y]) => `<g class="k"><circle class="k-rim" cx="${x}" cy="${y}" r="14"/><circle class="k-lip" cx="${x}" cy="${y + 2}" r="11"/><circle class="k-dish" cx="${x}" cy="${y - 1}" r="10.500"/></g>`).join('')}${put(K.pause!, 273, 92, 34)}
-    ${label('Brake', 104, 50, 'end')}${label('Steer', 104, plane ? 106 : 118, 'end')}${plane ? label('and climb', 104, 130, 'end') : ''}${label(plane ? 'Tight turn' : 'Drift', 476, 50, 'start')}${label('Reset', 476, 96, 'start')}${label('Boost', 476, 144, 'start')}${label('Pause', 290, 22)}</svg>`;
+    ${label(copter ? 'Hover' : 'Brake', 104, 50, 'end')}${label('Steer', 104, plane ? 106 : 118, 'end')}${plane ? label('and climb', 104, 130, 'end') : ''}${label(plane ? 'Tight turn' : 'Drift', 476, 50, 'start')}${label('Reset', 476, 96, 'start')}${label('Boost', 476, 144, 'start')}${label('Pause', 290, 22)}</svg>`;
 }
-function screen(plane: boolean) {
+function screen(plane: boolean, copter = false, bike = false) {
   const at = (a: Action, art: string, x: number, y: number, h: number) => put(art, x - h / 2, y - h / 2, h);
   return `<svg class="ctl touch" viewBox="0 0 520 260" role="img" aria-label="Touch controls">
     <rect class="k-board" x="4" y="4" width="512" height="252" rx="26"/><rect class="k-glass" x="18" y="16" width="484" height="228" rx="14"/>
     ${put(plane ? ALL() : KEYS.touch.steer!, 54, 80, 100)}
-    ${wire('M414 163H424L436 176')}${at('boost', KEYS.touch.boost!, 448, 122, 70)}${at('drift', plane ? PLANE.touch.drift! : KEYS.touch.drift!, 448, 198, 62)}${at('brake', KEYS.touch.brake!, 372, 204, 48)}${at('pause', SPARE.pause!, 470, 48, 40)}${at('reset', SPARE.reset!, 338, 48, 40)}
-    ${label(plane ? 'Steer and climb' : 'Steer', plane ? 118 : 104, 212)}${label('Boost', 404, 129, 'end')}${label(plane ? 'Tight turn' : 'Hold to drift', 408, 168, 'end')}${label('Brake', 340, 211, 'end')}${label('Pause', 444, 55, 'end')}${label('Reset', 312, 55, 'end')}</svg>`;
+    ${wire('M414 163H424L436 176')}${at('boost', KEYS.touch.boost!, 448, 122, 70)}${at('drift', plane ? PLANE.touch.drift! : bike ? BIKE : KEYS.touch.drift!, 448, 198, 62)}${at('brake', KEYS.touch.brake!, 372, 204, 48)}${at('pause', SPARE.pause!, 470, 48, 40)}${at('reset', SPARE.reset!, 338, 48, 40)}
+    ${label(plane ? 'Steer and climb' : 'Steer', plane ? 118 : 104, 212)}${label('Boost', 404, 129, 'end')}${label(plane ? 'Tight turn' : 'Hold to drift', 408, 168, 'end')}${label(copter ? 'Hover' : 'Brake', 340, 211, 'end')}${label('Pause', 444, 55, 'end')}${label('Reset', 312, 55, 'end')}</svg>`;
 }
 const ALL = (name = '') => stick(['left', 'right', 'up', 'down'], name);
-const card = (kind: Kind) => ({ keys: keyboard, pad: controller, touch: screen })[device()](flies(kind));
+const card = (kind: Kind) => ({ keys: keyboard, pad: controller, touch: screen })[device()](flies(kind), kind === 'copter', kind === 'bike');
 /** A picture of all the controls for a kind of vehicle, on whatever the player is holding. Fills the width it is given (at least 340px reads well) and redraws itself for another device. The words take the colour of the text round it. */
 export const controlsCard = (kind: Kind): string => `<div class="controls-card" data-controls="${kind}">${card(kind)}</div>`;
 
 onDevice(() => {
-  document.querySelectorAll<HTMLElement>('[data-glyph]').forEach(e => { const a = e.dataset.glyph as Action, plane = 'plane' in e.dataset; e.innerHTML = inner(a, plane, 'always' in e.dataset); e.setAttribute('aria-label', said(a, plane)); });
+  document.querySelectorAll<HTMLElement>('[data-glyph]').forEach(e => { const a = e.dataset.glyph as Action, plane = 'plane' in e.dataset; e.innerHTML = inner(a, plane, 'always' in e.dataset, 'bike' in e.dataset); e.setAttribute('aria-label', said(a, plane)); });
   document.querySelectorAll<HTMLElement>('[data-controls]').forEach(e => { e.innerHTML = card(e.dataset.controls as Kind); });
 });

@@ -86,7 +86,7 @@ def rope(rd, s0, s1, side, e=.62, r=.52):
 def course(L, rd, rng):
     T = lambda m, g, t='#ffffff', w=1.0: geo.add('track', m, g, t, w); fr = L['frames']; n = rd.n
     # Chalk lines on the cloth: worn, broken, drawn by hand
-    laid = ((86, 193), (743, 782), (857, 904.5), (984, 1032))  # boards, mats and towel
+    laid = ((86, 193), (743, 781), (854.5, 906), (984, 1033))  # boards, mats and towel
     on = [f['surf'] == 'felt' and not f['wall'] and f['p'][1] < .5 and not any(a < i * rd.ds < b for a, b in laid) for i, f in enumerate(fr)]
     for side in (-1, 1):
         ph = rng.uniform(0, 6, 3); i = 0
@@ -109,18 +109,19 @@ def course(L, rd, rng):
     board(rd, 98, 125, 'slate', '#33393b', 0, .1, w=1.2); board(rd, 98, 125, 'art_tally', '#ffffff', 0, lift=.03, art=True, w=1.6, step=6)
     for a, b, d in ((96.3, 126.7, (5.6, 7.2)), (96.3, 126.7, (-7.2, -5.6)), (96.3, 98, (-5.6, 5.6)), (125, 126.7, (-5.6, 5.6))): board(rd, a, b, 'oak', '#e3b98c', 0, 0, d=d, step=30 if d[0] * d[1] > 0 else 2)
     # Plywood ramp up to the rail, on blocks
-    board(rd, 137.6, 192, 'ply', '#f6e3c6', .5 + .7, thick=.5, step=2.5)
-    for s in np.arange(141, 192, 12.3): board(rd, s, s + 1.1, 'satin', '#e8b13a', .4, lift=.03, thick=.03, step=2, w=.5)
-    # Jump lips over the side pocket, taped like a kerb
-    for a, b in ((426, 441.6), (459.4, 475)): board(rd, a, b, 'ply', '#efd6b2', 0, TOP - .6, step=1.5)
-    for a, b in ((438.4, 441.6), (459.4, 462.6)):
-        for k in range(6): d = -4.5 + k * 1.5; board(rd, a, b, 'satin', '#d8432f' if k % 2 else '#f3efe4', d=(d, d + 1.5), lift=.025, thick=.03, step=1.6, w=.7)
+    board(rd, 145, 192, 'ply', '#f6e3c6', .5 + .7, thick=.5, step=2)
+    for s in np.arange(147, 192, 11): board(rd, s, s + 1.1, 'satin', '#e8b13a', .4, lift=.03, thick=.03, step=2, w=.5)
+    # Plywood kicker before the side pocket and the long wedge to come down on behind it. The lip itself is drawn by src/launch.ts
+    j0, j1 = (next(i for i in range(n) if fr[i]['gap'] and not fr[i - 1]['gap']) - .4, next(i for i in range(n) if fr[i - 1]['gap'] and not fr[i]['gap'])); j0, j1 = j0 * rd.ds, j1 * rd.ds
+    board(rd, j0 - 16.4, j0, 'ply', '#efd6b2', 0, TOP - .6, step=1.2); board(rd, j1, j1 + 44, 'ply', '#efd6b2', 0, TOP - .6, step=2.2)
+    for k in range(4): s = j1 + 7 + k * 9; board(rd, s, s + .9, 'satin', '#e8b13a', 0, lift=.03, thick=.03, step=1, w=.5)
+    # (no rope beside the launcher, whose own edges are drawn there)
     # Ramp from the rail to the cue bridge, and the one down from it
-    board(rd, 651, 675.6, 'ply', '#f6e3c6', .7, thick=.5, step=2); board(rd, 744.2, 781, 'ply', '#f6e3c6', .7, thick=.45, step=2)
+    board(rd, 652, 675.6, 'ply', '#f6e3c6', .7, thick=.5, step=2); board(rd, 744, 780, 'ply', '#f6e3c6', .7, thick=.45, step=2)
     for s in np.arange(748, 779, 6.2): board(rd, s, s + .9, 'satin', '#e8b13a', .3, lift=.03, thick=.03, step=1, w=.5)
-    for sd in (-1, 1): rope(rd, 163, 441, sd); rope(rd, 460, 674, sd); rope(rd, 745, 765, sd)
+    for sd in (-1, 1): rope(rd, 163, j0 - 19.4, sd); rope(rd, j1 + .6, 674, sd); rope(rd, 745, 765, sd)
     # Beer mats: two fanned stacks with one leaning at each end
-    board(rd, 857.5, 869.6, 'card', '#e9d3ad', -.1, thick=.14, step=1.5); board(rd, 891.4, 903.5, 'card', '#e9d3ad', -.1, thick=.14, step=1.5)
+    board(rd, 854.6, 869.8, 'card', '#e9d3ad', -.1, thick=.14, step=1.5); board(rd, 890.8, 906, 'card', '#e9d3ad', -.1, thick=.14, step=1.5)
     for j, s in enumerate((875.2, 886)):
         for i in range(5):
             o = rd.at(s, 0, 0); q = lambda g: g.at(o[0] + (0 if i == 4 else rng.uniform(-.5, .5)), i * .3, o[2] + (0 if i == 4 else rng.uniform(-.5, .5)), ry=0 if i == 4 else rng.uniform(-.09, .09))
@@ -147,11 +148,11 @@ def cues(L, rd, rng):
     for i, (c, w) in enumerate((('#7d2a20', '#33373b'), ('#1d2f45', '#d8cdb4'), ('#5b2c1b', '#33373b'))): half(-13 + (i - 1) * 2.42, 6.6, 1 if i % 2 else -1, 1.36, 1.12, c, w)
     for s in (-1, 1): half(-13 + s * 4.42, 7.5, s, .98, .8, '#26476a' if s > 0 else '#3b2a22', '#8f2f27', .8)
     # Trestles: wooden blocks with a chalk cube at each end, below the bridge and its ramps
-    for f, x in zip((5.2, 6.6, 6.6, 5.3), (118, 88, 58, 30)):
+    for f, x in zip((5.15, 6.6, 6.6, 5.75), (118, 88, 58, 30)):
         y = 0; h = f - (2.8 if f > 6 else .55)
         if f > 6: h = 3.75
         for i in range(2): P('oak', box(3.1, h / 2 - .02, 8.6 - i * .5, .16, 1).at(x, y, -13 + rng.uniform(-.15, .15), ry=rng.uniform(-.05, .05)), '#f0d9b5' if i else '#e2b88a', .6); y += h / 2
-    for x, z, h in ((-109, 45.6, 2.9), (-117, 45, 3.9)): P('oak', box(3.1, h, 8.6, .16, 1).at(x, 0, z), '#e2b88a', .5)
+    for x, z, h in ((-109, 45.5, 3.55), (-117, 45.3, 4.0)): P('oak', box(3.1, h, 8.6, .16, 1).at(x, 0, z), '#e2b88a', .5)
 
 
 # ---------------------------------------------------------------- the table
@@ -252,6 +253,8 @@ def litter(L, rd, rng):
     q = lambda m, g, t='#ffffff', w=1.0: P(m, g.at(0, 0, 0, rz=-PI / 2 - .034).at(63, 3.1, -57, ry=.0), t, w); beaker(q, '#2f7f93', '#f3ede0', 1)
     for x, z, s, r in ((74.6, -55.8, 1, .3), (76.2, -58.2, .9, 1.2), (73.6, -53.6, .8, 2)): ice(P, x, .02, z, s, r)
     P('gloss', lathe([(3.6, 0), (3.3, .06), (0, .08)], 26).at(75, .01, -56.6), '#dfeef0', .5)
+    # Rubber doorstops, toe first: rolling balls go up them and come back
+    for x, z, r in ((-30, 36, PI / 2), (33, 0, PI), (51, 0, 0), (92, 11, PI)): at(x, z, r)('rubber', slab([(0, 0), (12, 0), (12, 3), (0, .02)], 5, 0), '#e2703a', .8)
     # A small tin of ice on the rail and the cubes that jumped out
     q = at(76, -86, .3, TOP); q('tin', lathe([(0, 0), (1.7, 0), (1.75, .1), (1.9, 4.4), (2, 4.5), (1.8, 4.5), (1.6, 3.6), (0, 3.6)], 24), '#ffffff'); ice(q, .3, 3.4, .2, .9, .4, .3); ice(q, -.6, 3.5, -.5, .8, 1)
     for x, z, s, r in ((80.4, -85.6, .9, .4), (84.6, -86.2, 1, 1.3), (88, -85.5, .75, .2)): ice(P, x, TOP, z, s, r)
@@ -259,7 +262,7 @@ def litter(L, rd, rng):
     q = at(72, 11, .5); g = cushion(9.6, 4.2, 12.4, .7, 8, 1.2); y = g.v[:, 1].copy(); e = np.clip((np.abs(g.v[:, 2]) - 4.6) / 1.6, 0, 1); g.v[:, 1] = (y - 2.1) * (1 - .86 * e) + 2.1 * (1 - .55 * e) + .16 * np.sin(g.v[:, 0] * 2.3 + g.v[:, 2]) * (y > 2); g.v[:, 1] -= g.v[:, 1].min(); g.v[:, 0] *= 1 + .05 * e; q('gloss', g, '#d8572f', 1.3)
     top = sheet(8, 8.4, 6, 6, lambda x, y, z: (x, y, 4.32 + .55 * math.cos(x / 4.6 * PI / 2) * math.cos((y - 4.2) / 5.6 * PI / 2) - 1.5 * max(0, abs(y - 4.2) - 3) ** 1.2 / 1.6)).at(0, -4.2, 0); q('art_crisps', top.at(0, 0, 0, rx=-PI / 2), '#ffffff', 1.4)
     def crisp(x, z, s=1., y=0): g = lathe([(1.5, .02), (1.0, .08), (0, .1)], 12); g = join(g, flip(g)); g.v[:, 1] += .10 * g.v[:, 0] ** 2 - .05 * g.v[:, 2] ** 2 + .13; P('peel', g.at(x, y, z, ry=rng.uniform(0, 6), s=s), ['#e8b354', '#dda544', '#efc268'][int(rng.integers(3))], .5)
-    for x, z in ((78.6, 15.2), (80.4, 13.2), (79.3, 18.4), (82.4, 16.8), (84.8, 19.4), (90.6, 25.6), (93.6, 21.4), (77.6, 5), (109.6, 27), (110.5, 21)): crisp(x, z, rng.uniform(.75, 1.05))
+    for x, z in ((78.6, 15.2), (77.4, 20.8), (79.3, 18.4), (82.4, 16.8), (84.8, 19.4), (90.6, 25.6), (93.6, 21.4), (77.6, 5), (109.6, 27), (110.5, 21)): crisp(x, z, rng.uniform(.75, 1.05))
     for x, z in ((-145.4, -20), (-145.8, -31), (-145.3, -35)): crisp(x, z, .9, TOP)
     # Chalk cubes, one in a brass cup
     for x, z, r in ((16, 31, .3), (-78, -52, .8), (86, 24, 1.1), (-96, 59.5, .5), (-22, 86, .2), (130, 82, .7)):

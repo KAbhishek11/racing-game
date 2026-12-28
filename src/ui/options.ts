@@ -8,14 +8,21 @@ import { glyph } from './keys';
 
 type Volume = 'music' | 'effects'; type Switch = 'sound' | 'shake' | 'hints' | 'full';
 const fader = (what: Volume, i: Icon, text: string) => `<label class="fader">${icon(i)}<span>${text}</span><output></output><input type="range" min="0" max="100" step="5" data-vol="${what}"></label>`;
-const flip = (what: Switch, text: string, more = '') => `<button class="flip" role="switch" data-do="${what}"><span>${text}${more}</span><i><b></b></i></button>`;
-const whole = () => !!document.fullscreenElement;
+const flip = (what: Switch, text: string, more = '') => `<button class="flip" role="switch" data-do="${what}"><span>${text}${more}</span><i aria-hidden="true"><b></b></i></button>`;
+// On a phone the game sits in a turned frame (index.html), and it is the page around it that fills the screen.
+const page = window.frameElement?.id === 'sideways' ? parent.document : document, whole = () => !!page.fullscreenElement;
+const fill = async () => { await page.documentElement.requestFullscreen(); await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape'); };
 
+/** Takes the drawer off the page at once, and leaves a picture of it that slides away. */
+function shut(e: HTMLElement) {
+  if (!calm()) { const seen = e.cloneNode(true) as HTMLElement; delete seen.dataset.layer; seen.inert = true; seen.classList.remove('enter'); seen.classList.add('shut'); e.after(seen); setTimeout(() => seen.remove(), 190); }
+  e.remove();
+}
 /** Settings, over whatever screen is up. It saves as it goes and removes itself when closed. */
 export function settingsSheet(closed?: () => void) {
   const from = document.activeElement as HTMLElement | null;
   const e = overlay('options', `<div class="op-box"><h2 class="word">Settings</h2>
-    <div class="desk">${flip('sound', 'Sound', glyph('mute'))}${fader('music', 'music', 'Music')}${fader('effects', 'sound', 'Effects')}${flip('shake', 'Shake and speed blur')}${document.fullscreenEnabled ? flip('full', 'Full screen') : ''}${flip('hints', 'Driving hints')}<button class="again" data-do="again">${icon('restart')}<span aria-live="polite">Show hints again</span></button></div>
+    <div class="desk">${flip('sound', 'Sound', glyph('mute'))}${fader('music', 'music', 'Music')}${fader('effects', 'sound', 'Effects')}${flip('shake', 'Shake and speed blur')}${page.fullscreenEnabled ? flip('full', 'Full screen') : ''}${flip('hints', 'Driving hints')}<button class="btn alt small again" data-do="again">${icon('restart')}<span aria-live="polite">Show hints again</span></button></div>
     <button class="btn" data-do="close" data-back data-first>Done</button></div>`);
   e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', 'Settings'); if (!calm()) e.classList.add('enter');
   const faders = [...e.querySelectorAll<HTMLInputElement>('[data-vol]')];
@@ -35,15 +42,15 @@ export function settingsSheet(closed?: () => void) {
     f.addEventListener('keydown', k => { const d = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[k.code]; if (!d || !k.repeat) return; f.value = String(+f.value + d * 5); f.dispatchEvent(new Event('input', { bubbles: true })); });
   });
   // The M key and the browser's own way out of full screen change things behind the sheet's back.
-  const late = () => { if (e.isConnected) requestAnimationFrame(refresh); else stop(); }, stop = () => { removeEventListener('keydown', late); document.removeEventListener('fullscreenchange', late); clearTimeout(timer); }; let timer = 0;
-  addEventListener('keydown', late); document.addEventListener('fullscreenchange', late);
+  const late = () => { if (e.isConnected) requestAnimationFrame(refresh); else stop(); }, stop = () => { removeEventListener('keydown', late); page.removeEventListener('fullscreenchange', late); clearTimeout(timer); }; let timer = 0;
+  addEventListener('keydown', late); page.addEventListener('fullscreenchange', late);
   onDo(e, (w, b) => {
-    if (w === 'close') { audio.play.close(); stop(); e.remove(); closed?.(); if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true }); return; }
+    if (w === 'close') { audio.play.close(); stop(); shut(e); closed?.(); if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true }); return; }
     if (w === 'again') audio.play.click(); else if (w !== 'sound') audio.play.toggle(b.getAttribute('aria-checked') !== 'true');
     if (w === 'sound') { audio.toggleMute(); audio.play.toggle(!audio.isMuted()); } else if (w === 'shake') change({ shake: !settings.shake }); else if (w === 'hints') change({ hints: !settings.hints });
-    else if (w === 'full') void (whole() ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+    else if (w === 'full') void (whole() ? page.exitFullscreen() : fill()).catch(() => {});
     else if (w === 'again') { store.set('coach', '{}'); change({ hints: true }); const t = b.querySelector('span')!; t.textContent = 'Hints are back'; clearTimeout(timer); timer = window.setTimeout(() => { t.textContent = 'Show hints again'; }, 2200); }
     refresh();
   });
-  e.querySelector<HTMLElement>('.btn')!.focus({ preventScroll: true }); return e;
+  e.querySelector<HTMLElement>('[data-first]')!.focus({ preventScroll: true }); return e;
 }

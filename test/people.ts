@@ -2,7 +2,8 @@
 import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { Path, V, clamp, newFrame } from '../src/path';
 import { clearLine, PlayerCar } from '../src/car';
-import { PlayerPlane } from '../src/plane';
+import type { PlayerPlane } from '../src/plane';
+import { makePlayer } from '../src/field';
 import { chase, chaseState } from '../src/camera';
 import * as air from '../src/airway';
 import { Controls, World, gatePos, moverPose, noControls } from '../src/racers';
@@ -18,7 +19,7 @@ export function driver(seed: number, slop: number): (c: PlayerCar, t: number) =>
   const r = dice(seed), seen: [number, number][] = [], f = newFrame(); let noise = 0, next = 0, key = 0;
   return (c, t) => {
     c.world.path.frame(c.progress + 7 + c.v * .22, f);
-    const to = f.pos.addScaledVector(f.right, slop < 1 ? clearLine(c) : 0).sub(c.pos), fwd = V(0, 0, -1).applyQuaternion(c.quat), right = V(1, 0, 0).applyQuaternion(c.quat);
+    const to = f.pos.addScaledVector(f.right, slop < 1 ? clearLine(c) : 0).sub(c.pos), fwd = V(0, 0, -1).applyQuaternion(c.quat), right = V(1, 0, 0).applyQuaternion(c.quat); if (c.spec.kind === 'bike') right.applyAxisAngle(fwd, -c.lean);
     seen.push([t, Math.atan2(to.dot(right), to.dot(fwd))]);
     while (seen.length > 1 && seen[1][0] <= t - .25) seen.shift();
     if (t >= next) { noise = (r() + r() - 1) * .3 * slop; const e = seen[0][1] + noise; key = Math.abs(e) < (slop < 1 ? .2 : .12) ? 0 : Math.sign(e); next = t + (r() < .08 * slop - .04 * (1 - slop) ? .6 : .12 + r() * .12); }
@@ -34,7 +35,7 @@ export function pilot(seed: number, slop: number): (p: PlayerPlane, t: number) =
       const w = p.world, g = w.gates[p.nextGate % Math.max(1, w.gates.length)], d = g ? w.path.delta(p.progress, g.s) : -1; w.path.frame(p.progress + 9 + p.v * .35, f); if (d > 0 && d < 30) gatePos(g, t, f.pos); h.copy(f.pos).sub(p.pos);
       let bend = 0; for (let d = 3; d < 27; d += 4) bend = Math.max(bend, Math.abs(w.path.k[w.path.index(p.progress + d)])); const off = () => (r() + r() - 1) * .22 * slop;
       const x = turn(yaw - Math.atan2(-h.x, -h.z)) + spin * .22 + off(), y = Math.atan2(h.y, Math.hypot(h.x, h.z)) - nose - climb * .2 + off();
-      kx = Math.abs(x) < .07 ? 0 : Math.sign(x); ky = Math.abs(y) < .07 ? 0 : Math.sign(y); hard = Math.abs(x) > .35 && bend > .04; boost = Math.abs(x) < .12 && bend < .02 && p.boost > (p.boosting && !p.padTime ? .05 : .6); next = t + .07 + r() * .2 * slop;
+      kx = Math.abs(x) < .07 ? 0 : Math.sign(x); ky = Math.abs(y) < .07 ? 0 : Math.sign(y); if (p.spec.kind === 'copter') { /* a tap turns it further, and it climbs only while the key is down */ if (Math.abs(x) < .14) kx = 0; const e = h.y + off() * 9; ky = Math.abs(e) < 1.2 ? 0 : Math.sign(e); } hard = Math.abs(x) > .35 && bend > .04; boost = Math.abs(x) < .12 && bend < .02 && p.boost > (p.boosting && !p.padTime ? .05 : .6); next = t + .07 + r() * .2 * slop;
     }
     return hold({ steer: kx, pitch: ky, drift: hard, boost });
   };
@@ -73,7 +74,7 @@ export function feel(spec: Spec) {
   let f = feels.get(spec); if (f) return f;
   sky ??= new Path({ halfWidth: 5, points: [[0, 300, 600], [0, 300, 0], [0, 300, -600], [300, 300, -900], [600, 300, 0], [300, 300, 900]] });
   const w: World = { kind: spec.kind, path: sky, laps: 9, colliders: [], gates: [], movers: [], winds: [], bounds: { x: 1e4, y: 1e4, z: 1e4 } }, at = sky.nearest(V(0, 300, 0)).s;
-  const go = (c: Partial<Controls>, T: number) => { const p = new PlayerPlane(spec, w, true); p.place(at, 0); p.v = p.tune.top * .95; let t = 0; const step = (c: Controls) => p.update(DT, t += DT, c); for (let i = 0; i < 40; i++) step(noControls()); const x = p.pos.x, y = p.pos.y, yaw = p.yaw; for (let i = 0; i < T * 60; i++) step(hold(c)); for (let i = 0; i < 24; i++) step(noControls()); return { turn: Math.abs(turn(p.yaw - yaw)) + Math.max(0, Math.abs(p.pos.x - x) - p.v * (.4 + T * .5) * Math.sin(Math.abs(turn(p.yaw - yaw)))) / 60, y: p.pos.y - y }; };
+  const go = (c: Partial<Controls>, T: number) => { const p = makePlayer(spec, w) as PlayerPlane; p.place(at, 0); p.v = p.tune.top * .95; let t = 0; const step = (c: Controls) => p.update(DT, t += DT, c); for (let i = 0; i < 40; i++) step(noControls()); const x = p.pos.x, y = p.pos.y, yaw = p.yaw; for (let i = 0; i < T * 60; i++) step(hold(c)); for (let i = 0; i < 24; i++) step(noControls()); return { turn: Math.abs(turn(p.yaw - yaw)) + Math.max(0, Math.abs(p.pos.x - x) - p.v * (.4 + T * .5) * Math.sin(Math.abs(turn(p.yaw - yaw)))) / 60, y: p.pos.y - y }; };
   const flat = HOLDS.map(T => go({}, T).y); f = { turn: HOLDS.map(T => go({ steer: 1 }, T).turn), up: HOLDS.map((T, i) => go({ pitch: 1 }, T).y - flat[i]), down: HOLDS.map((T, i) => flat[i] - go({ pitch: -1 }, T).y), stick: TILTS.map(x => go({ steer: x }, .5).turn / .5) };
   feels.set(spec, f); return f;
 }
@@ -106,6 +107,7 @@ function around(w: World, p: Vector3, far: number, t: number) {
 /** How far it is free from p in a direction, walls, floor and ceiling included, up to `far`. */
 function free(w: World, near: ReturnType<typeof around>, p: Vector3, dir: Vector3, far: number) {
   let s = far; for (const a of ['x', 'y', 'z'] as const) { const hi = w.bounds[a] - 1.5, lo = a === 'y' ? 1.5 : -hi, v = dir[a]; if (Math.abs(v) > .02) s = Math.min(s, Math.max(0, ((v > 0 ? hi : lo) - p[a]) / v)); }
+  if (w.bounds.round) { const R = w.bounds.x - 1.5, A = dir.x * dir.x + dir.z * dir.z, B = p.x * dir.x + p.z * dir.z, C = p.x * p.x + p.z * p.z - R * R; if (A > 1e-6) s = Math.min(s, Math.max(0, (Math.sqrt(Math.max(0, B * B - A * C)) - B) / A)); }
   ray.copy(dir).multiplyScalar(far); for (const { c, fat } of near) s = Math.min(s, meets(c, p, ray, Math.max(0, fat)) * far); return s;
 }
 /** Ways to look for a gap, in radians from where it is heading. */

@@ -1,5 +1,5 @@
 /* the stars to spend: the same small plate wherever they are shown */
 .purse { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: .4em; min-height: 40px; padding: 0 .85em 0 .7em; font: 900 clamp(18px, 1.6vw, 24px)/1 var(--display); color: var(--white); white-space: nowrap; }
 .purse::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 3px; background: var(--glass); }
-.purse .ico { color: var(--yellow); } .purse b { font: inherit; font-variant-numeric: tabular-nums; }
+.purse .ico { font-size: 1.12em; color: var(--yellow); } .purse .hi { fill: #ffee9c; } .purse .lo { fill: #eda200; } .purse b { font: inherit; font-variant-numeric: tabular-nums; }
 @media (max-height: 460px) { .purse { min-height: 36px; font-size: 17px; } }

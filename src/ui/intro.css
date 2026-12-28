@@ -1,0 +1,38 @@
+/* What a race shows before it starts: its name in the lower left, over the camera's flight. The display of the race waits until the countdown. */
+#ui:has(.intro:not(.out)) .hud, body:has(.intro:not(.out)) #touch, body[data-screen="pause"] .intro { display: none; }
+.intro { position: absolute; inset: 0; pointer-events: none; }
+.in-card { position: absolute; left: max(4vw, var(--edge-x)); bottom: max(6vh, var(--edge-y)); max-width: 70%; opacity: 0; }
+.in-card .word { font-size: min(7vw, 14vh); max-width: 9em; text-wrap: balance; text-shadow: 0 2px 3px #0a060c99, 0 0 24px #0a060c80; }
+.in-facts { position: relative; isolation: isolate; display: flex; align-items: center; width: max-content; max-width: 100%; gap: .75em; margin-top: .85em; padding: .5em 1em .5em .8em; font-size: clamp(16px, 1.55vw, 24px); line-height: 1; white-space: nowrap; }
+.in-facts::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #140c17d9; border-radius: 4px; transform: skewX(-8deg); }
+.in-facts .ico { font-size: 1.4em; color: var(--kind); } .in-facts span + span { padding-left: .75em; border-left: 2px solid #fffdf533; } .in-then { display: flex; align-items: center; gap: .45em; }
+.in-skip { position: absolute; right: max(4vw, var(--edge-x)); bottom: calc(max(6vh, var(--edge-y)) + 5px); }
+.intro.on .in-card { opacity: 1; } .intro.on .in-card .word { animation: in-name .55s .3s var(--spring) both; } .intro.on .in-facts { animation: in-facts .5s .42s var(--spring) both; }
+@keyframes in-name { from { translate: -110% 0; } } @keyframes in-facts { from { translate: -130% 0; } }
+.intro.out { transition: opacity .2s; opacity: 0; } .intro.out .in-card { transition: translate .22s ease-in; translate: -30% 0; } .intro.out .in-skip { visibility: hidden; }
+@media (max-aspect-ratio: 85/100) { .in-card { bottom: calc(max(6vh, var(--edge-y)) + 74px); max-width: 92%; } .in-card .word { font-size: min(13vw, 8vh); } .in-skip { right: auto; left: max(4vw, var(--edge-x)); } }
+
+/* The start lights: a moulded housing on two rods from the top of the picture, and the number under it. */
+.start { --lamp: clamp(30px, 8.2vh, 66px); --tone: #ff4a35; position: absolute; left: 50%; top: 0; translate: -50% 0; display: grid; justify-items: center; }
+.st-rig { position: relative; display: flex; gap: calc(var(--lamp) * .3); margin-top: calc(var(--lamp) * .42); padding: calc(var(--lamp) * .2) calc(var(--lamp) * .34); border-radius: calc(var(--lamp) * .42); transform-origin: 50% -60vh; animation: st-drop .24s cubic-bezier(.4, 0, .9, .7) both, st-swing 1.4s .24s ease-out both;
+  background: linear-gradient(180deg, #ffffff38, #fff0 46%, #0003) var(--plum); box-shadow: inset 0 2px 0 #ffffff5c, inset 0 -3px 0 #00000040, 0 6px 16px #0a060c8c; }
+.st-rig::before, .st-rig::after { content: ""; position: absolute; bottom: calc(100% - 3px); width: calc(var(--lamp) * .16); height: 100vh; background: linear-gradient(90deg, #6f5a80, #3b2c47 45%, #1b1221); } .st-rig::before { left: 20%; } .st-rig::after { right: 20%; }
+/* each lamp sits in a dark cup; what is lit is the plastic itself */
+.st-rig i { position: relative; width: var(--lamp); height: var(--lamp); border-radius: 50%; background: #17101f; box-shadow: inset 0 3px 5px #000c, 0 1px 0 #ffffff2e; }
+.st-rig i::before, .st-rig i::after { content: ""; position: absolute; inset: 9%; border-radius: 50%; } .st-rig i::before { background: radial-gradient(circle at 36% 27%, #ffffff3d 0 9%, #fff0 26%), radial-gradient(circle at 50% 60%, #fff0 40%, #0006) #5a2730; }
+.st-rig i::after { opacity: 0; background: radial-gradient(circle at 36% 27%, #fffffff2 0 8%, #fff0 25%), radial-gradient(circle at 50% 55%, #ffffff4d, #fff0 55%, #00000033) var(--tone); }
+.start:is([data-n="3"], [data-n="2"], [data-n="1"]) i:nth-child(1)::after, .start:is([data-n="2"], [data-n="1"]) i:nth-child(2)::after, .start[data-n="1"] i:nth-child(3)::after, .start[data-n="go"] i::after { opacity: 1; animation: st-lit .3s var(--spring); }
+.start[data-n="3"] i::after { animation-delay: .24s; animation-fill-mode: backwards; } .start[data-n="go"] { --tone: #2fd862; }
+.start.up .st-rig { animation: st-up .42s cubic-bezier(.5, -.2, .8, .5) both; }
+@keyframes st-drop { from { translate: 0 calc(var(--lamp) * -3); } } @keyframes st-up { to { translate: 0 calc(var(--lamp) * -3); } }
+@keyframes st-swing { 0% { rotate: 0deg; } 18% { rotate: 1.6deg; } 42% { rotate: -1deg; } 66% { rotate: .5deg; } 84% { rotate: -.2deg; } 100% { rotate: 0deg; } } @keyframes st-lit { from { scale: .72; opacity: .3; } }
+/* the numbers are thick plastic too: a cream face on an edge of darker plastic */
+.start b { margin-top: .1em; font: 900 clamp(72px, 27vh, 210px)/.95 var(--display); color: var(--white); transform: skew(-8deg) rotate(-3deg); --side: #4a3856; text-shadow: 0 .015em 0 var(--side), 0 .03em 0 var(--side), 0 .045em 0 var(--side), 0 .06em 0 var(--side), 0 .075em 0 var(--side), 0 0 .07em #0a060c, 0 .12em .16em #0a060cb3; animation: st-count .95s both; }
+.start[data-n="3"] b { animation-delay: .12s; } .start[data-n="go"] b { color: var(--yellow); --side: #a86400; }
+@keyframes st-count { 0% { scale: 1.7; opacity: 0; animation-timing-function: cubic-bezier(.2, .9, .3, 1); } 13% { scale: .94; opacity: 1; } 22%, 78% { scale: 1; opacity: 1; animation-timing-function: ease-in; } 100% { scale: .8; opacity: 0; } }
+/* in the air the first ring is right there: count above it, and be gone at once */
+.flying .start { --lamp: clamp(20px, 5.4vh, 46px); } .flying .start b { font-size: clamp(46px, 13.5vh, 112px); } .flying .start[data-n="go"] b { animation-duration: .55s; }
+@media (max-aspect-ratio: 85/100) { .start { top: calc(var(--pt) + 168px); --lamp: 34px; } .start b { font-size: 30vw; } .flying .start { --lamp: 20px; } .flying .start b { font-size: 44px; } .st-rig::before, .st-rig::after { height: 12px; border-radius: 3px 3px 0 0; } }
+/* An upright phone in the air: the first ring sits where the word would be, so the lights hang in the gap between the clock and the hint. */
+@media (max-width: 480px) and (orientation: portrait) { .flying .start { top: calc(var(--pt) + 44px); } }
+@media (prefers-reduced-motion: reduce) { .start *, .start *::after { animation: none !important; } .start.up { visibility: hidden; } }

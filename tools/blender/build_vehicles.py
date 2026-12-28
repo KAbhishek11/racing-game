@@ -17,11 +17,12 @@ from mathutils import Matrix, Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "public", "models")
-FONTS = os.path.join(ROOT, "node_modules", "@fontsource")
+FONTS = next((p for p in (os.path.join(ROOT, *[".."] * i, "node_modules", "@fontsource") for i in range(5)) if os.path.isdir(p)), "")   # in a git worktree they lie further up, as Node looks for them
 TMP = os.path.join(os.environ.get("TMPDIR", "/tmp"), "vehicle-bake")
 SIZE, OVER = 1024, 2            # final texture size, and how much larger it is baked
 WHEEL_AT = Vector((0, 0, 9))    # the wheel is baked away from the body so it gets clean occlusion
 PROP_AT = Vector((0, 0, 18))    # and so is the propeller, drawn round the origin `with v.on("prop")`; v.props lists where it goes: (name, (x, y, z), size)
+TURN_AT = 40                    # and so is every other part that moves by itself (rotors, a steering fork): v.turning = [(node name, part, (x, y, z), scale)], drawn round the origin `with v.on(part)`
 
 # Every surface is (hex, roughness, metalness, clearcoat)
 def paint(h, rough=.36, metal=.12): return (h, rough, metal, 1)
@@ -60,7 +61,7 @@ class Part:
 
 class Vehicle:
     def __init__(self, name, seed):
-        self.name, self.parts, self.target, self.nodes, self.props = name, {}, "body", [], []
+        self.name, self.parts, self.target, self.nodes, self.props, self.turning = name, {}, "body", [], [], []
         self.chip = ("#7d7a74", "#b9babd", .9)    # what shows where paint is worn: undercoat, then the bare stuff and how metallic it is
         self.art = {"top": [], "side": []}; self.lines = {"top": [], "side": []}
         self.rnd = random.Random(seed); self.glow = "#ffffff"
@@ -89,7 +90,7 @@ class Vehicle:
         p = self.parts.setdefault(self.target, Part()); base = len(p.v)
         p.v += [tuple(v.co) for v in em.vertices]
         for poly in em.polygons:
-            p.f.append([base + i for i in poly.vertices]); p.s.append(mat); p.e.append(poly.material_index)
+            p.f.append([base + i for i in poly.vertices]); p.s.append(mat[poly.index] if isinstance(mat, list) else mat); p.e.append(poly.material_index)   # a list has one for each face, and needs bev=0
         ev.to_mesh_clear(); bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
 
     def on(self, key):
@@ -733,7 +734,7 @@ def mesh_of(v, keys, name):
     me = bpy.data.meshes.new(name); V, F, S, E = [], [], [], []
     for p in (v.parts[k] for k in keys): b = len(V); V += p.v; F += [[b + i for i in f] for f in p.f]; S += p.s; E += p.e
     me.from_pydata(V, [], F); cols, fins, tags = [], [], []
-    for s, e in zip(S, E): tyre = s[0] == "tyre"; h, r, mt, ct = s[1:] if tyre else s; cols += linear(h)[:3]; fins += [r, mt, ct]; tags += [e, float(tyre), 0]
+    for s, e in zip(S, E): tyre, inside = s[0] == "tyre", s[0] == "inside"; h, r, mt, ct = s[1:] if tyre or inside else s; cols += linear(h)[:3]; fins += [r, mt, ct]; tags += [e, float(tyre), float(inside)]
     for key, data in (("pcol", cols), ("pfin", fins), ("ptag", tags)): me.attributes.new(key, "FLOAT_VECTOR", "FACE").data.foreach_set("vector", data)
     ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); return ob
 
@@ -751,9 +752,9 @@ def tris(ob): return sum(len(q.vertices) - 2 for q in ob.data.polygons)
 
 def shrink_undersides(ob):
     """Nobody sees the floor pan, so give its texels to the surfaces the camera follows."""
-    bm = bmesh.from_edit_mesh(ob.data); uv = bm.loops.layers.uv.verify()
+    bm = bmesh.from_edit_mesh(ob.data); uv, tag = bm.loops.layers.uv.verify(), bm.faces.layers.float_vector.get("ptag")
     for face in bm.faces:
-        if face.normal.z < -.6 and face.verts[0].co.z < 6:
+        if face.normal.z < -.6 and face.verts[0].co.z < 6 or tag and face[tag].z > .5:   # ("inside",) + material: a cabin lining, seen only through its windows
             for loop in face.loops: loop[uv].uv *= .3
     bmesh.update_edit_mesh(ob.data); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=.002, shape_method="CONCAVE")
 
@@ -784,7 +785,9 @@ def finish(v):
              "ltop": flat_render(v.lines["top"], f("n_top"), SPAN, clear=False), "lside": flat_render(v.lines["side"], f("n_side"), TALL, clear=False)}
     v.rr, v.wr, v.hub = getattr(v, "rr", 1), getattr(v, "wr", 1), getattr(v, "hub", STEEL)
     if v.props: v.parts["prop"].v = [tuple(PROP_AT + Vector(q)) for q in v.parts["prop"].v]
-    body = mesh_of(v, [k for k in ("body", "wheel", "prop") if k in v.parts], "body"); smooth(body)
+    turns = list(dict.fromkeys(t[1] for t in v.turning))
+    for i, k in enumerate(turns): v.parts[k].v = [(x, y, z + TURN_AT + i * 10) for x, y, z in v.parts[k].v]
+    body = mesh_of(v, [k for k in ["body", "wheel", "prop"] + turns if k in v.parts], "body"); smooth(body)
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.0022, area_weight=.2, margin_method="FRACTION"); shrink_undersides(body); bpy.ops.object.mode_set(mode="OBJECT")
     mat = final_material(bake(v, body, files)); body.data.materials.clear(); body.data.materials.append(mat)
     root = bpy.data.objects.new(v.name, None); sc.collection.objects.link(root); drawn = 0
@@ -795,6 +798,11 @@ def finish(v):
             if face.verts[0].co.z > z: face.select_set(True)
         bmesh.update_edit_mesh(body.data); bpy.ops.mesh.separate(type="SELECTED"); bpy.ops.object.mode_set(mode="OBJECT")
         return next(o for o in sc.objects if o.type == "MESH" and o is not body and o.name.startswith("body"))
+    for i, k in reversed(list(enumerate(turns))):
+        proto = cut(TURN_AT + i * 10 - 5); proto.data.transform(at(0, 0, -TURN_AT - i * 10))
+        for key, part, loc, size in v.turning:
+            if part == k: o = bpy.data.objects.new(key, proto.data); o.location, o.scale, o.parent = loc, size if isinstance(size, tuple) else (size,) * 3, root; sc.collection.objects.link(o); drawn += tris(o)
+        bpy.data.objects.remove(proto)
     if v.props:
         proto = cut(13); proto.data.transform(Matrix.Translation(-PROP_AT))
         for key, loc, size in v.props: o = bpy.data.objects.new("prop_" + key, proto.data); o.location, o.scale, o.parent = loc, (size,) * 3, root; sc.collection.objects.link(o); drawn += tris(o)
@@ -805,7 +813,7 @@ def finish(v):
             o = bpy.data.objects.new("wheel_" + key, left if is_left else proto.data); o.location, o.scale, o.parent = loc, scale, root; sc.collection.objects.link(o); drawn += tris(o)
         bpy.data.objects.remove(proto)
     body.parent = root; drawn += tris(body)
-    for key, m in (("glass", plain("glass", "#0c1a22")), ("glow", plain("glow", v.glow, glow=True))):
+    for key, m in (("glass", plain("glass", "#0c1a22")), ("clear", plain("clear", getattr(v, "clear", "#cfe6ee"))), ("glow", plain("glow", v.glow, glow=True))):   # clear: perspex, to see who sits behind it
         if key in v.parts: o = mesh_of(v, [key], key); smooth(o); o.data.materials.append(m); o.parent = root; drawn += tris(o)
     for o in root.children_recursive:
         for a in ("pcol", "pfin", "ptag"):
@@ -1171,6 +1179,7 @@ def preview(path, names):
                 for s in o.material_slots:
                     b = s.material.node_tree.nodes.get("Principled BSDF"); kind = s.material.name.split(".")[0]
                     if kind == "body": b.inputs["Coat Roughness"].default_value = .08; s.material.node_tree.links.new(b.inputs["Roughness"].links[0].from_node.outputs[0], b.inputs["Coat Weight"])
+                    if kind == "clear": b.inputs["Alpha"].default_value = .25
                     if kind == "glass": b.inputs["Alpha"].default_value = .6
                     if kind == "glow": b.inputs["Emission Strength"].default_value = 5
             r.filepath = os.path.join(TMP, f"shot_{view}_{n}.png"); bpy.ops.render.render(write_still=True)

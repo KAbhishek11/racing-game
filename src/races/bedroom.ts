@@ -62,12 +62,12 @@ export function layout(): Layout {
   const planet = (id: string, r: number, reach: number, drop: number, phase: number) => ({ id, r, h: r * 2, tip: [reach, drop, 0] as [number, number, number], phase, move: { k: 'spin' as const, at: [82, 82, 8] as [number, number, number], time: 17 } });
   return { id: 'bedroom', sun: [-1, .43, .16], windows: [{ wall: -140, y0: 27, y1: 92, z0: -45, z1: 35 }],
     world: { kind: 'paper', path, laps: 3, colliders: c, gates,
-      movers: [planet('saturn', 4.6, 21, -26, 0), planet('jupiter', 5, 20, -19, .34), planet('mars', 3.4, 17, -30, .67), { id: 'biplane', r: 6.5, h: 7, tip: [0, -62, 0], move: { k: 'swing', at: [-36, 116, 76], angle: .42, time: 5.6, axis: 'x' } }, { id: 'sheer', r: 0, h: 0, move: { k: 'swing', at: [-134.5, 98, 20], angle: .07, time: 7, axis: 'z' } }],
+      movers: [planet('saturn', 4.6, 21, -26, 0), planet('jupiter', 5, 20, -19, .34), planet('mars', 3.4, 17, -30, .67), { id: 'biplane', r: 6.5, h: 7, tip: [0, -62, 0], move: { k: 'swing', at: [-36, 116, 76], angle: .42, time: 8.6, axis: 'x' } }, { id: 'sheer', r: 0, h: 0, move: { k: 'swing', at: [-134.5, 98, 20], angle: .07, time: 7.6, axis: 'z' } }],
       winds: [
         { min: [-136, 0, -30], max: [-86, 72, 36], push: [0, 18, 0] }, // radiator under the window
-        { min: [-136, 40, -106], max: [-46, 100, -78], push: [0, 30, 0] }, // its warm air, gathered in the corner: from the last hoop up over the end of the bunk
+        { min: [-136, 34, -106], max: [-32, 104, -26], push: [0, 19, 0] }, // its warm air, gathered in the corner: from the last hoop up over the end of the bunk
         { min: [-96, 0, -8], max: [-34, 46, 56], push: [0, 14, 0] }, // humidifier
-        { min: [-132, 26, -46], max: [-90, 72, 36], push: [3, 0, 0], time: 7 }, // breeze through the open window
+        { min: [-132, 26, -46], max: [-90, 72, 36], push: [3, 0, 0], time: 7.6 }, // breeze through the open window
         { min: [-30, 44, 62], max: [34, 62, 104], push: [-5, 0, 0] }, // desk fan
       ],
       bounds: ROOM } };

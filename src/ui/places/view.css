@@ -16,23 +16,31 @@
 .pv-dark { position: absolute; overflow: hidden; -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat; mask: var(--cut) 0 0 / 100% 100% no-repeat; }
 .pv-dark img { opacity: 0; } .is-shut .pv-dark img { opacity: 1; } .pv-dim, .pv-warm { position: absolute; inset: 0; opacity: 0; } .pv-dim { background: #120a14; transition: opacity .2s; } .pv-warm { background: #ff9a3c; }
 .is-bare .pv-dark { background: #e9b872; } .is-bare .is-shut .pv-dark { background: #3b3f4c; }
-.pv-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 2; opacity: 0; transition: opacity .16s; } .pv-line polygon { fill: none; stroke: var(--white); stroke-linejoin: round; vector-effect: non-scaling-stroke; } .pv-line .halo { stroke-width: clamp(6px, .75vw, 11px); stroke-opacity: .26; } .pv-line .edge { stroke-width: clamp(2px, .24vw, 3.5px); }
+.pv-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 2; opacity: 0; transition: opacity .16s; } .pv-line polygon { fill: none; stroke: var(--white); stroke-linejoin: round; vector-effect: non-scaling-stroke; } .pv-line .glow { fill: #fff1d0; stroke: none; opacity: 0; } .pv-line .halo { stroke-width: clamp(6px, .75vw, 11px); stroke-opacity: .26; } .pv-line .edge { stroke-width: clamp(2px, .24vw, 3.5px); }
 .is-sel .pv-line { opacity: 1; } .by-key .pv-spot:has(.pv-hit:focus-visible) .pv-line .edge { stroke: var(--cyan); stroke-width: 5px; }
 #ui .pv-hit { position: absolute; display: block; outline: none; z-index: 2; }
-.pv-lock { position: absolute; z-index: 3; left: 50%; top: 46%; width: 2em; height: 2em; margin: -1em; font-size: clamp(17px, 2cqw, 38px); display: none; place-items: center; border-radius: 50%; background: #140c17d9; } .is-shut .pv-lock, .wake .pv-lock { display: grid; }
+/* a padlock hanging from its bow */
+.pv-lock { position: absolute; z-index: 3; left: 50%; width: 1.7em; height: 2.04em; margin: -1.02em -.85em; font-size: clamp(15px, 1.9cqw, 38px); display: none; transform-origin: 50% 12%; filter: drop-shadow(0 .12em .16em #0a060c99); } .is-shut .pv-lock, .wake .pv-lock { display: block; } .pv-lock svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pv-lock .bow { transform-box: fill-box; transform-origin: 100% 100%; } .pv-lock .bow path { fill: none; stroke: #a3adba; stroke-width: 5; } .pv-lock .bow .hi { stroke: #f3f6fa; stroke-width: 1.6; stroke-linecap: round; } .pv-lock .body { fill: #d8a245; } .pv-lock .lo { fill: #86581b; } .pv-lock rect.hi { fill: #ffe7ae; } .pv-lock .hole { fill: #3b2509; }
 
-/* the dark slanted plate of the home page */
+/* the dark slanted plate of the home page: it only tells */
 .plate { position: relative; isolation: isolate; color: var(--white); text-align: left; } .plate::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 3px; background: var(--glass); transition: background .16s; }
-.plate b { font: 900 1em/1.08 var(--display); } .plate small { font: 700 clamp(13px, 1vw, 16px)/1.2 var(--hud); color: var(--dim); }
-.pv-plate { position: absolute; z-index: 3; width: max-content; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; } .is-sel .pv-plate::before { background: #1d1222eb; } @media (hover: hover) { .pv-spot:hover .pv-plate::before { background: #2b1f30e6; } }
+.plate b, .pv-sign b { font: 900 1em/1.08 var(--display); } .plate small, .pv-sign small { font: 700 clamp(13px, 1vw, 16px)/1.2 var(--hud); color: var(--dim); }
+/* The sign of a thing. .pv-plate is only its place; the plastic is .pv-sign, which stands with its foot on the lower edge of that place: however high --up lifts its face, the foot stays where it is. The chosen one stands highest, a locked one lies low. */
+.pv-plate { position: absolute; z-index: 3; width: max-content; padding-top: 4px; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; } .is-sel .pv-plate { z-index: 4; }
+.pv .pv-sign { --up: 4px; --r: 6px; translate: 0 calc(var(--up) * -1); } .pv .is-shut .pv-sign { --up: 3px; --face: #2b2035; --lip: #120b17; } .pv .is-sel .pv-sign { --up: 9px; --face: #523d62; --lip: #271a30; } .pv .is-sel.is-shut .pv-sign { --up: 6px; --face: #3b2c47; --lip: #1b1221; }
+@media (hover: hover) { .pv .pv-spot:hover .pv-sign { --deep: calc(var(--up) + 3px); } .pv .pv-spot:not(.is-shut):hover .pv-sign { --face: #5f4871; } }
+.pv .pv-spot:is(:active, .down) .pv-sign { --deep: 1px; transition-duration: .05s; transition-timing-function: ease-out; }
 
-/* refused: the padlock rattles and the plate shakes its head; the picture stays where it is */
-.no .pv-plate { animation: pv-no .36s linear; } .no .pv-lock { animation: pv-rattle .36s linear; } @keyframes pv-no { 20% { margin-left: -14px; } 45% { margin-left: 12px; } 70% { margin-left: -7px; } }
-.rattle .pv-lock { animation: pv-rattle .34s linear; } @keyframes pv-rattle { 0%, 100% { transform: none; } 25%, 65% { transform: scale(1.12) rotate(-9deg); } 45%, 85% { transform: scale(1.12) rotate(9deg); } }
+
+/* refused: the padlock rattles and the sign shakes its head; the picture stays where it is */
+.no .pv-sign { animation: pv-no .36s linear; } .no .pv-lock { animation: pv-rattle .42s linear; } @keyframes pv-no { 20% { translate: -10px calc(var(--up) * -1); } 45% { translate: 8px calc(var(--up) * -1); } 70% { translate: -5px calc(var(--up) * -1); } }
+.rattle .pv-lock { animation: pv-rattle .34s linear; } @keyframes pv-rattle { 0%, 100% { transform: none; } 16% { transform: translateY(-.12em) rotate(-17deg); } 34% { transform: rotate(14deg); } 52% { transform: translateY(-.06em) rotate(-10deg); } 70% { transform: rotate(7deg); } 86% { transform: rotate(-3deg); } }
 /* The light goes on: two warm flickers, then it stays. --at is when, so that a screen can put it on the beat of its sound. */
 .wake .pv-dark img { animation: pv-light .95s var(--at, 0s) linear both; } @keyframes pv-light { 0% { opacity: 1; } 7% { opacity: .3; } 16% { opacity: .92; } 34% { opacity: .85; } 42% { opacity: .15; } 54% { opacity: .5; } 100% { opacity: 0; } }
 .wake .pv-warm { animation: pv-warm .95s var(--at, 0s) linear both; } @keyframes pv-warm { 0% { opacity: 0; } 7% { opacity: .34; } 16%, 34% { opacity: .05; } 42% { opacity: .38; } 100% { opacity: 0; } }
-.wake .pv-lock { animation: pv-open .45s var(--at, 0s) both; } @keyframes pv-open { to { opacity: 0; transform: scale(1.8); } }
+/* the bow springs open and the padlock drops off */ .wake .pv-lock { animation: pv-drop .6s var(--at, 0s) both; } .wake .bow { animation: pv-bow .6s var(--at, 0s) both; }
+@keyframes pv-bow { 18%, 100% { transform: translateY(-14%) rotate(24deg); } } @keyframes pv-drop { 0%, 30% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.5, 0, .9, .5); } 12% { transform: translateY(-.16em) rotate(-6deg); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(2.6em) rotate(28deg); } }
 
 /* going in: everything that is not the picture steps back */
 .is-going { pointer-events: none; } .is-going > :not(.pv), .is-going .pv-plate, .is-going .pv-line, .is-going .pv-lock { opacity: 0; transition: opacity .18s; } #ui .is-going button { pointer-events: none; }

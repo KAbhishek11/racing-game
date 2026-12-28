@@ -37,7 +37,7 @@ describe('the purse', () => {
     g.drove(g.spec('puddle')); expect(g.driven('plane')).toBeUndefined();
   });
   it('never shuts a door by spending', async () => {
-    const g = await visit(Object.fromEntries(['dining', 'living', 'bedroom', 'kitchen'].map(id => [`place:${id}`, '1']))), open = () => g.RACES.map((_, i) => g.raceOpen(i)), was = open(); expect(g.houseOpen(1)).toBe(true); expect(g.houseState(0)).toBe('gold');
+    const g = await visit(Object.fromEntries(['dining', 'living', 'bedroom', 'garage', 'kitchen'].map(id => [`place:${id}`, '1']))), open = () => g.RACES.map((_, i) => g.raceOpen(i)), was = open(); expect(g.houseOpen(1)).toBe(true); expect(g.houseState(0)).toBe('gold');
     while (g.nextGoal() && g.buy(g.nextGoal()!)); expect(g.purse()).toBeLessThan(20); expect(open()).toEqual(was); expect(g.houseOpen(1)).toBe(true); expect(g.houseState(0)).toBe('gold');
   });
   it.each(['full', 'forbidden'] as const)('keeps everything for the visit when the browser’s memory is %s', async disk => {
