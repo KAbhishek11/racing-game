@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Path, clamp } from './path';
+import { PlayerCopter } from './copter';
 import { HAND, type PlayerPlane } from './plane';
 import { Gate, gatePos } from './racers';
 
@@ -24,12 +25,14 @@ export function airway(path: Path, gates: Gate[], s: number, time: number, out: 
 
 /** Where the plane gets to within a time t if the keys are let go now, seen from where it is: straight on, levelling off as it does by itself, and carried by whatever air it is in. */
 export function heading(p: PlayerPlane, t: number, out: THREE.Vector3) {
+  if (p instanceof PlayerCopter) return p.coast(t, out);
   const paper = p.world.kind === 'paper', air = paper ? 1.1 : 2.4, r = HAND.level, gone = Math.exp(-r * t), up = Math.sin(p.pitch) * p.v * ((1 - gone) * 2 / r - t * gone);
   out.set(-Math.sin(p.yaw) * p.v * t, up, -Math.cos(p.yaw) * p.v * t).addScaledVector(p.air, (1 - Math.exp(-air * t)) / air); if (paper) out.y -= p.sink() * t; return out;
 }
 const go = new THREE.Vector3(), to = new THREE.Vector3(), sway = new THREE.Vector3();
 /** How far from its middle the plane goes through hoop g if the keys are let go now, counting where a swaying hoop will be by then. Infinity when it is not heading for that side of it. `out`: how far the hoop moves until then. */
 export function passes(p: PlayerPlane, g: Gate, time: number, out = sway) {
+  if (p.v < 3) return Infinity; // hanging still
   let t = gatePos(g, time, at).distanceTo(p.pos) / Math.max(10, p.v); out.set(0, 0, 0);
   for (let i = 0; i < 2; i++) { // once more with the better guess at when
     gatePos(g, time + t, to).sub(p.pos); heading(p, t, go); const deep = to.dot(g.dir), pace = go.dot(g.dir); out.copy(to).add(p.pos).sub(at); if (deep <= 0 || pace < t * p.v * .15) return Infinity; t *= deep / pace;

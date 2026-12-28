@@ -78,17 +78,20 @@ function steps(n) { const g = __game.renderer, draw = g.render; g.render = () =>
 /**
  * Everyone in a race, every `gap` frames for `n` looks. Goes on into a second leg; `leg: 1` drives there first without looking.
  * Who is on wheels and who is in the air is asked of each vehicle at each look. `legs` has the count for each leg; the rest is for all of it.
+ * The front wheel of a bike in a wheelie is up on purpose, but only by as much as its `rear` lifts it: that is not called floating, anything higher is. `reared` counts the looks that passed for this reason alone, `rearedTo` is the highest such wheel.
  */
 export async function drive(n = 60, gap = 20, { leg = 0 } = {}) {
   for (let k = 0; __game.race.leg < leg; k++) { if (k > 600 || !__game.race.room.next) throw new Error('never came to leg ' + leg); steps(20); if (k % 10 === 9) await nap(0); }
   let r = __game.race, space = room(r.room.group); const up = V(), bad = [], sum = { looks: 0, sunk: 0, float: 0, body: 0 }, ids = {}, legs = {};
   for (let k = 0; k < n; k++) { steps(gap); const now = __game.race; if (!now) break; if (now !== r) { if (now.room !== r.room) break; if (now.room.group !== r.room.group) space = room(now.room.group); r = now; }
-    const L = r.world.path.length, of = legs[r.leg] ??= { kind: r.world.kind, looks: 0, bad: 0 };
-    r.racers.forEach((x, i) => { const m = r.models[i]; if (!m.root.visible) return; const flies = x.spec.kind !== 'car', fly = flies || x.airborne || x.alt > 0; up.set(0, 1, 0).applyQuaternion(x.quat); const c = check(space, m.root, fly ? undefined : up.clone()); sum.looks++; of.looks++;
-      const w = c.wheels ? Object.values(c.wheels) : [0], sunk = Math.min(...w), float = Math.max(...w), e = ids[m.id] ??= { sunk: 0, float: 0, body: 0, cuts: 0 };
+    const L = r.world.path.length, of = legs[r.leg] ??= { kind: r.world.kind, looks: 0, bad: 0, reared: 0, rearedTo: 0 };
+    r.racers.forEach((x, i) => { const m = r.models[i]; if (!m.root.visible) return; const flies = !['car', 'bike'].includes(x.spec.kind), fly = flies || x.airborne || x.alt > 0; up.set(0, 1, 0).applyQuaternion(x.quat); const c = check(space, m.root, fly ? undefined : up.clone()); sum.looks++; of.looks++;
+      const w = c.wheels ? Object.values(c.wheels) : [0], sunk = Math.min(...w), z = f => m.wheels.find(q => q.front === f).o.position.z, raised = c.wheels && x.spec.kind === 'bike' && x.rear > 0 ? (z(false) - z(true)) * Math.sin(x.rear) : 0,
+        float = Math.max(...raised ? Object.entries(c.wheels).map(([n, g]) => n[0] === 'f' && g <= raised + .15 ? Math.min(g, 0) : g) : w), e = ids[m.id] ??= { sunk: 0, float: 0, body: 0, cuts: 0 };
       e.sunk = Math.min(e.sunk, sunk); e.float = Math.max(e.float, float); e.body = Math.min(e.body, c.body ?? 0); e.cuts = Math.max(e.cuts, c.cuts); if (c.high > (e.high ?? 0)) { e.high = c.high; e.highAt = +((x.progress % L) / L).toFixed(4); e.highInto = c.highInto; }
       if (fly && c.cuts) e.hits = (e.hits ?? 0) + 1;
-      if (sunk < -.06 || float > .15 || (c.body ?? 0) < -.03 || (fly && c.cuts)) { of.bad++; bad.push({ id: m.id, me: !i, leg: r.leg, air: fly, s: +((x.progress % L) / L).toFixed(4), lat: +(x.lateral ?? 0).toFixed(1), sunk, float, body: c.body, cuts: c.cuts, into: c.cuts ? Object.entries(c.into).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x.join(':')).join(' ') : '' }); } }); if (k % 5 === 4) await nap(0); }
+      const fine = !(sunk < -.06 || float > .15 || (c.body ?? 0) < -.03 || (fly && c.cuts)); if (fine && Math.max(...w) > .15) { of.reared++; of.rearedTo = Math.max(of.rearedTo, ...w); }
+      if (!fine) { of.bad++; bad.push({ id: m.id, me: !i, leg: r.leg, air: fly, s: +((x.progress % L) / L).toFixed(4), lat: +(x.lateral ?? 0).toFixed(1), sunk, float, body: c.body, cuts: c.cuts, into: c.cuts ? Object.entries(c.into).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x.join(':')).join(' ') : '' }); } }); if (k % 5 === 4) await nap(0); }
   return { ...sum, ids, legs, bad: bad.length, worst: bad.sort((a, b) => a.sunk + (a.body ?? 0) - a.cuts / 200 - b.sunk - (b.body ?? 0) + b.cuts / 200).slice(0, 14) };
 }
 

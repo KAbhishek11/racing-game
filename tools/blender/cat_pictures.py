@@ -10,10 +10,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..
 NAPS = {
     'street_wide': dict(at=(-1.9, -14.9, .07), size=.8, turn=15, off=[(51.5, 56, 54.2, 60)]),
     'street_tall': dict(at=(-1.33, -2.33, .335), size=.68, turn=20, off=[(65, 53, 69, 57)]),
-    'family_wide': dict(at=(-.25, -.68, .06), size=.54, turn=12),
-    'family_tall': dict(at=(-.24, -2.2, .06), size=.56, turn=12),
-    'grandma_wide': dict(at=(1.6, -4.42, .52), size=.52, turn=6, off=[(84, 77, 89, 86)]),
-    'grandma_tall': dict(at=(.34, -10.42, .52), size=.52, turn=8, off=[(55, 60.5, 67, 69)]),
+    'family_wide': dict(at=(-.25, -.72, .06), size=.6, turn=12),
+    'family_tall': dict(at=(-2.2, -1.3, -2.56), size=.6, turn=12),
+    'grandma_wide': dict(at=(1.6, -4.42, .52), size=.56, turn=6),
+    'grandma_tall': dict(at=(.34, -10.42, .52), size=.54, turn=8),
     'beach_wide': dict(at=(2.4, -.82, .46), size=.52, turn=8),
     'beach_tall': dict(at=(2.4, -.82, .55), size=.56, turn=8),
 }

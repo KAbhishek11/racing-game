@@ -8,10 +8,12 @@ export const HOME: Record<string, HomeNap> = {
   living: { /* the coffee table, by the vase */ at: [27, 20.5, -15], ry: 225, size: 20, view: { az: 42.5, el: .5 }, tall: { view: { az: 44, el: 15 } } },
   bedroom: { /* the window sill, over the radiator */ at: [-138, 27, -4], ry: 105, size: 18, view: { el: .8 }, tall: { view: { az: 30, el: 16.3 } } },
   kitchen: { /* the end of the worktop, among the jars */ at: [177, 0, -122], ry: 6, size: 34, view: { az: 22, el: 10, focus: 400 }, tall: { view: { az: 21.5, el: 3, focus: 400 } } },
+  garage: { /* on top of the old tyres */ at: [-156, 48, 40], ry: 150, size: 34, light: 1.35, view: { az: -34, el: 2.5, focus: 800 }, tall: { view: { az: -45.5, el: 2.5, focus: 800 } } },
   /* Grandma's house */
   sewing: { /* the back of the armchair */ at: [-140, 19.2, 165], ry: 133, size: 34, view: { az: -40, el: 4, focus: 480 }, tall: { view: { az: -39.5, el: -1.9, focus: 480 } } },
   attic: { /* the old suitcase, under the warm roof */ at: [-31, 19.9, -75], ry: 35, size: 23, view: { az: 44.3, el: 2.4, focus: 315 }, tall: { view: { az: 48, el: 17.2, focus: 315 } } },
   stairs: { /* a carpeted tread */ at: [78, 40.3, -37], ry: -75, size: 17, view: { az: -15, el: 0 }, tall: { /* a little further along it and from a low lens, or she is behind the logo */ at: [80, 40.3, -44], view: { az: -15, el: -6 } } },
+  tower: { /* the warm boards under the clock face */ at: [70, 134, -7], ry: -100, size: 13, view: { az: 38, el: 18.6, focus: 400 }, tall: { at: [77, 134, -5], size: 12, view: { az: 17, el: 31, focus: 400 } } },
   garden: { /* the tiles in the sun */ at: [113, 0, -70], ry: -30, size: 15, view: { az: -34.3, el: 16.4, focus: 320 }, tall: { /* the floor is under the buttons: the brick ledge by the palm */ at: [135.5, 13, -101.5], ry: -21, view: { az: -47, el: 18, focus: 440 } } },
   /* Beach house */
   pool: { /* the bar, between the fruit and the radio: further left the blue ball rolls in front of her */ at: [202, 8, 2], ry: -70, size: 38, light: 1.35, view: { az: 73, el: 6.7, focus: 340 }, tall: { size: 27, light: 1.7, view: { az: 80.5, el: 0, focus: 420 } } },

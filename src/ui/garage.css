@@ -8,56 +8,57 @@ body[data-screen="garage"] .backdrop img { filter: blur(9px) brightness(.8); tra
 
 .g-card { margin-top: 5vh; width: min(37vw, 560px); } .g-card .word { font-size: min(7vw, 13vh); }
 .g-tag { font-size: clamp(16px, 1.5vw, 23px); margin-top: .8em; }
-.g-stats { display: grid; gap: clamp(8px, 1.5vh, 15px); margin-top: 3.2vh; max-width: 410px; } .g-stat { position: relative; display: grid; grid-template-columns: 6.500em 1fr 1.300em 2em; gap: 12px; align-items: center; font-size: clamp(15px, 1.25vw, 18px); }
-.g-stat em { font: 900 1.15em/1 var(--display); font-style: normal; text-align: right; }
-.g-stat i { position: relative; height: 7px; border-radius: 4px; overflow: hidden; background: #fffdf533; }
-.g-stat b, .g-stat u { position: absolute; inset: 0; transform-origin: 0 0; } .g-stat b { background: var(--white); transform: scaleX(var(--v)); transition: transform .3s var(--out); }
-.g-stat u { transform: translateX(calc(var(--from) * 100%)) scaleX(var(--d)); opacity: 0; transition: opacity .3s; } [data-sign="up"] u { background: #4be36f; } [data-sign="down"] u { background: #ff6a4d; }
-.g-stat s { text-decoration: none; font: 900 .95em/1 var(--display); opacity: 0; transition: opacity .2s; } [data-sign="up"] s { color: #4be36f; } [data-sign="down"] s { color: #ff8d76; }
-.diff .g-stat u, .diff .g-stat s { opacity: 1; transition: none; }
-
+/* words that change: the old ones lie over the new while they leave */
+:is(.g-card .word, .g-tag, .g-word) { position: relative; } .g-new, .g-old { display: block; } .g-old { position: absolute; left: 0; right: 0; bottom: 0; }
+/* names take one line or two: they stand on the line below, so that the figures stay put while vehicles are compared */ @media (min-aspect-ratio: 4/5) and (min-height: 461px) { .g-card .word { display: grid; align-items: end; min-height: 1.84em; } }
 /* along the bottom: the row of pictures takes what the button leaves, and the button's place never changes size, so nothing moves when its words do */
 .g-bar { --do: clamp(190px, 21vw, 300px); position: absolute; left: var(--edge-x); right: var(--edge-x); bottom: var(--edge-y); display: grid; grid-template-columns: minmax(0, 1fr) var(--do); align-items: end; gap: clamp(10px, 1.6vw, 24px); }
-.g-line { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.g-strip { --fl: 0px; --fr: 0px; flex: 0 1 auto; min-width: 0; position: relative; display: flex; gap: 6px; overflow: auto hidden; padding: 10px; margin: -10px 0; scrollbar-width: none; pointer-events: auto; touch-action: pan-x; overscroll-behavior: contain; mask-image: linear-gradient(90deg, #0000, #000 var(--fl), #000 calc(100% - var(--fr)), #0000); }
+.g-line { display: flex; align-items: center; gap: 12px; min-width: 0; } .g-line .ib { flex: none; width: clamp(44px, 4vw, 50px); }
+/* the shelf: a hollow with the keys standing in it. The row scrolls inside, and keeps room for what stands out of it: edges, the yellow frame, the focus ring. */
+.g-tray { position: relative; isolation: isolate; flex: 0 1 auto; min-width: 0; margin: -9px 0 -13px; } .g-tray::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 14px; background: #0f0912b8; box-shadow: inset 0 3px 7px #000000a6, inset 0 -1px 0 #ffffff26; }
+.g-strip { --fl: 0px; --fr: 0px; --gap: 8px; position: relative; display: flex; gap: var(--gap); overflow: auto hidden; padding: 9px 13px 13px; scrollbar-width: none; pointer-events: auto; touch-action: pan-x; overscroll-behavior: contain; mask-image: linear-gradient(90deg, #0000, #000 var(--fl), #000 calc(100% - var(--fr)), #0000); }
 .g-strip::-webkit-scrollbar { display: none; } .g-strip.l { --fl: 64px; } .g-strip.r { --fr: 64px; }
-.g-pick { position: relative; isolation: isolate; flex: none; width: clamp(92px, 8.6vw, 132px); aspect-ratio: 1.5; padding: 6px; opacity: .86; transition: opacity .15s, transform .15s var(--out); }
-.g-pick > :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: filter .3s, opacity .3s; } .g-pick.shut > :is(img, canvas) { opacity: .84; filter: brightness(.9) saturate(.85); padding-bottom: 6%; }
-.g-pick::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 3px; background: var(--glass); }
-.g-pick.on { opacity: 1; } .g-pick.on::before { box-shadow: inset 0 0 0 3px var(--yellow); } .g-pick.on.shut > :is(img, canvas) { opacity: 1; filter: none; }
-.g-price { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; display: none; align-items: center; gap: .3em; padding: .22em .55em .2em; font: 900 14px/1 var(--display); color: var(--white); } .shut .g-price { display: flex; } .g-price b { font: inherit; }
-.g-price::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 2px; background: #120a14d9; } .g-price .ico:last-child { color: var(--yellow); } .g-price .ico:first-child { font-size: .86em; opacity: .85; }
+.g-pick, .g-mark { flex: none; width: clamp(92px, 8.6vw, 132px); aspect-ratio: 1.5; } .g-pick { --r: 8px; padding: 5px; transition: --deep .42s var(--spring), translate .3s var(--spring); }
+.g-pick .thumb { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: rotate .3s var(--spring), scale .3s var(--spring); }
+/* the chosen one is pushed in, like the button of an old radio, and the frame has slid over it */
+.g-pick.on, .g-pick.on:hover { --up: 1px; --deep: 1px; --face: #57406a; translate: 0 4px; } .g-pick.on .thumb { scale: 1.1; }
+.g-mark { position: absolute; left: 13px; top: 13px; z-index: 2; pointer-events: none; translate: calc(var(--at) * (100% + var(--gap))) 0; transition: translate .34s cubic-bezier(.25, var(--over), .45, 1); }
+.g-mark::before { content: ""; position: absolute; inset: -4px; transform: skewX(-8deg); border: 5px solid var(--yellow); border-radius: 11px; box-shadow: 0 3px 0 #b96a00, 0 6px 10px #0009, inset 0 3px 5px #0009, inset 0 1px 0 #b96a00; }
+/* still in its shell: clear plastic over the toy, tinted as long as there are not enough stars, and the price stuck on it */
+.g-shell { position: absolute; inset: 0; isolation: isolate; pointer-events: none; } .g-pick:not(.shut) .g-shell { display: none; }
+.g-shell::before { content: ""; position: absolute; inset: 2px; z-index: -1; transform: skewX(-8deg); border-radius: 7px; --tint: #2a1c3885; background: linear-gradient(112deg, #fff0 16%, #ffffff36 16.500% 29%, #fff0 29.500% 34%, #ffffff24 34.500% 38%, #fff0 38.500%) var(--tint); box-shadow: inset 0 2px 0 #ffffff66, inset 0 0 0 1px #ffffff33, inset 0 -4px 5px #0000004d; }
+.able .g-shell::before, .g-shell.able::before, .on .g-shell::before { --tint: #2a1c3820; }
+.g-price { position: absolute; left: 50%; bottom: 5px; translate: -50% 0; isolation: isolate; display: flex; align-items: center; gap: .3em; padding: .24em .55em .22em; font: 900 14px/1 var(--display); color: var(--white); } .g-price b { font: inherit; }
+.g-price::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 4px; background: #120a14e6; box-shadow: 0 1px 3px #0008; } .g-price .ico:last-child { color: var(--yellow); } .g-price .ico:first-child { font-size: .86em; opacity: .85; }
 /* one that can be had right now */ .able .g-price { color: var(--ink); } .able .g-price::before { background: var(--yellow); } .able .g-price .ico:last-child { color: inherit; }
-@media (hover: hover) { .g-pick:hover { opacity: 1; transform: translateY(-3px); } .g-arrow:hover { color: var(--yellow); } }
-.g-arrow { flex: none; width: 44px; height: 60px; display: grid; place-items: center; font-size: 22px; } .g-arrow:active { transform: scale(.88); }
-.g-pick:focus-visible { outline: 0; } .g-pick:focus-visible::before { outline: 4px solid var(--cyan); outline-offset: 3px; }
+@media (hover: hover) { .g-pick:not(.on):hover .thumb { rotate: -6deg; scale: 1.08; } .g-arrow[data-do]:hover .ico { scale: 1; translate: 3px 0; } .g-arrow[data-do="prev"]:hover .ico { translate: -3px 0; } }
 
-.g-do { position: relative; } .g-go { width: 100%; padding-inline: .5em; } .g-go.alt { font-size: clamp(19px, 1.75vw, 27px); } .g-cost { display: inline-flex; align-items: center; gap: .28em; } .g-go.alt .g-cost .ico { color: var(--yellow); } .g-go.alt > .ico { font-size: .82em; opacity: .8; } @media (hover: hover) { .g-go.alt:hover .g-cost .ico { color: inherit; } }
+.g-do { position: relative; } .g-go { width: 100%; padding-inline: .5em; }
+/* a window in the face of the button, in which its word changes */ .g-word { width: 100%; padding-block: .3em; margin-block: -.3em; overflow: clip; } .g-word > span { display: flex; align-items: center; justify-content: center; gap: .55em; } .g-word .g-old { bottom: .3em; }
+.g-go.alt { font-size: clamp(19px, 1.75vw, 27px); } .g-cost { display: inline-flex; align-items: center; gap: .28em; } .g-go.alt .g-cost .ico { color: var(--yellow); } .g-go.alt > .ico { font-size: .82em; opacity: .8; } @media (hover: hover) { .g-go.alt:hover .g-cost .ico { color: inherit; } }
 .g-need { position: absolute; right: 0; bottom: calc(100% + 12px); width: max-content; max-width: min(25em, 32vw); font-size: clamp(15px, 1.3vw, 19px); line-height: 1.3; color: #fffdf5d9; text-shadow: 0 1px 6px #120a14cc; text-align: right; text-wrap: balance; } .g-need b { color: var(--white); }
 
-/* a vehicle has just been unlocked: the lock springs open where it stands and light runs across the page */
-.g-glad { position: fixed; inset: 0; overflow: hidden; visibility: hidden; } .glad .g-glad { visibility: visible; }
-.g-sweep { position: absolute; inset: -10% 0; background: linear-gradient(100deg, #fff0 38%, #fff3c42e 46%, #fffdf59e 50%, #fff3c42e 54%, #fff0 62%); mix-blend-mode: screen; transform: translateX(-70%); } .glad .g-sweep { animation: g-sweep .95s .16s cubic-bezier(.3, .1, .3, 1) both; }
-.g-glad p { position: absolute; left: 64%; top: 26%; translate: -50% -50%; display: grid; justify-items: center; font-size: clamp(46px, 6vw, 84px); color: var(--yellow); filter: drop-shadow(0 4px 14px #0009); } .g-glad p .ico { grid-area: 1 / 1; } .g-glad p b { font: 900 .5em/1.3 var(--display); color: var(--white); }
-.glad .g-glad p { animation: g-up 1.6s var(--out) both; } .glad .g-glad p .ico:nth-child(1) { animation: g-shut .22s both; } .glad .g-glad p .ico:nth-child(2) { animation: g-open .4s .2s var(--in) both; } .glad .g-glad p b { animation: g-open .35s .28s var(--in) both; }
-@keyframes g-sweep { from { transform: translateX(-70%); } to { transform: translateX(70%); } } @keyframes g-shut { 0% { transform: none; opacity: 1; } 60% { transform: rotate(-9deg); opacity: 1; } 100% { transform: rotate(7deg); opacity: 0; } }
-@keyframes g-open { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } } @keyframes g-up { 0%, 72% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-26px); } }
-/* not enough stars: a small shake of the head */
-.nudge { animation: g-no .4s; } @keyframes g-no { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+/* a vehicle has just been unlocked: what flies through the air, and a sticker slapped on the picture */
+.g-air { position: fixed; inset: 0; overflow: hidden; } .g-air i { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px; font-size: 26px; color: var(--yellow); filter: drop-shadow(0 2px 2px #0008); } .g-air .g-shell { inset: auto; }
+.g-air p { position: absolute; left: 66%; top: 14.500%; display: none; align-items: center; gap: .4em; padding: .5em .8em .46em .65em; font: 900 clamp(26px, 3vw, 42px)/1 var(--display); color: var(--ink); isolation: isolate; translate: -50% -50%; rotate: -5deg; }
+.g-air p::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: .3em; background: var(--white); box-shadow: 0 .1em .3em #0007; } .g-air p .ico { font-size: 1.05em; }
+.glad .g-air p { display: flex; animation: g-stick 1.05s .3s both; } @keyframes g-stick { 0% { opacity: 0; transform: scale(1.5) rotate(9deg); animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 7% { opacity: 1; } 16% { transform: scale(.95); } 26%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-34px) rotate(5deg); animation-timing-function: ease-in; } }
 .g-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @media (max-width: 1000px) { .g-arrow { display: none; } }
+/* eight of a kind fit side by side; the ninth child is the frame */ @media (min-width: 1001px) and (min-height: 461px) and (min-aspect-ratio: 4/5) { .g-strip:not(:has(> :nth-child(10))) > * { width: clamp(66px, 9vw - 23.500px, 132px); } }
 /* a phone on its side */
-@media (max-height: 460px) { .g-bar { --do: 176px; } .g-card { margin-top: 10px; width: 38vw; } .g-card .word { font-size: 11.500vh; } .g-tag { font-size: 14px; margin-top: 5px; } .g-stats { margin-top: 9px; gap: 5px; max-width: 250px; } .g-stat { font-size: 13px; gap: 8px; grid-template-columns: 6.300em 1fr 1.300em 1.700em; } .g-stat i { height: 5px; }
-  .g-arrow { display: none; } .g-pick { width: 84px; padding: 3px; } .g-price { font-size: 12px; bottom: 4px; } .g-go, .g-go.alt { font-size: 17px; } .g-need { font-size: 13px; max-width: 190px; bottom: calc(100% + 8px); } }
+@media (max-height: 460px) { .g-bar { --do: 176px; } .g-card { margin-top: 10px; width: 38vw; } .g-card .word { font-size: 11.500vh; } .g-tag { font-size: 14px; margin-top: 5px; } 
+  .g-arrow { display: none; } .g-pick, .g-mark { width: 84px; } .g-pick { padding: 3px; } .g-price { font-size: 12px; bottom: 4px; } .g-go, .g-go.alt { font-size: 17px; } .g-need { font-size: 13px; max-width: 190px; bottom: calc(100% + 8px); } }
 /* a phone upright, or a tablet: the vehicle under its name, then everything for the thumb */
 @media (max-aspect-ratio: 4/5) {
   .garage::before { background: linear-gradient(180deg, #120a14cc 0, #120a1400 40%), linear-gradient(0deg, #120a14f2 0, #120a14cc 34%, #120a1400 56%); }
   .g-card { display: contents; } .g-card .word { font-size: min(14vw, 8vh); margin-top: 2.500vh; } .g-tag { margin-top: 8px; }
-  .g-tag { font-size: clamp(16px, 2.6vw, 23px); } .g-stat { font-size: clamp(15px, 2.2vw, 19px); } .g-need { font-size: clamp(15px, 2.2vw, 19px); }
-  .g-bar { grid-template-columns: minmax(0, 1fr); gap: 14px; } .g-strip { margin-inline: calc(var(--edge-x) * -1); padding-inline: var(--edge-x); } .g-pick { width: clamp(92px, 15vw, 132px); }
-  .g-stats { position: absolute; left: var(--edge-x); right: var(--edge-x); bottom: calc(var(--edge-y) + 150px + max(0px, 15vw - 92px) * .667); max-width: none; margin: 0; gap: 8px; transition: transform .25s var(--out); }
-  .g-need { left: 0; right: 0; bottom: calc(100% + 10px); width: auto; max-width: none; text-align: center; } .poor .g-stats { transform: translateY(-46px); } .poor .g-line { translate: 0 -46px; } .g-line { transition: translate .25s var(--out); }
-  .g-glad p { left: 50%; top: 33%; }
+  .g-tag { font-size: clamp(16px, 2.6vw, 23px); } .g-need { font-size: clamp(15px, 2.2vw, 19px); }
+  .g-bar { grid-template-columns: minmax(0, 1fr); gap: 18px; } .g-tray { margin-inline: calc(var(--edge-x) * -1); } .g-tray::before { inset-inline: -20px; } .g-strip { padding-inline: var(--edge-x); } .g-mark { left: var(--edge-x); } .g-pick, .g-mark { width: clamp(92px, 15vw, 132px); }
+  .g-need { left: 0; right: 0; bottom: calc(100% + 10px); width: auto; max-width: none; text-align: center; } .poor .g-line { translate: 0 -46px; } /* a line more to read */ .waits .g-line { translate: 0 -64px; } .waits .g-stats { translate: 0 -18px; } .g-line { transition: translate .25s var(--out); }
+  .g-air p { left: 50%; top: 28%; }
 }
-@media (prefers-reduced-motion: reduce) { .garage * { transition: none !important; animation: none !important; } .g-sweep, .g-glad p .ico:first-child { display: none; } .nudge { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .garage * { transition: none !important; animation: none !important; } }
+/* Browsers do not turn a swipe along with a turned page, so there the row follows the finger itself (slides, garage.ts). */
+[data-turned] .g-strip { touch-action: none; }

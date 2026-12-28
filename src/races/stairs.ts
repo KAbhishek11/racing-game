@@ -50,17 +50,17 @@ export function layout(): Layout {
   return { id: 'stairs', sun: [1, .52, -.3], windows: [{ wall: 130, y0: 70, y1: 154, z0: -86, z1: -30 }, { wall: 130, y0: 40, y1: 112, z0: 14, z1: 66 }],
     world: { kind: 'paper', path, laps: 3, colliders: c, gates,
       movers: [
-        { id: 'lantern', r: 9, h: 25, tip: [0, -94, 0], move: { k: 'swing', at: [0, 172, 34], angle: .13, time: 6.5, axis: 'x' } },
-        { id: 'stairlift', r: 5, h: 17, move: { k: 'slide', a: [21, 8, -21.5], b: [77, 40, -21.5], time: 15 } },
-        { id: 'pendulum', r: 0, h: 0, move: { k: 'swing', at: [-116.6, 66, 38], angle: .1, time: 2, axis: 'x' } },
+        { id: 'lantern', r: 9, h: 25, tip: [0, -94, 0], move: { k: 'swing', at: [0, 172, 34], angle: .13, time: 9.9, axis: 'x' } },
+        { id: 'stairlift', r: 5, h: 17, move: { k: 'slide', by: 'motor', a: [21, 8, -21.5], b: [77, 40, -21.5], time: 15, rest: .15 } },
+        { id: 'pendulum', r: 0, h: 0, move: { k: 'swing', at: [-116.6, 66, 38], angle: .1, time: 7, axis: 'x' } },
       ],
       winds: [
-        { min: [-116, 0, 0], max: [-58, 45, 60], push: [0, 5, 0] }, // cast-iron floor grate
-        { min: [-116, 60, 24], max: [-36, 118, 92], push: [0, 11, 0] }, // its air, faster the higher it gets
-        { min: [-20, 0, 54], max: [46, 50, 98], push: [0, 6, 0] }, // radiator by the front door
-        { min: [56, 0, -4], max: [128, 80, 54], push: [0, 9, 0] }, // radiator under the hall window
-        { min: [-70, 50, -26], max: [10, 100, 24], push: [0, 9, 0] }, // warm air drawn up the stairwell
-        { min: [30, 90, 14], max: [100, 118, 64], push: [0, 9, 0] }, // and up to the gallery
+        { min: [-116, 0, 0], max: [-58, 45, 60], push: [0, 8, 0] }, // cast-iron floor grate
+        { min: [-116, 60, 24], max: [-36, 118, 92], push: [0, 14, 0] }, // its air, faster the higher it gets
+        { min: [-20, 0, 54], max: [46, 50, 98], push: [0, 10, 0] }, // radiator by the front door
+        { min: [56, 0, -4], max: [128, 80, 54], push: [0, 13, 0] }, // radiator under the hall window
+        { min: [-70, 50, -26], max: [10, 100, 24], push: [0, 13, 0] }, // warm air drawn up the stairwell
+        { min: [30, 90, 14], max: [100, 118, 64], push: [0, 13, 0] }, // and up to the gallery
         { min: [-108, 4, 34], max: [-46, 46, 98], push: [0, 0, -2], time: 6 }, // draught round the front door
       ],
       bounds: ROOM } };

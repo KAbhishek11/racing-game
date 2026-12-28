@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Corner } from '../src/ui/corners';
+import type { Kind } from '../src/specs';
 import { type Memory, Lessons, type Sight } from '../src/ui/lessons';
 
 const bend = { from: 100, to: 130, dir: 1, grade: 3, angle: 90 } as Corner;
 const HANDS = { steer: 0, pitch: 0, drift: false, boost: false, brake: false, reset: false };
-const ROAD: Sight = { count: 0, time: 10, finish: false, ask: HANDS, v: 30, steer: 0, drifting: 0, stage: 0, boost: 0, boosting: false, offRoad: false, wrongWay: false, progress: 0, ghost: 0, wide: false, dist: Infinity, gate: 0, missed: 0, ring: Infinity, rise: 0, off: 0, lined: false, droop: 0, thumbs: false };
+const ROAD: Sight = { count: 0, time: 10, finish: false, ask: HANDS, v: 30, steer: 0, drifting: 0, stage: 0, boost: 0, boosting: false, offRoad: false, wrongWay: false, progress: 0, ghost: 0, wide: false, dist: Infinity, gate: 0, missed: 0, ring: Infinity, rise: 0, off: 0, lined: false, droop: 0, jump: Infinity, air: 0, thumbs: false };
 
 /** A race in which the player drives on at 30 m/s unless told otherwise. */
-function race(kind: 'car' | 'plane' | 'paper', known: Partial<Memory> = {}) {
+function race(kind: Kind, known: Partial<Memory> = {}) {
   const memory: Memory = { done: [], again: [], shown: {}, ...known }; let saved = 0, at = 0; const l = new Lessons(kind, memory, () => { saved++; });
   return { memory, get saved() { return saved; }, get now() { return l.now; }, run(seconds: number, s: Partial<Omit<Sight, 'ask'>> & { ask?: Partial<Sight['ask']> } = {}) { const seen: string[] = []; for (let t = 0; t < seconds - 1e-6; t += .05) { at += (s.v ?? 30) * .05; const n = l.tick(.05, { ...ROAD, progress: at, ...s, ask: { ...HANDS, ...s.ask } }); if (n && seen.at(-1) !== n.id) seen.push(n.id); } return seen; } };
 }
@@ -22,6 +23,10 @@ describe('coach', () => {
     const r = race('car', { done: ['steer'] }), hold = { ask: { steer: 1, drift: true }, steer: .8, drifting: 1, here: bend }; r.run(.1, { next: bend, dist: 35 }); expect(r.now).toMatchObject({ id: 'drift', dir: 1, step: 'start' });
     r.run(.4, hold); expect(r.now?.step).toBe('hold'); r.run(.2, { here: bend }); expect(r.now).toMatchObject({ step: 'early', good: false });
     r.run(.8, { ...hold, stage: 1 }); expect(r.now?.step).toBe('go'); r.run(.05, { here: bend, drifting: .6, boosting: true }); expect(r.now?.good).toBe(true); expect(r.memory.done).toContain('drift');
+  });
+  it('lets a helicopter hang still for a while before it calls that stuck, and a car not', () => {
+    const known = { done: ['steer', 'lift', 'rings', 'line', 'bend', 'climb', 'hover', 'boost', 'turn'] as Memory['done'] }, still = { v: 0, progress: 50 };
+    expect(race('copter', known).run(4, still)).toEqual([]); expect(race('copter', known).run(7, still)).toEqual(['reset']); expect(race('car', known).run(4, still)).toEqual(['reset']);
   });
   it('waits for a straight before offering the boost, and makes way for a bend', () => {
     const r = race('car', { done: ['steer'] }); expect(r.run(1, { boost: .8, next: { ...bend, grade: 5 }, dist: 30 })).toEqual([]); expect(r.run(1, { boost: .8 })).toEqual(['boost']);
@@ -56,5 +61,20 @@ describe('coach', () => {
   it('says nothing about lining up to somebody who already is, or to a car', () => { const near = { ring: 60, off: .1 }; expect(race('plane', { done: ['fly', 'rings'] }).run(1, { ...near, lined: true })).toEqual([]); expect(race('car', { done: ['steer'] }).run(1, near)).toEqual([]); });
   it('shows the way up or down to a ring that is higher or lower, on a phone too', () => {
     const high = { ring: 40, rise: 9 }; for (const thumbs of [false, true]) { expect(race('plane', { done: ['fly', 'rings'] }).run(1, { ...high, thumbs })).toEqual(['climb']); expect(race('plane', { done: ['fly', 'rings'] }).run(1, { ring: 40, rise: 1, thumbs })).toEqual([]); }
+  });
+  it('tells a bike to land straight, just before a jump, and praises only a landing that gave a push', () => {
+    const r = race('bike', { done: ['steer', 'drift', 'boost'] }); expect(r.run(1, { jump: 3 })).toEqual([]); expect(r.run(.5, { jump: 1.4 })).toEqual(['land']);
+    r.run(.6, { jump: 0, air: .6 }); r.run(.5); expect(r.now?.good).not.toBe(true); expect(r.memory.done).not.toContain('land');
+    r.run(3); r.run(.5, { jump: 1.4 }); r.run(.6, { jump: 0, air: .6 }); r.run(.05); r.run(.05, { boosting: true }); expect(r.now?.good).toBe(true); expect(r.memory.done).toContain('land');
+    expect(race('bike', { done: ['steer', 'drift', 'boost', 'land'] }).run(1, { jump: 1.4 })).toEqual([]); expect(race('car', { done: ['steer'] }).run(1, { jump: 1.4 })).toEqual([]);
+  });
+  it('does not take a held boost in the air for a good landing', () => { const r = race('bike', { done: ['steer', 'drift', 'boost'] }); r.run(.6, { air: .6, boosting: true, ask: { boost: true } }); r.run(.3, { boosting: true, ask: { boost: true } }); expect(r.memory.done).not.toContain('land'); });
+  it('teaches up and down in a helicopter even to somebody who can fly a plane', () => {
+    const r = race('copter', { done: ['fly', 'climb', 'rings', 'line', 'bend'] }); expect(r.run(1, { count: 2, time: 0 })).toEqual(['lift']); r.run(.6, { time: 1, steer: .6, ask: { steer: 1 } }); expect(r.now?.parts).toEqual({ steer: true, climb: false }); r.run(.5, { time: 1, ask: { pitch: 1 } }); expect(r.now?.good).toBe(true); expect(r.memory.done).toContain('lift');
+  });
+  it('speaks of hovering when flying on would only lead past the ring', () => {
+    const known = () => ({ done: ['lift', 'rings', 'line', 'bend', 'climb', 'turn'] as Memory['done'] }); expect(race('copter', known()).run(1, { ring: 40, off: .5 })).toEqual([]);
+    for (const past of [{ ring: 30, off: 1.2, missed: 1 }, { ring: 10, rise: 12 }]) { const r = race('copter', known()); expect(r.run(.3, past)).toEqual(['hover']); let v = 30; for (let i = 0; i < 12; i++) r.run(.05, { ...past, v: v -= 2, ask: { brake: true } }); expect(r.now?.good).toBe(true); expect(r.memory.done).toContain('hover'); }
+    expect(race('plane', { done: ['fly', 'rings', 'line', 'bend', 'climb', 'turn'] }).run(1, { ring: 10, rise: 12 })).toEqual([]);
   });
 });

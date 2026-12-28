@@ -3,6 +3,7 @@ import { C, INK, dots, lettering, rays } from '../kit';
 import { Layout, box, cyl, gate, hoops } from '../layout';
 import { At, Path, PathDef } from '../path';
 import { Collider, World } from '../racers';
+import { ramp } from '../ramp';
 import { trackLayout } from '../track';
 
 /** Half-size furniture on a floor at 0, so that planes can use the whole room. The table top is at T. */
@@ -11,34 +12,40 @@ const up = (p: [number, number, number][]) => p.map(([x, h, z]) => [x, T + h, z]
 /** Places on the ruler bridge need their height, because another stretch of road runs under it. */
 const B = T + 7, deck = (x: number, z: number): At => [x, z, B];
 
+/** The end of the runway, x and height over the table: level, then it turns up like the deck of an aircraft carrier, and past the gap a long slope falls away under the flight, down to the cloth. */
+const KICK: [number, number][] = [[11, 10.5], [13, 10.56], [15.5, 10.8], [18, 11.12], [21, 11.51], [24, 11.9], [27, 12.25], [31, 11.4], [35, 9.65], [40, 8.6], [44, 7.84], [52, 6.32], [62, 4.42], [72, 2.52], [79, 1.19], [84, .45], [89, .1]];
+/** Down one ramp and straight up the next, their shared end only once. */
+const over = (a: [number, number, number][], b: [number, number, number][]) => [...a, ...b.slice(1)];
+
 /** Two laps of the party table: presents, the runway and its jump, round the cake, cheese and crackers, juice, under the rulers and back over them. */
 export const FINAL: PathDef = {
   halfWidth: 5.2, bank: .055, grounds: [{ x0: -TABLE.x, x1: TABLE.x, z0: -TABLE.z, z1: TABLE.z, y: T, kind: 'cloth' }],
   points: up([
-    [-12, 10.5, 36], [4, 10.5, 36], [20, 10.5, 36], [34, 9.8, 36], [46, 7.4, 36], [60, 3.6, 35.8], [74, .9, 35.4], [90, .1, 34.6], [108, .1, 34], [125, .1, 29.4], [137, .1, 17], [141.5, .1, 0], [137, .1, -17], [125, .1, -29.4], [108, .1, -35],
-    [88, .1, -36.5], [70, .1, -36.5], [54, .1, -36.2], [36, .1, -33.5], [18, .1, -31.5], [0, .1, -32], [-18, .1, -33.5], [-36, .1, -36], [-54, .1, -36.5], [-74, .1, -36.2], [-94, .1, -36], [-112, .1, -36.5], [-127, .1, -36.5], [-133, .1, -34.9], [-137.4, .1, -30.5], [-139, .1, -24.5], [-137.4, .1, -18.5], [-133, .1, -14.1], [-127, .1, -12.5],
-    [-110, .1, -12.5], [-90, .1, -13], [-68, .1, -13], [-46, .1, -12.5], [-30, .1, -10.4], [-15, .1, -5.5], [0, .1, 0], [15, .1, 5.5], [30, .1, 10.4], [46, .1, 12.5], [60, .1, 12.8], [72, .1, 12.8], [78.4, .1, 11.1], [83.1, .1, 6.4], [84.8, .1, 0.0], [83.1, .1, -6.4], [78.4, .1, -11.1], [72, .1, -12.8],
-    [60, .9, -12.8], [46, 3.8, -12.4], [35, 6.2, -11.4], [25, 7, -9], [13, 7, -4.8], [0, 7, 0], [-13, 7, 4.8], [-25, 7, 9], [-35, 6.2, 11.4], [-46, 3.8, 12.4], [-60, .9, 12.8], [-76, .1, 12.5], [-94, .1, 12.3], [-112, .1, 12.5], [-126, .1, 12.4], [-132.0, .3, 14.0], [-136.4, .5, 18.4], [-138.0, .6, 24.4], [-136.4, .8, 30.4], [-132.0, 1.0, 34.8], [-126.0, 1.2, 36.4],
-    [-116, 3.1, 36.2], [-104, 3.5, 36], [-90, 3.5, 36], [-74, 7, 36], [-50, 7, 36], [-32, 10.5, 36],
+    [-12, 10.5, 36], [-4, 10.5, 36], [4, 10.5, 36], ...KICK.map(([x, y]): [number, number, number] => [x, y, 36]), [98, .1, 35.4], [110, .1, 34], [125, .1, 29.4], [137, .1, 17], [141.5, .1, 0], [137, .1, -17], [125, .1, -29.4],
+    ...ramp(.1, 1.8, [[108, -35], [102, -35.9], [96, -36.3], [90, -36.5]]), [83, 1.8, -36.5], [70, 1.8, -36.5], [57, 1.8, -36.3], ...over(ramp(1.8, .1, [[54, -36.2], [48, -35.7], [42, -34.8], [37.5, -34.1]]), ramp(.1, 2.2, [[37.5, -34.1], [33, -33.5], [27, -32.4], [20, -31.7]])),
+    [12, 2.2, -31.6], [3, 2.2, -31.8], [-6, 2.2, -32.4], ...ramp(2.2, .1, [[-14, -33.1], [-20, -33.8], [-26, -34.6], [-33, -35.5]]), [-37, .1, -36], ...ramp(.1, 2.4, [[-41, -36.2], [-47, -36.4], [-53, -36.5], [-60, -36.4]]), [-67, 2.4, -36.3], [-76, 2.4, -36.2], [-85, 2.4, -36.1], ...ramp(2.4, .1, [[-92, -36], [-98, -36], [-104, -36.2], [-111, -36.4]]), [-117, .1, -36.5], [-127, .1, -36.5], [-133, .1, -34.9], [-137.4, .1, -30.5], [-139, .1, -24.5], [-137.4, .1, -18.5], [-133, .1, -14.1], [-127, .1, -12.5],
+    [-110, .1, -12.5], [-90, .1, -13], [-68, .1, -13], [-46, .1, -12.5], [-30, .1, -10.4], [-15, .1, -5.5], [0, .1, 0], [15, .1, 5.5], [30, .1, 10.4], [46, .1, 12.5], [60, .1, 12.8], [72, .1, 12.8], [78.4, .1, 11.1], [83.1, .1, 6.4], [84.8, .1, 0.0], [83.1, .1, -6.4], [78.4, .1, -11.1],
+    ...ramp(.1, 7, [[72, -12.8], [66, -12.8], [60, -12.8], [53, -12.7], [46, -12.4], [40, -12], [33, -11], [27, -9.6]]), [20, 7, -7.4], [13, 7, -4.8], [0, 7, 0], [-13, 7, 4.8], [-20, 7, 7.4], ...ramp(7, .1, [[-27, 9.6], [-33, 11], [-40, 12], [-46, 12.4], [-53, 12.7], [-60, 12.8], [-66, 12.7], [-72, 12.6]]), [-78, .1, 12.5], [-94, .1, 12.3], [-112, .1, 12.5], [-126, .1, 12.4], [-132, .1, 14], [-136.4, .1, 18.4], [-138, .1, 24.4], [-136.4, .1, 30.4], [-132, .1, 34.8],
+    ...ramp(.1, 3.5, [[-126, 36.4], [-120, 36.3], [-114, 36.2], [-108, 36.1], [-102, 36]]), [-97, 3.5, 36], ...ramp(3.5, 7, [[-92, 36], [-86, 36], [-80, 36], [-74, 36], [-68, 36]]), [-63, 7, 36], ...ramp(7, 10.5, [[-58, 36], [-52, 36], [-46, 36], [-40, 36], [-34, 36]]), [-29, 10.5, 36], [-21, 10.5, 36],
   ]),
-  gap: { from: [23, 36], to: [44, 36] },
+  gap: { from: [24, 36], to: [40, 36] },
   pads: [[8, 36, 0], [100, -35.4, 0], [66, 12.8, 2.2], [-104, 12.4, -2.2], [-20, -33.7, 2.4]],
   // tools/blender/room_final.py models these objects by id.
   surfaces: [
-    { id: 'gift1', kind: 'card', from: [-111, 36], to: [-91, 36], y: T + 3.5, rail: true }, { id: 'gift2', kind: 'card', from: [-74, 36], to: [-51, 36], y: T + 7, rail: true },
-    { id: 'runway', kind: 'wood', from: [-34, 36], to: [22, 36], y: T + 10.5, rail: true },
-    { id: 'cheese', kind: 'wood', from: [88, -36.5], to: [56, -36.3], y: T + 1.8 },
-    { id: 'platter', kind: 'metal', from: [20, -31.7], to: [-14, -33.1], y: T + 2.2 },
-    { id: 'album', kind: 'book', from: [-60, -36.4], to: [-92, -36], y: T + 2.4 },
+    { id: 'gift1', kind: 'card', from: [-102, 36], to: [-92, 36], y: T + 3.5, rail: true, slope: true }, { id: 'gift2', kind: 'card', from: [-68, 36], to: [-58, 36], y: T + 7, rail: true, slope: true },
+    { id: 'runway', kind: 'wood', from: [-34, 36], to: [11, 36], y: T + 10.5, rail: true, slope: true },
+    { id: 'cheese', kind: 'wood', from: [88, -36.5], to: [56, -36.3], y: T + 1.8, slope: true },
+    { id: 'platter', kind: 'metal', from: [20, -31.7], to: [-14, -33.1], y: T + 2.2, slope: true },
+    { id: 'album', kind: 'book', from: [-60, -36.4], to: [-92, -36], y: T + 2.4, slope: true },
     { id: 'napkin', kind: 'cloth', from: [-104, -12.6], to: [-84, -13], y: T + .15 },
-    { id: 'rulers', kind: 'wood', from: deck(26, -9.4), to: deck(-26, 9.4), y: B, rail: true },
+    { id: 'rulers', kind: 'wood', from: deck(26, -9.4), to: deck(-26, 9.4), y: B, rail: true, slope: true },
   ],
   narrows: [{ id: 'rulers', from: deck(26, -9.4), to: deck(-26, 9.4), halfWidth: 3.7 }],
   patches: [
     { kind: 'flour', at: [140, 9], d: -2.4, w: 2.3, len: 13, say: 'Icing sugar!' }, { kind: 'ice', at: [40, -34.2], d: 1.8, w: 2.7, len: 11 },
     { kind: 'honey', at: [-60, -13], d: 0, w: 3.6, len: 10 }, { kind: 'crumbs', at: [-88, 12.4], d: 0, w: 4.2, len: 13 },
   ],
-  hops: [{ at: [-74, -13], d: 1.8, w: 2.4 }, { at: [110, 34], d: 2.6, w: 2 }],
+  hops: [{ at: [-74, -13], d: 1.8, w: 2.4 }, { at: [-76, 12.5], d: 2.4, w: 2 }],
 };
 
 /** The plane lap: off the runway, over the cake, right at the open doors, through the big shelf, round by the kitchen, under the bunting, and home between the lamps. */
@@ -76,7 +83,7 @@ function solids(road: Path): Collider[] {
   const c: Collider[] = ON_TABLE.map(([x, z, r, h]) => cyl(x, z, r, T, T + h));
   for (const { y, z } of ARCH) c.push(cyl(-12, z, 2.9, y - 2.9, y + 2.9));
   // Table with its cloth, presents and the runway
-  c.push(box(0, T - 4, 0, TABLE.x * 2, 4, TABLE.z * 2), box(-101, T, 36, 22, 3.4, 15), box(-62.5, T, 36, 25, 6.9, 15.5), box(-6, T + 9.4, 36, 58, 1, 14));
+  c.push(box(0, T - 4, 0, TABLE.x * 2, 4, TABLE.z * 2), box(-97, T, 36, 11, 3.4, 15), box(-63, T, 36, 11, 6.9, 15.5), box(-11.5, T + 9.4, 36, 46, 1, 14));
   for (const s of [-1, 1]) for (const t of [-1, 1]) c.push(box(s * 140, 0, t * 40, 6, T - 4, 6));
   // Chairs
   for (const x of [-110, -66, -22, 22, 66, 110]) for (const s of [-1, 1]) c.push(box(x, 0, s * 63, 22, 25, 22), box(x, 25, s * 73, 22, 26, 3));
@@ -141,11 +148,11 @@ export function layout(): Layout {
   const road = new Path(FINAL), path = new Path(FLIGHT), colliders = solids(road);
   const gates = hoops(path, HOOPS);
   gates.push(gate(path, 138, 81, 5, 5.6, { gold: [-9, 6] }), gate(path, -157, 64, 16, 5.6, { gold: [8, 8] }), gate(path, 0, 98, -14.4, 5.6, { gold: [9, 9] }));
-  const toy: World['movers'] = [{ id: 'mouse', r: 1.9, long: 1.2, h: 4, move: { k: 'slide', a: [-46, T, -23.5], b: [-46, T, -46], time: 9, face: true } }];
+  const toy: World['movers'] = [{ id: 'mouse', floor: T + .1, r: 1.9, long: 1.2, h: 4, move: { k: 'slide', by: 'motor', a: [-87.5, T + .1, 2], b: [-87.5, T + .1, -20.5], time: 9, rest: .16, face: true } }];
   const drift: World['movers'] = [
-    { id: 'balloonR', r: 6, h: 14, tip: [0, -7, 0], move: { k: 'slide', a: [82, 62, 84], b: [74, 88, 82], time: 9 } },
-    { id: 'balloonY', r: 6, h: 14, tip: [0, -7, 0], phase: .4, move: { k: 'slide', a: [24, 66, 109], b: [40, 90, 107], time: 11 } },
-    { id: 'balloonB', r: 6, h: 14, tip: [0, -7, 0], phase: .7, move: { k: 'slide', a: [-108, 80, 26], b: [-116, 66, 28], time: 10 } },
+    { id: 'balloonR', r: 6, h: 14, tip: [0, -7, 0], move: { k: 'slide', by: 'air', a: [82, 62, 84], b: [74, 88, 82], wide: 2.5, time: 13 } },
+    { id: 'balloonY', r: 6, h: 14, tip: [0, -7, 0], phase: .4, move: { k: 'slide', by: 'air', a: [24, 66, 109], b: [40, 90, 107], wide: 2.5, time: 14 } },
+    { id: 'balloonB', r: 6, h: 14, tip: [0, -7, 0], phase: .7, move: { k: 'slide', by: 'air', a: [-108, 80, 26], b: [-116, 66, 28], wide: 2.5, time: 10 } },
   ];
   return { id: 'final', sun: [1, .3, -.16], windows: [{ wall: 200, y0: 3, y1: 116, z0: -100, z1: -8 }, { wall: 200, y0: 3, y1: 116, z0: 0, z1: 92 }],
     world: { kind: 'car', path: road, laps: 2, colliders, gates: [], movers: toy, winds: [], bounds: { x: TABLE.x, y: 200, z: TABLE.z } },

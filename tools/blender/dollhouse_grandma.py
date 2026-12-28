@@ -1,4 +1,4 @@
-"""Grandma's House opened like a dollhouse: sewing room and stairs hall on the ground floor, the attic under the steep roof, the garden room as a glass house at the side.
+"""Grandma's House opened like a dollhouse: sewing room and stairs hall on the ground floor, the attic under the steep roof, the garden room as a glass house at the side, and the round clock tower: in the wide picture at the left, in the tall one behind the glass house, where it looks over its roof.
   OUT=/tmp/claude-502/me/places/grandma tools/blend.sh tools/blender/dollhouse_grandma.py <wide|tall> [width] [samples] [shell]
 x runs along the street, y away from it, z up. The cut lies at y = 0; the walls that are left stand behind it."""
 import math, os, sys
@@ -13,15 +13,15 @@ pi, cos, sin = math.pi, math.cos, math.sin
 R = np.random.default_rng(11)
 
 T = .16                                                                       # walls and floors, as thick as they show at the cut
-# Each layout: the main house from X0 to X1, its floors (name, underside, top), the roof, the glass house from G0 to G1, the tower behind.
-WIDE = dict(X0=-5.6, X1=2.2, deep=4.5, F0=.45, cells=dict(stairs=(-5.44, -1.78, .45, 3.24), sewing=(-1.62, 2.04, .45, 3.24), attic=(-5.44, 2.04, 3.46, 6.22)), knee=.42, rise=.98, G0=2.3, G1=6.05, GE=2.32, GR=3.3, tower=(-5.3, 6.0, 1.1, 5.55, 2.2), chimney=.62, lamp=(7.35, -1.2, 2.75), path=(-4.3, -2.9), attic={}, wall=-4.4, walk=-6.3, road=-7.9, near=-13., cat=6.0, cx=0, k=133.5, at=.85)
-TALL = dict(X0=-4.05, X1=-.1, deep=4., F0=.4, cells=dict(stairs=(-3.89, -.26, .4, 2.6), sewing=(-3.89, -.26, 2.78, 4.72), attic=(-3.89, -.26, 4.9, 6.75)), knee=.5, rise=1.22, G0=0., G1=3.75, GE=1.95, GR=2.85, tower=(-3.75, 5.4, .9, 6.1, 2.1), chimney=.75, lamp=None, path=(-2.8, -1.5), wall=-10.4, walk=-12.2, road=-13.8, near=-21., cat=.55, cx=-.1, k=119.5, at=.615, attic=dict(pan=.1))
+# Each layout: the main house from X0 to X1, its floors (name, underside, top), the roof, the glass house from G0 to G1. The tower: middle x and y (it is cut open through its middle), inner radius, floor and height of its room, height of the cone.
+WIDE = dict(X0=-5.6, X1=2.2, deep=4.5, F0=.45, cells=dict(stairs=(-5.44, -1.78, .45, 3.24), sewing=(-1.62, 2.04, .45, 3.24), attic=(-5.44, 2.04, 3.46, 6.22)), knee=.42, rise=.98, G0=2.3, G1=6.05, GE=2.32, GR=3.3, tower=(-7.62, 0., 1.4, 1.3, 3.25, 2.5), chimney=.62, lamp=(7.35, -1.2, 2.75), path=(-4.3, -2.9), attic={}, wall=-4.4, walk=-6.3, road=-7.9, near=-13., cat=6.0, cx=-1.5, k=123., at=.78)
+TALL = dict(X0=-4.05, X1=-.1, deep=4., F0=.4, cells=dict(stairs=(-3.89, -.26, .4, 2.6), sewing=(-3.89, -.26, 2.78, 4.72), attic=(-3.89, -.26, 4.9, 6.75)), knee=.5, rise=1.22, G0=0., G1=3.75, GE=1.95, GR=2.85, tower=(2.38, 5.4, 1.65, 3.4, 3.5, 2.6), chimney=.75, lamp=None, path=(-2.8, -1.5), wall=-10.4, walk=-12.2, road=-13.8, near=-21., cat=.55, cx=-.05, k=113., at=.602, attic=dict(pan=.1))
 
 
 def paints():
     mat('siding', '#c9809d', .6, .08, .004, .3, grain=.12); mat('scale', '#b0668a', .65, .16, .008, .3); mat('roof', '#54456d', .75, .3, .014, .35, grain=.35); mat('trim', '#e6d6b8', .55, .06, 0, .36, grain=.1); mat('cut', '#d8c3a0', .8, .06, 0, .15, grain=.3, scale=30)
     mat('lit', '#ff9a3a', .6, 0, dirt=.35, glow=3.2); mat('shut', '#f7ead2', .45, .05); mat('gwhite', '#e6e6da', .4, .05, 0, .25); mat('gravel', '#c2ad8c', .95, .4, .015, grain=.6, scale=26); mat('gravelbed', '#8f7b5f', .95, 0, 0, .4, grain=1., scale=40); mat('leafd', '#5f9143', .6, .4, .03, leaf=.3); mat('board', '#a57c55', .7, .2, .01, .3, grain=.4, scale=22); mat('capstone', '#a99f8f', .9, .18, .01, .3, grain=.7)
-    mat('grass', '#76a048', .7, .34, .03, leaf=.35); mat('lawn', '#456b2b', .9, 0, dirt=.4, grain=.6, scale=30); mat('asphalt', '#55525a', .95, .05, 0, .25, grain=.8, scale=60); mat('bulb', '#ffa23e', .5, .05, glow=3.2)
+    mat('grass', '#76a048', .7, .34, .03, leaf=.35); mat('lawn', '#456b2b', .9, 0, dirt=.4, grain=.6, scale=30); mat('asphalt', '#55525a', .95, .05, 0, .25, grain=.8, scale=60); mat('bulb', '#ffa23e', .5, .05, glow=3.2); mat('dial', '#ffd48a', .5, .03, 0, .1, glow=.9); mat('door', '#6d3f26', .6, .2, .01, .3, grain=.4, scale=16)
 
 
 WARMER = dict(bake=.64, tint=(1., .77, .52), lamp=1.4, fill=.8)
@@ -78,21 +78,50 @@ def band(X0, X1, z0, z1):
     for i in range(n): box('trim', X0 + (i + .5) * w / n, -.1, z1 - .115, .07, .09, .06, bev=.008)
 
 
-def tower(c):
-    """The round tower stands at the back corner, so that no room is behind it."""
-    tx, ty, tr, th, CH = c['tower']; K = 12; ang = [i * 2 * pi / K + pi / K for i in range(K)]; Q = [(tx + cos(a) * tr, ty + sin(a) * tr) for a in ang]; plate('siding', lift(Q, .3), (0, 0, th - .3), 0); lathe('brick', [(tr + .06, 0), (tr + .06, .35), (tr, .35)], tx, ty, 0, K * 3)
-    for a, b in zip(Q, Q[1:] + Q[:1]):
-        u = np.array((b[0] - a[0], b[1] - a[1], 0)); L = np.linalg.norm(u); u /= L; nr = np.array((u[1], -u[0], 0)); clap('siding', (*a, 0), u, nr, lambda z: (0, L), .35, th, .14); m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); cyl('trim', (*a, .35), (*a, th), .045, n=8)
-        if nr[1] < .3:
-            with at(m[0], m[1], 0, rz=math.atan2(u[1], u[0])): [window(0, z, .36, q, True, (1, 2), 'trim', on=.03, head=False, cloth='drape') for z, q in ((.9, 1.2), (2.9, 1.2), (th - 1.1, .72))]
-    for z, q, k in ((2.4, .18, .09), (th - 1.5, .14, .07), (th - .1, .2, .2)): lathe('trim', [(tr - .1, 0), (tr + k, 0), (tr + k, q), (tr - .1, q)], tx, ty, z, K * 3)
-    for i in range(24): a = i * 2 * pi / 24; box('trim', tx + cos(a) * (tr + .08), ty + sin(a) * (tr + .08), th - .3, .16, .055, .2, rz=a)
-    cr = tr + .34; rows = 16; lathe('roof', [(cr - .03, 0), (0, CH - .03)], tx, ty, th + .1, 32); lathe('trim', [(tr, .0), (cr, 0), (cr, .1)], tx, ty, th + .04, 32)
+def arc(tx, ty, rx, ry, a0, a1, n): return [(tx + cos(a) * rx, ty + sin(a) * ry) for a in np.linspace(a0, a1, n)]
+def courses(tx, ty, r, z0, z1):
+    """Round brickwork."""
+    lathe('mortar', [(r, z0), (r, z1)], tx, ty, 0, 48); rows = round((z1 - z0) / .09); d = (z1 - z0) / rows; n = round(2 * pi * r / .24); w = 2 * pi * r / n
     for j in range(rows):
-        s0, s1 = j / rows, min(.995, (j + 1.35) / rows); r0, r1 = cr * (1 - s0) + .035, cr * (1 - s1) + .008; n = max(6, round(2 * pi * r0 / .2)); da = 2 * pi / n; z0, z1 = th + .12 + CH * s0, th + .12 + CH * s1
+        for i in range(n): a = (i + (j % 2) / 2) * 2 * pi / n; box('brick', tx + cos(a) * (r + .01), ty + sin(a) * (r + .01), z0 + j * d + .007, .035 + R.uniform(-.008, .008), w - .014, d - .014, rz=a, bev=.004)
+def tower(c):
+    """Round and whole up to the floor of its room; there the front half is lifted out, and the cone sits on what is left."""
+    tx, ty, tr, zf, H, CH = c['tower']; wide = c is WIDE; f = H / 178 / (tr / 90); w = .13; ro, rb = tr + w, tr * f + w; th = zf + H + .1; foot = zf - .1 if wide else .5
+    courses(tx, ty, rb + .04, 0, foot)
+    if not wide:
+        Q = arc(tx, ty, rb, rb, pi / 12, 2 * pi + pi / 12, 13)
+        for a, b in zip(Q, Q[1:]): u = np.array((b[0] - a[0], b[1] - a[1], 0)); L = np.linalg.norm(u); u /= L; clap('siding', (*a, 0), u, (u[1], -u[0], 0), lambda z, L=L: (0, L), foot, zf - .1, .14); cyl('trim', (*a, foot), (*a, zf - .1), .045, n=8)
+        plate('siding', [(*q, foot) for q in Q[:-1]], (0, 0, zf - .1 - foot), 0)
+    lathe('capstone' if wide else 'trim', [(0, -.1), (rb + .16, -.1), (rb + .18, -.05), (rb + .16, 0), (0, 0)], tx, ty, zf - .008, 48)
+    # the half that stays: boards outside, two cut edges, white posts on them
+    Q = arc(tx, ty, ro, rb, 0, pi, 9)
+    for a, b in zip(Q, Q[1:]): u = np.array((b[0] - a[0], b[1] - a[1], 0)); L = np.linalg.norm(u); u /= L; clap('siding', (*a, 0), u, (u[1], -u[0], 0), lambda z, L=L: (0, L), zf, th, .14); put('siding', [(*a, zf), (*b, zf), (*b, th), (*a, th)], [(0, 1, 2, 3)]); cyl('trim', (*a, zf), (*a, th), .04, n=8)
+    for s in (-1, 1): box('trim', tx + s * (tr + w / 2 + .01), ty - .02, zf, w + .04, .1, th - zf, bev=.015); lathe('trim', [(.12, 0), (.12, .1), (.085, .13), (.085, H - .16), (.12, H - .12), (.12, H + .08)], tx + s * (tr + w / 2 + .02), ty - .05, zf, 14)
+    A = arc(tx, ty, ro + .02, rb + .02, 0, pi, 25); plate('board', [(*q, th - .06) for q in A], (0, 0, .06), 0); lathe('trim', [(0, 0), (ro + .1, 0), (ro + .1, .16), (0, .16)], tx, ty, th - .02, 48)
+    for i in range(28): a = i * 2 * pi / 28; box('trim', tx + cos(a) * (ro + .13), ty + sin(a) * (ro + .13), th - .08, .14, .055, .18, rz=a)
+    th += .12; cr = ro + .32; rows = 16; lathe('roof', [(cr - .03, 0), (0, CH - .03)], tx, ty, th + .02, 32); lathe('trim', [(0, 0), (cr, 0), (cr, .08)], tx, ty, th - .03, 48)
+    for j in range(rows):
+        s0, s1 = j / rows, min(.995, (j + 1.35) / rows); r0, r1 = cr * (1 - s0) + .035, cr * (1 - s1) + .008; n = max(6, round(2 * pi * r0 / .2)); da = 2 * pi / n; z0, z1 = th + .05 + CH * s0, th + .05 + CH * s1
         for i in range(n): a = (i + (j % 2) / 2) * da; g = da * .47; C = lambda b, r, z: (tx + cos(b) * r, ty + sin(b) * r, z); zz = (z1 - z0); put('roof', [C(a - g, r0 - (r0 - r1) * .25, z0 + zz * .25), C(a - g * .6, r0 - (r0 - r1) * .06, z0 + zz * .06), C(a, r0, z0), C(a + g * .6, r0 - (r0 - r1) * .06, z0 + zz * .06), C(a + g, r0 - (r0 - r1) * .25, z0 + zz * .25), C(a + g, r1, z1), C(a - g, r1, z1), C(a, r0 - .04, z0)], [(0, 1, 2, 3, 4, 5, 6), (2, 1, 7), (3, 2, 7)])
+    # the clock looks out of the roof
+    k, zc = .4, th + .66; y0, y1 = ty - cr * (1 - .1) - .06, ty - .3
+    with at(tx, y0, zc):
+        box('trim', 0, (y1 - y0) / 2, -.55, .98, y1 - y0, .98, bev=.015); plate('trim', [(-.49, 0, .43), (.49, 0, .43), (0, 0, .86)], (0, y1 - y0, 0), 0)
+        for s in (-1, 1): o = np.array((s * .62, -.12, .33)); v = np.array((-s * .62, 0, .6)); plate('board', [o, o + (0, y1 - y0, 0), o + v + (0, y1 - y0, 0), o + v], (0, 0, .05), 0); tiles('roof', o + (0, 0, .06), (0, 1, 0), v, y1 - y0, np.linalg.norm(v), .14, .15, shape='scale'); beam('trim', o + (0, -.03, 0), o + v + (0, -.03, 0), .05, .11)
+        disc = lambda q: [(cos(b) * q, 0, sin(b) * q) for b in np.linspace(0, 2 * pi, 41)[:-1]]
+        with at(0, -.03, 0): plate('dial', disc(k), (0, .03, 0), 0); tube('brass', [(x, -.02, z) for x, _, z in (*disc(k), disc(k)[0])], .035, 8)
+        for i in range(12): b = i * pi / 6; beam('iron', (cos(b) * k * .72, -.045, sin(b) * k * .72), (cos(b) * k * .86, -.045, sin(b) * k * .86), .035 if i % 3 == 0 else .02, .012, 0)
+        for b, q, t in ((pi / 2 - 10.15 * pi / 6, .2, .036), (pi / 2 - 9 * pi / 30, .3, .026)): beam('iron', (-cos(b) * .05, -.06, -sin(b) * .05), (cos(b) * q, -.06, sin(b) * q), t, .012, 0)
     lathe('brass', [(.08, 0), (.045, .1), (.09, .19), (.025, .28)], tx, ty, th + CH, 12); cyl('iron', (tx, ty, th + CH + .15), (tx, ty, th + CH + .75), .015)
     with at(tx, ty, th + CH + .68, rz=.2, k=.62): cyl('brass', (-.45, 0, 0), (.4, 0, 0), .014); plate('brass', [(.4, -.01, -.08), (.58, -.01, 0), (.4, -.01, .08)], (0, .02, 0), 0); plate('brass', [(-.22, -.01, .02), (.12, -.01, .02), (.2, -.01, .22), (.1, -.01, .34), (.03, -.01, .2), (-.12, -.01, .16), (-.32, -.01, .36), (-.34, -.01, .14)], (0, .02, 0), 0)
+    if wide:                                                                  # the passage to the house, a low arched door in the foot, a rose
+        X0 = c['X0']; x = tx + ro - .1; box('siding', (x + X0) / 2, .75, 0, X0 - x + .1, .2, 3.3, bev=0); clap('siding', (x, .64, 0), (1, 0, 0), (0, -1, 0), lambda z: (0, X0 - x), .1, 3.3, .15)
+        y = ty - rb - .09; D = [(-.3, 0), (.3, 0), (.3, .62), *[(cos(b) * .3, .62 + sin(b) * .3) for b in np.linspace(0, pi, 13)[1:-1]], (-.3, .62)]
+        with at(tx, y, .06): plate('capstone', [(p * 1.3, 0, q * 1.12) for p, q in D], (0, .2, 0), .01); plate('door', [(p, -.03, q) for p, q in D], (0, .1, 0), .006); [box('door', -.2 + i * .1, -.045, .02, .008, .02, .8, bev=0) for i in range(5)]; [beam('iron', (-.28, -.05, q), (.12, -.05, q), .03, .01, 0) for q in (.2, .6)]; ball('iron', .2, -.06, .42, .03, n=8)
+        for s, z in ((-1, .0), (1, .0)): box('stone', tx, y - .16, 0, .8, .3, .06, bev=.02)
+        climber([(tx + .75, y + .22, .1), (tx + .95, y + .38, .6), (tx + 1.2, y + .7, 1.1), (tx + 1.5, y + 1.25, 1.6), (tx + 1.62, ty - .16, 2.3), (tx + 1.58, ty - .16, 3.0)], .11, 26, ('f_pink', 'f_white'))
+        for b in np.linspace(pi * 1.12, pi * 1.88, 9):
+            if abs(b - pi * 1.5) > .28: roses(tx + cos(b) * (rb + .32), ty + sin(b) * (rb + .32), .24, R.uniform(.13, .2), (('f_pink', 'f_rose'), ('f_red', 'f_pink'), ('f_white', 'f_rose'))[R.integers(3)], 9)
 
 
 def glass_house(c):
@@ -146,8 +175,8 @@ def garden(c, tall):
     # gravel path: a bed, and stones lying in it
     Y = np.linspace(walk, -.35, 60); plate_strip('gravelbed', [(p0 + px(y), y) for y in Y], [(p1 + px(y), y) for y in Y], .012); n = 26000 if tall else 16000; y = walk + (R.uniform(0, 1, n)) * (-.4 - walk); x = p0 + R.uniform(0, 1, n) * (p1 - p0); stones('gravel', x + px(y), y, R.uniform(.012, .03, n))
     for s, q in ((-1, p0), (1, p1)): [box('capstone', q + float(px(y_)) + s * .05, y_, -.02, .09, .2, .1 + R.uniform(-.015, .015), rz=R.uniform(-.1, .1) - math.atan(float(px(y_ + .1) - px(y_ - .1)) / .2), bev=.025) for y_ in np.arange(walk, -.7, .23)]
-    out = lambda x, y: (np.abs(x - pm - px(y)) > pw + .09) & ~((x > X0) & (x < G1) & (y > -.05) & (y < c['deep']))
-    grass(230000 if tall else 150000, (-7.5, 7.5) if tall else (-10.5, 10.5), (walk, 1.), out, .085); grass(60000, (-14, 14), (1., far), out, .16)
+    out = lambda x, y: (np.abs(x - pm - px(y)) > pw + .09) & ~((x > X0) & (x < G1) & (y > -.05) & (y < c['deep'])) & (np.hypot(x - c['tower'][0], y - c['tower'][1]) > c['tower'][2] + .3)
+    grass(230000 if tall else 150000, (-7.5, 7.5) if tall else (-12.5, 10.), (walk, 1.), out, .085); grass(60000, (-14, 14), (1., far), out, .16)
     # pavement, kerb and road
     put('mortar', [(-40, road, .01), (40, road, .01), (40, walk, .01), (-40, walk, .01)], [(0, 1, 2, 3)]); m = 3; d = (walk - road - .2) / m
     for j in range(m): x = -14. + (j % 2) * .35; [box('paving', x + (i + .5) * .7, road + .2 + (j + .5) * d, -.03, .685, d - .015, .075 + R.uniform(-.005, .005), rz=R.uniform(-.004, .004), bev=.012) for i in range(40)]
@@ -213,6 +242,20 @@ def under(fs):
     return plain, cut
 
 
+def clock_room(c):
+    """Half of the round room, looked into through the middle; dusk stands round its wall behind the windows."""
+    tx, ty, tr, z, H, _ = c['tower']; race = os.environ.get('STAND_IN', 'tower'); more = dict(cut=90 * 1.6 - 2.5, clear=0) if race == 'tower' else {}
+    read = K._read
+    def whole(q):                                                             # the pendulum hangs right in the cut: a little further back it stays whole
+        P = read(q)
+        for (page, _), T in P.items(): T[..., 2] -= 9 * (page == 'pendulum')
+        return P
+    K._read = whole
+    try: K.room(K.cell('tower', tx - tr, tx + tr, z, z + H, y=ty), race, look='-z', wall=8, stretch=.2, **WARMER, **more)
+    finally: K._read = read
+    for o in [o for o in bpy.data.objects if o.name.startswith(f'{race}/sky')]: K.ROOMMATS[:] = [q for q in K.ROOMMATS if not q['m'].name.startswith(f'{race}/sky')]; bpy.data.objects.remove(o); Q = arc(tx, ty, tr + .1, 90 * H / 178 + .1, 0, pi, 17); K._sheets(race, 'sky', [[(*a, z), (*b, z), (*b, z + H), (*a, z + H)] for a, b in zip(Q, Q[1:])])
+
+
 def rooms(c, tall):
     xm, hw, zk, za = slope(c); q = c['cells']; r = c['rise']; a = q['attic']; f = lambda z: min(hw, (za - z) / r)
     K.room(K.cell('sewing', *q['sewing']), 'sewing', look='-z', wall=8, **WARMER, **c.get('sewing', {}))
@@ -223,6 +266,7 @@ def rooms(c, tall):
     o = bpy.data.objects.get('attic/sky')
     if o: K.ROOMMATS[:] = [q for q in K.ROOMMATS if not q['m'].name.startswith(('attic/sky', 'attic/side'))]; [bpy.data.objects.remove(p) for p in list(bpy.data.objects) if p.name.startswith('attic/side')]; y = max(v.co.y for v in o.data.vertices); bpy.data.objects.remove(o); K._sheets('attic', 'sky', [[(xm - hw, y, a[2]), (xm + hw, y, a[2]), (xm + hw, y, zk), (xm - hw, y, zk)], [(xm - hw, y, zk), (xm + hw, y, zk), (xm + .1, y, za - .1), (xm - .1, y, za - .1)]])
     K.room(K.cell('stairs', *q['stairs']), 'stairs', look='-z', wall=8, **WARMER, **c.get('stairs', {}))
+    clock_room(c)
     G = K.cell('garden', c['G0'] + .06, c['G1'] - .06, c['F0'], c['GE'], outline=None); K.room(G, 'garden', look='-z', wall=4, tint=(1., .76, .48), fill=1.6, **c.get('garden', {})); m, e = (c['G0'] + c['G1']) / 2, min(.95, (c['G1'] - c['G0']) * .24)
     G['outline'] = [(m - e, c['GR'] - .04), (m + e, c['GR'] - .04), (c['G1'], c['GE'] + .06), (c['G1'], c['F0']), (c['G0'], c['F0']), (c['G0'], c['GE'] + .06)]
     side = [o for o in bpy.data.objects if o.name.startswith('garden/side')]

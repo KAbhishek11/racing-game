@@ -326,5 +326,9 @@ def toy_shelf(W, rng):
 
 def build(L):
     rng = np.random.default_rng(7); rd = Road(L)
-    track(L, rd); track_props(L, rd, rng); spills(L, rd, rng); springs(L, rd); kitchen_soft.build(L, rd, rng); kitchen_paper.build(L, rd, rng); dining_extras.build(L, rd, rng, FLOOR); table(rng); breakfast(rng); playthings(rng)
+    track(L, rd)
+    # What faces down gets little room in the light map, but the dashes at the top of the loop are in full view: without this they fall between two pixels and turn black.
+    up = lambda g: float(np.cross(g.v[1] - g.v[0], g.v[2] - g.v[0])[1]); most = np.sign(np.median([up(c[2]) for c in geo.COLLECT if c[1] == 'dash']))
+    geo.COLLECT[:] = [(*c[:4], 4, c[5]) if c[1] == 'dash' and up(c[2]) * most < 0 else c for c in geo.COLLECT]
+    track_props(L, rd, rng); spills(L, rd, rng); springs(L, rd); kitchen_soft.build(L, rd, rng); kitchen_paper.build(L, rd, rng); dining_extras.build(L, rd, rng, FLOOR); table(rng); breakfast(rng); playthings(rng)
     on, R = shell(L); furniture(on, R, rng)

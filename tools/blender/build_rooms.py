@@ -206,9 +206,13 @@ def main():
     for n, o in objs.items():
         if n not in nodes and n != 'sky': unwrap(o, SIZE)
     if MODE == 'bake':
+        # What drives or rolls away must not leave its shadow behind in the floor's light.
+        away = [objs[m['id']] for w in (L, L.get('next') or {}) for m in w.get('movers', []) if m['move']['k'] in ('slide', 'circle') and m['id'] in objs]
+        for o in away: o.hide_render = True
         for n, o in objs.items():
             if n in nodes or n == 'sky' or (ONLY and n not in ONLY): continue
             sc.cycles.samples = SPP; bake(o, SIZE, info)
+        for o in away: o.hide_render = False
         if not ONLY or 'pano' in ONLY: panorama(mod.PANO)
     info = {k: v for k, v in info.items() if k in objs and k not in nodes}
     for o in objs.values(): o.data.attributes.remove(o.data.attributes['weight'])

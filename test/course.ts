@@ -8,6 +8,7 @@ import { SPECS, flies } from '../src/specs';
 import { drive, fly } from '../src/bot';
 import { makeField, makeRival } from '../src/field';
 import { PlayerCar } from '../src/car';
+import { headings } from '../src/copter';
 
 export const DT = 1 / 60;
 export function run(r: Racer, limit = 260) {
@@ -50,7 +51,11 @@ export function airCourse(w: World) {
     const bad: string[] = []; for (let i = 0; i < p.n; i++) for (const c of w.colliders) { const g = gapTo(p.pos[i], c); if (g < 4) { bad.push(`${at(p.pos[i])} gap ${g.toFixed(1)} to ${c.t === 'box' ? at(c.min) + '..' + at(c.max) : `cyl ${Math.round(c.x)},${Math.round(c.z)}`}`); break; } }
     expect(bad.filter((_, i) => i % 3 === 0).slice(0, 10)).toEqual([]);
   });
-  it('stays inside the room and turns no tighter than a plane can', () => { for (const q of p.pos) { expect(Math.abs(q.x)).toBeLessThan(w.bounds.x - 3); expect(Math.abs(q.z)).toBeLessThan(w.bounds.z - 3); expect(q.y).toBeGreaterThan(4); expect(q.y).toBeLessThan(w.bounds.y - 3); } expect(1 / p.maxK).toBeGreaterThan(13.5); });
+  it('stays inside the room and turns no tighter than a plane can', () => { for (const q of p.pos) { if (w.bounds.round) expect(Math.hypot(q.x, q.z)).toBeLessThan(w.bounds.x - 4); expect(Math.abs(q.x)).toBeLessThan(w.bounds.x - 3); expect(Math.abs(q.z)).toBeLessThan(w.bounds.z - 3); expect(q.y).toBeGreaterThan(4); expect(q.y).toBeLessThan(w.bounds.y - 3); } if (w.kind !== 'copter') expect(1 / p.maxK).toBeGreaterThan(13.5); });
+  if (w.kind === 'copter') it('asks no more of a helicopter than it can do: how tight it turns, bends up and down, and how steep it gets', () => {
+    const turns = headings(w), slope = p.tan.map(t => Math.asin(t.y)), n = p.n; let tight = 0, bow = 0; for (let i = 0; i < n; i++) { tight = Math.max(tight, Math.abs(turns[i])); bow = Math.max(bow, Math.abs(slope[(i + 3) % n] - slope[(i + n - 3) % n]) / (6 * p.ds)); }
+    expect(1 / tight, 'heading comes round no faster than this radius').toBeGreaterThan(12); expect(1 / bow, 'radius of bends up and down').toBeGreaterThan(13); expect(Math.max(...slope) * 57.3, 'climb').toBeLessThan(46); expect(Math.min(...slope) * 57.3, 'drop').toBeGreaterThan(-62);
+  });
   it('has hoops in order, clear of furniture wherever they sway', () => {
     const q = new THREE.Vector3(), bad: string[] = []; expect(w.gates.filter(g => !g.gold).length).toBeGreaterThan(6); w.gates.forEach((g, i) => { if (i) expect(g.s).toBeGreaterThanOrEqual(w.gates[i - 1].s); for (let t = 0; t < 8; t += .5) for (const c of w.colliders) if (gapTo(gatePos(g, t, q), c) < 2.2) { bad.push(`hoop ${at(q)}`); return; } });
     expect(bad).toEqual([]);

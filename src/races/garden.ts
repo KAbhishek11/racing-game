@@ -62,9 +62,9 @@ export function layout(): Layout {
     gate(path, 9, 71, -28, 5.6, { gold: [0, -17] }),       // under the baskets
   ].sort((a, b) => a.s - b.s);
   const movers: Mover[] = [
-    { id: 'basketA', r: 8, h: 12, tip: [0, -30, 0], move: { k: 'swing', at: [-22, 98, -3], angle: .3, time: 4.6, axis: 'x' } },
-    { id: 'basketB', r: 8, h: 12, tip: [0, -32, 0], phase: .3, move: { k: 'swing', at: [28, 98, -44], angle: .3, time: 5.1, axis: 'x' } },
-    { id: 'seat', r: 8, h: 6, tip: [0, -70, 0], move: { k: 'swing', at: [-19, 96, 53], angle: .2, time: 6.4, axis: 'x' } },
+    { id: 'basketA', r: 8, h: 12, tip: [0, -30, 0], move: { k: 'swing', at: [-22, 98, -3], angle: .3, time: 5.8, axis: 'x' } },
+    { id: 'basketB', r: 8, h: 12, tip: [0, -32, 0], phase: .3, move: { k: 'swing', at: [28, 98, -44], angle: .3, time: 6, axis: 'x' } },
+    { id: 'seat', r: 8, h: 6, tip: [0, -70, 0], move: { k: 'swing', at: [-19, 96, 53], angle: .2, time: 9.2, axis: 'x' } },
     { id: 'fan', r: 0, h: 0, move: { k: 'spin', at: [63, 88, -28], time: 1.1 } },
     { id: 'butterflyA', r: 0, h: 0, move: { k: 'circle', at: [78, 40, 52], r: 13, time: 7 } },
     { id: 'butterflyB', r: 0, h: 0, move: { k: 'circle', at: [-22, 30, -62], r: 9, time: -5.6 } },

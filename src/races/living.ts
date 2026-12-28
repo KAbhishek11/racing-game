@@ -73,7 +73,7 @@ export function layout(): Layout {
       { id: 'train', r: 3.4, h: 9, move: { k: 'circle', at: [RAIL.x, .9, RAIL.z], r: RAIL.r, time: 7 } },
       { id: 'wagon', r: 3.2, h: 6.6, phase: -.125, move: { k: 'circle', at: [RAIL.x, .9, RAIL.z], r: RAIL.r, time: 7 } },
       { id: 'wagon', r: 3.2, h: 6.6, phase: -.25, move: { k: 'circle', at: [RAIL.x, .9, RAIL.z], r: RAIL.r, time: 7 } },
-      { id: 'balloon', r: 6.4, h: 22, tip: [0, -BALLOON.string - 22, 0], move: { k: 'swing', at: [BALLOON.x, 107, BALLOON.z], angle: .24, time: 5.2, axis: 'x' } },
+      { id: 'balloon', r: 6.4, h: 22, tip: [0, -BALLOON.string - 22, 0], move: { k: 'swing', at: [BALLOON.x, 107, BALLOON.z], angle: .24, time: 7.7, axis: 'x' } },
     ], winds: [
       { min: [FAN.x - 27, 34, FAN.z - 27], max: [FAN.x + 27, 76, FAN.z + 27], push: [0, -8, 0] },
       { min: [92, 34, -6], max: [130, 84, 60], push: [-7, -2, 0], time: 5 },

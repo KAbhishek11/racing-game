@@ -7,16 +7,48 @@
   <title>House Rush</title>
   <link rel="preload" as="image" href="/logo.webp" type="image/webp" fetchpriority="high" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 24 12 4h18L20 28H2z' fill='%23ffd21f' stroke='%2317101f' stroke-width='3'/></svg>" />
+  <style>
+    /* The very first thing to be seen, before any script or stylesheet is here. The rest of the opening is in src/ui/opening.css. */
+    html, body { height: 100%; margin: 0; background: #120a14; overflow: hidden; overscroll-behavior: none; }
+    .opening { --w: min(50vw, 76vh); --top: 6vh; --mid: calc(48vh - var(--top) - var(--w) * .273); position: fixed; inset: 0; overflow: hidden; }
+    .opening .wordmark { position: absolute; left: calc(50% - var(--w) / 2); top: var(--top); display: block; width: var(--w); height: auto; }
+    /* while it loads the name waits in the middle, a little smaller */
+    .opening[data-step="load"] .wordmark { transform: translateY(var(--mid)) scale(.8); }
+    .o-go { visibility: hidden; }
+    /* On a phone or tablet the game plays in this frame, see the script below. Held upright, the frame lies on its side with its top at the right edge. */
+    #sideways { position: fixed; left: 0; top: 0; width: 100%; height: 100%; border: 0; } #sideways ~ * { display: none; }
+    @media (orientation: portrait) { #sideways { left: 100%; width: 100vh; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0; } }
+    #edges { position: fixed; visibility: hidden; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+    @media (max-aspect-ratio: 85/100) { .opening { --w: min(84vw, 44vh); --top: 8vh; } }
+  </style>
 </head>
 <body>
+  <script>
+    // Phones and tablets always play sideways, also when their own rotation is locked: the whole game goes in a frame that is turned while the screen is upright.
+    // Inside the frame the page is simply a wide screen, so nothing else in the game has to know, and the browser turns every touch along with it.
+    (function () {
+      var me = null; try { me = window.frameElement; } catch (e) { /* somebody else's page */ }
+      if (me && me.id === 'sideways') { parent.fitEdges(); return; }
+      if (!matchMedia('(pointer: coarse)').matches && !/[?&]touch\b/.test(location.search)) return;
+      var edges = document.createElement('div'), f = document.createElement('iframe'); edges.id = 'edges'; f.id = 'sideways'; f.title = 'House Rush'; f.allow = 'autoplay; fullscreen; gamepad';
+      // The notch and the home bar, as seen from inside the frame.
+      window.fitEdges = function () {
+        var c = getComputedStyle(edges), up = matchMedia('(orientation: portrait)').matches, root = f.contentDocument && f.contentDocument.documentElement; if (!root) return; root.toggleAttribute('data-turned', up);
+        var from = up ? { left: 'Top', top: 'Right', right: 'Bottom', bottom: 'Left' } : { left: 'Left', top: 'Top', right: 'Right', bottom: 'Bottom' };
+        for (var side in from) root.style.setProperty('--safe-' + side, c['padding' + from[side]]);
+      };
+      addEventListener('resize', window.fitEdges); f.addEventListener('load', function () { window.fitEdges(); f.contentWindow.focus(); });
+      f.src = location.pathname + (location.search ? location.search + '&' : '?') + 'sideways'; document.body.append(edges, f);
+    })();
+  </script>
   <canvas id="game"></canvas>
-  <div id="ui"></div>
+  <div id="ui"><div class="opening" data-step="load"><img class="wordmark" src="/logo.webp" width="1100" height="601" alt="House Rush" draggable="false"></div></div>
   <div id="touch" hidden>
     <div id="stick"><i></i></div>
     <div class="tbw boost"><i class="arc"></i><button id="t-boost" class="tb"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M13 .5 20 9.500v7L15.500 23h-7L4 16.500V10l3-3.500 2 3.500zM12.500 11 9 16.200l1.600 3.300h3L15 16.200z"/></svg>Boost</button></div>
     <div class="tbw drift"><i></i><i></i><i></i><button id="t-drift" class="tb">Drift</button></div>
     <div class="tbw brake"><button id="t-brake" class="tb"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7.500 1h9L23 7.500v9L16.500 23h-9L1 16.500v-9zM5 10v4h14v-4z"/></svg>Brake</button></div>
   </div>
-  <script type="module" src="/src/main.ts"></script>
+  <script type="module" src="/src/start.ts"></script>
 </body>
 </html>

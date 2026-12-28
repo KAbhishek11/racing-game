@@ -55,15 +55,15 @@ export function layout(): Layout {
   return { id: 'balcony', sun: [1, .62, .36], windows: [{ wall: X + 34, y0: -20, y1: 420, z0: -420, z1: 420 }],
     world: { kind: 'paper', path, laps: 3, colliders: c, gates, bounds: { x: X, y: 190, z: Z },
       movers: [
-        towel('towel_a', LINES[0], -114, 5, 0), towel('towel_b', LINES[0], -66, 5.6, .2), towel('towel_c', LINES[1], -96, 5.3, .5), towel('towel_d', LINES[1], -39, 4.8, .7),
-        { id: 'chime', r: 2.6, h: 13, tip: [0, -19, 0], move: { k: 'swing', at: [-120, 110, -16], angle: .16, time: 3.4, axis: 'x' } },
+        towel('towel_a', LINES[0], -114, 4.9, 0), towel('towel_b', LINES[0], -66, 5.1, .2), towel('towel_c', LINES[1], -96, 5, .5), towel('towel_d', LINES[1], -39, 4.8, .7),
+        { id: 'chime', r: 2.6, h: 13, tip: [0, -19, 0], move: { k: 'swing', at: [-120, 110, -16], angle: .16, time: 4.1, axis: 'x' } },
         { id: 'spinner', r: 0, h: 0, move: { k: 'spin', at: [6, 13, 126], time: 2.2 } },
       ],
       winds: [
-        { min: [GRILL.x - 20, 20, GRILL.z - 24], max: [GRILL.x + 20, 120, GRILL.z + 34], push: [0, 4, 0] }, // hot air off the barbecue
-        { min: [EDGE, 4, 36], max: [28, 64, 96], push: [0, 11, 0] }, // sea wind turned up by the wall
-        { min: [TUB.x - 24, 30, TUB.z - 34], max: [TUB.x + 46, 96, TUB.z + 24], push: [0, 10, 0] }, // steam off the tub
-        { min: [-90, 70, 28], max: [EDGE - 4, 100, 76], push: [0, 3, 0] }, // sun-warmed tiles
+        { min: [GRILL.x - 20, 20, GRILL.z - 24], max: [GRILL.x + 20, 120, GRILL.z + 34], push: [0, 12, 0] }, // hot air off the barbecue
+        { min: [EDGE - 6, 4, 36], max: [28, 96, 96], push: [0, 13, 0] }, // sea wind turned up by the wall
+        { min: [TUB.x - 8, 30, TUB.z - 34], max: [TUB.x + 46, 96, TUB.z + 24], push: [0, 14, 0] }, // steam off the tub
+        { min: [-90, 70, 28], max: [EDGE - 4, 100, 76], push: [0, 6, 0] }, // sun-warmed tiles
         { min: [35, 8, 77], max: [162, 90, 131], push: [-3, 0, 0], time: 7 }, // gusts along the sea rail
         { min: [-184, 40, -70], max: [-98, 112, 23], push: [-2, 0, 0], time: 5 }, // and under the awning, towards the house
       ] } };

@@ -18,16 +18,17 @@ const KEY = 'coach', AUTO = new URLSearchParams(location.search).has('auto');
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 21.500-8-8L4.600 10 9 14.300 19.600 3.500 23 7z"/></svg>';
 const RING = '<svg class="hoop" viewBox="0 0 44 44" aria-hidden="true"><ellipse class="a" cx="22" cy="22" rx="17" ry="19"/><ellipse class="b" cx="22" cy="22" rx="17" ry="19"/><path d="M22 14.500c1 0 1.600 1.200 1.600 2.500v2.200l8.400 4v2.300l-8.400-1.700v3.400l2.400 1.700v1.500l-4-.9-4 .9v-1.500l2.400-1.700v-3.400L12 25.500v-2.300l8.400-4V17c0-1.300.6-2.500 1.600-2.500z"/></svg>';
 const FLAME = '<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M13 .5 20 9.500v7L15.500 23h-7L4 16.500V10l3-3.500 2 3.500zM12.500 11 9 16.200l1.600 3.300h3L15 16.200z"/></svg>';
+const LAND = '<svg class="land" viewBox="0 0 44 44" aria-hidden="true"><path class="r" d="M4 40 15 8h14l11 32z"/><path class="s" d="M20.500 12h3l.4 5h-3.800zM19.700 21h4.600l.5 7h-5.600zM18.800 32h6.400l.4 6h-7.200z"/><path class="w" d="m22 34-9-10h5.500V8h7v16H31z"/></svg>';
 const ring = new Vector3();
 /** The on-screen control a prompt sits beside when thumbs are driving. */
-const AT: Partial<Record<Lesson, string>> = { steer: '#stick i', fly: '#stick i', climb: '#stick i', stall: '#stick i', drift: '#t-drift', line: '#stick i', bend: '#stick i', turn: '#t-drift', boost: '#t-boost', gust: '#t-boost', brake: '#t-brake' };
+const AT: Partial<Record<Lesson, string>> = { steer: '#stick i', fly: '#stick i', climb: '#stick i', stall: '#stick i', drift: '#t-drift', line: '#stick i', bend: '#stick i', turn: '#t-drift', boost: '#t-boost', gust: '#t-boost', brake: '#t-brake', lift: '#stick i', hover: '#t-brake', land: '#stick i' };
 type Box = { x: number; y: number; w: number; h: number };
 
 /** Shows how to drive, at the moment each control is useful, and stops once the player has the hang of it. What to teach is decided in lessons.ts; this looks at the player and draws. */
 export class Coach {
-  private lessons: Lessons; private box?: HTMLElement; private halo?: HTMLElement; private shown?: Prompt; private keys: SVGElement[] = []; private seen = new Map<string, string>(); private plane: boolean; private off: () => void;
-  constructor(kind: Kind, private root: HTMLElement, private turns: Corner[]) {
-    this.plane = flies(kind); this.lessons = this.remember(kind);
+  private lessons: Lessons; private box?: HTMLElement; private halo?: HTMLElement; private shown?: Prompt; private keys: SVGElement[] = []; private seen = new Map<string, string>(); private plane: boolean; private copter: boolean; private off: () => void;
+  constructor(private kind: Kind, private root: HTMLElement, private turns: Corner[]) {
+    this.plane = flies(kind); this.copter = kind === 'copter'; this.lessons = this.remember(kind);
     // "Show hints again" empties the memory, also in the middle of a race.
     const heard = onSettings(() => { if (store.get(KEY) === '{}') { this.clear(true); this.lessons = this.remember(kind); } });
     const again = () => { if (this.shown && !this.shown.good) this.draw(this.shown); }; const stop = onDevice(again); addEventListener('resize', again); this.off = () => { stop(); heard(); removeEventListener('resize', again); };
@@ -39,14 +40,14 @@ export class Coach {
 
   /** count: seconds left on the start countdown, 0 once racing. */
   tick(dt: number, p: Player, count: number, time: number) {
-    const s = this.look(p, count, time), n = this.lessons.tick(dt, s), show = settings.hints ? n : undefined;
+    const s = this.look(dt, p, count, time), n = this.lessons.tick(dt, s), show = settings.hints ? n : undefined;
     if (show !== this.shown) { if (show) this.draw(show, s.rise); else this.clear(); }
     if (show && this.box) this.follow(show, s, p);
   }
   dispose() { this.off(); this.clear(true); }
 
   /** What the lessons need to know about this frame. */
-  private look(p: Player, count: number, time: number): Sight {
+  private look(dt: number, p: Player, count: number, time: number): Sight {
     const path = p.world.path, at = path.wrap(p.progress), gates = p.world.gates, car = 'stage' in p ? p : undefined, fly = 'nextGate' in p ? p : undefined; let here: Corner | undefined, next: Corner | undefined, dist = Infinity;
     for (const c of this.turns) { if (path.wrap(at - c.from) < c.to - c.from) here = c; else { const d = path.wrap(c.from - at); if (d < dist) { dist = d; next = c; } } }
     const hand = readControls(this.plane), g = fly && gates.length ? gates[fly.nextGate % gates.length] : undefined;
@@ -54,9 +55,13 @@ export class Coach {
     return {
       count: Math.max(0, count), time, finish: p.finish > 0, ask: { steer: ask.steer, pitch: ask.pitch, drift: ask.drift, boost: ask.boost, brake: ask.brake, reset: acted('reset') }, v: p.v, steer: p.steerView, drifting: p.drifting, stage: car?.stage ?? 0, boost: p.boost, boosting: p.boosting,
       offRoad: !!car?.offRoad, wrongWay: p.wrongWay, progress: p.progress, ghost: p.ghost, wide: !!car && !!here && p.v > 20 && p.lateral * here.dir < 0 && Math.abs(p.lateral) > path.widthAt(p.progress) - .95, here, next, dist,
-      gate: fly?.nextGate ?? 0, missed: fly?.missed ?? 0, ring: g && fly ? g.s + Math.floor(fly.nextGate / gates.length) * path.length - p.progress : Infinity, rise: g ? g.pos.y - p.pos.y : 0, ...this.side(fly, time), droop: fly?.droop ?? 0, thumbs: touch,
+      gate: fly?.nextGate ?? 0, missed: fly?.missed ?? 0, ring: g && fly ? g.s + Math.floor(fly.nextGate / gates.length) * path.length - p.progress : Infinity, rise: g ? g.pos.y - p.pos.y : 0, ...this.side(fly, time), droop: fly?.droop ?? 0, jump: car && this.kind === 'bike' ? this.gap(p, at) : Infinity, air: car?.airborne ? this.air += dt : this.air = 0, thumbs: touch,
     };
   }
+
+  private air = 0;
+  /** Seconds until the road ahead breaks off. */
+  private gap(p: Player, at: number) { const path = p.world.path, v = Math.max(10, p.v); for (let d = 0; d < v * 2; d += 2) if (path.gap[path.index(at + d)]) return d / v; return Infinity; }
 
   /** Which side of the nose the next ring is on, and whether the plane is heading through it. */
   private side(p: PlayerPlane | undefined, time: number) {
@@ -73,9 +78,9 @@ export class Coach {
     const way: Action = rise < 0 ? 'down' : 'up';
     const body: Record<Lesson, () => string> = {
       steer: () => part(key('steer', 'tap'), 'Steer'), fly: () => part(key('steer', 'tap'), 'Steer') + part(key('climb', 'tap'), 'Climb and dive'),
-      climb: () => part(key(way, 'hold'), way === 'up' ? 'Climb to the ring' : 'Dive to the ring'), stall: () => part(key('down', 'hold'), 'Dive to speed up'),
+      climb: () => part(key(way, 'hold'), way === 'up' ? 'Climb to the ring' : this.copter ? 'Sink to the ring' : 'Dive to the ring'), stall: () => part(key('down', 'hold'), 'Dive to speed up'),
       drift: () => part(both('drift'), `<span class="say-start">Hold to drift</span><span class="say-hold">Keep holding</span><span class="say-go">Let go to boost!</span><span class="say-early">Hold it longer</span><span class="charge"><i></i><i></i><i></i>${FLAME}</span>`), line: () => part(key(side, 'tap'), 'Tap to line up'), bend: () => part(key(side, 'hold'), 'Hold to turn'), turn: () => part(both('drift'), 'Turn tighter'),
-      boost: () => part(key('boost', 'hold'), 'Boost!'), gust: () => part(key('boost', 'tap'), 'Boost!'), brake: () => part(key('brake', 'hold'), 'Slow down'), rings: () => part(RING, 'Fly through the rings'), reset: () => part(key('reset', 'tap'), 'Back on track'),
+      boost: () => part(key('boost', 'hold'), 'Boost!'), gust: () => part(key('boost', 'tap'), 'Boost!'), brake: () => part(key('brake', 'hold'), 'Slow down'), lift: () => part(key('steer', 'tap'), 'Steer') + part(key('climb', 'tap'), 'Up and down'), hover: () => part(key('brake', 'hold'), 'Hold to hover'), land: () => part(LAND, 'Land straight for a boost'), rings: () => part(RING, 'Fly through the rings'), reset: () => part(key('reset', 'tap'), 'Back on track'),
     };
     const box = this.box = document.createElement('div'); box.className = `coach is-${n.id}`; box.dataset.step = n.step; box.setAttribute('role', 'status'); box.innerHTML = `<i class="tail"></i><i class="plate"></i>${body[n.id]()}<i class="tick only">${CHECK}</i>`;
     this.root.append(box); this.root.dataset.coach = n.id; this.keys = [...box.querySelectorAll<SVGElement>('.k')]; this.seen.clear();
@@ -122,7 +127,7 @@ export class Coach {
     }
     this.put('live', String(any), () => box.classList.toggle('live', any));
     this.put('step', n.step, v => { box.dataset.step = v; });
-    if (n.id === 'fly') this.put('parts', `${n.parts.steer}${n.parts.climb}`, () => [n.parts.steer, n.parts.climb].forEach((on, i) => box.querySelectorAll('.part')[i]?.classList.toggle('done', on)));
+    if (n.id === 'fly' || n.id === 'lift') this.put('parts', `${n.parts.steer}${n.parts.climb}`, () => [n.parts.steer, n.parts.climb].forEach((on, i) => box.querySelectorAll('.part')[i]?.classList.toggle('done', on)));
     if (n.id === 'drift' && 'stage' in p) { const f = p.drifting ? p.stage + p.stageFill : 0; this.put('charge', f.toFixed(2), () => box.querySelectorAll<HTMLElement>('.charge i').forEach((e, i) => e.style.setProperty('--f', Math.min(1, Math.max(0, f - i)).toFixed(2)))); }
     this.put('good', String(n.good), v => { if (v !== 'true') return; box.classList.add('good'); this.halo?.remove(); play.pick(); });
   }

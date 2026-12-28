@@ -5,6 +5,7 @@
 .coach .part { display: flex; align-items: center; gap: 14px; transition: opacity .2s; } .coach .part + .part { padding-left: 24px; border-left: 2px solid #fffdf533; }
 .coach .art { position: relative; display: flex; align-items: center; gap: 7px; } .coach .plus { font: inherit; opacity: .8; }
 .coach p { display: grid; gap: 7px; }
+.coach .land { width: 2.300em; height: 2.300em; } .land .r { fill: #6d6480; } .land .s { fill: var(--white); } .land .w { fill: var(--yellow); stroke: #17101f; stroke-width: 2; paint-order: stroke; animation: coach-land 1.2s infinite; } @keyframes coach-land { 0% { translate: 0 -9px; opacity: 0; } 25% { opacity: 1; } 55%, 85% { translate: 0; opacity: 1; } 100% { translate: 0; opacity: 0; } }
 .coach .hoop { width: 2.300em; height: 2.300em; overflow: visible; } .hoop ellipse { fill: none; stroke-width: 6; } .hoop .a { stroke: #58f0ff; } .hoop .b { stroke: var(--white); stroke-dasharray: 9.500 9.500; } .hoop path { fill: var(--yellow); transform-origin: 22px 24px; animation: coach-through 1.6s infinite; }
 @keyframes coach-through { 0% { transform: translateY(17px) scale(1.5); opacity: 0; } 30% { opacity: 1; } 75% { transform: translateY(-3px) scale(.62); opacity: 1; } 90%, 100% { transform: translateY(-5px) scale(.4); opacity: 0; } }
 
@@ -27,7 +28,7 @@
 .tick { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; } .tick svg { height: 1.900em; width: 1.900em; overflow: visible; fill: #4be36f; }
 .tick.only { inset: auto auto auto 0; left: -12px; top: -14px; } .coach .part .tick { font-size: 24px; }
 .coach .part.done .tick, .coach.good .part:only-of-type .tick, .coach.good.by .tick.only { opacity: 1; animation: coach-stamp .24s var(--in) both; }
-.coach .part.done .glyph, .coach.good .part .glyph, .coach.good .plus, .coach.good .hoop { opacity: .4; } .coach.good { animation: coach-good .3s var(--out) both; } .coach .part.done p { color: #7ff09b; } .coach.good p { color: #7ff09b; }
+.coach .part.done .glyph, .coach.good .part .glyph, .coach.good .plus, .coach.good .hoop, .coach.good .land { opacity: .4; } .coach.good { animation: coach-good .3s var(--out) both; } .coach .part.done p { color: #7ff09b; } .coach.good p { color: #7ff09b; }
 .coach.good .k-top, .coach.good .k-dish, .coach.good .k-disc, .coach .done .k-top, .coach .done .k-dish { animation: none !important; }
 @keyframes coach-stamp { from { transform: scale(2.6) rotate(-14deg); opacity: 0; } to { transform: none; } }
 @keyframes coach-good { 35% { transform: scale(1.07); } }
@@ -43,7 +44,9 @@
 /* the HUD's own word for this waits its turn */
 .hud[data-coach="reset"] .say { opacity: 0 !important; visibility: hidden !important; } .hud[data-coach="reset"] .needed > .glyph { visibility: visible; }
 @media (max-width: 1100px) { .hud > .coach:not(.by) { font-size: 18px; padding: 10px 20px 11px 16px; gap: 18px; } .coach .part + .part { padding-left: 18px; } }
-@media (max-width: 480px) { .hud > .coach:not(.by) { font-size: 17px; padding: 9px 16px 11px 13px; } .hud > .coach:is(.is-drift, .is-turn, .is-fly):not(.by) .part { flex-direction: column; align-items: flex-start; gap: 9px; } .hud > .coach:not(.by) .part + .part { padding-left: 14px; } .hud > .coach.is-fly:not(.by) { gap: 14px; } }
+/* the wide hint for flying would run under the boost key */
+@media (max-width: 1100px) { .hud > .coach:is(.is-fly, .is-lift):not(.by) { bottom: 72px; } }
+@media (max-width: 480px) { .hud > .coach:not(.by) { font-size: 17px; padding: 9px 16px 11px 13px; } .hud > .coach:is(.is-drift, .is-turn, .is-fly, .is-lift):not(.by) .part { flex-direction: column; align-items: flex-start; gap: 9px; } .hud > .coach:not(.by) .part + .part { padding-left: 14px; } .hud > .coach:is(.is-fly, .is-lift):not(.by) { gap: 14px; } }
 /* two short rows over the stick, clear of the middle where the ring is */
-.hud > .coach.is-fly.by { display: grid; gap: 7px; } .hud > .coach.is-fly.by .part + .part { padding: 0; border: 0; }
-@media (prefers-reduced-motion: reduce) { .hud > .coach, .coach .tick, .hoop path, .coach .flame, .coach .charge i::after { animation: none !important; } .coach[data-step="start"]:not(.live) .charge i:not(:first-child)::after { display: none; } .hud > .coach.out { opacity: 0; } .coach-halo { animation: none; } }
+.hud > .coach:is(.is-fly, .is-lift).by { display: grid; gap: 7px; } .hud > .coach:is(.is-fly, .is-lift).by .part + .part { padding: 0; border: 0; }
+@media (prefers-reduced-motion: reduce) { .hud > .coach, .coach .tick, .hoop path, .land .w, .coach .flame, .coach .charge i::after { animation: none !important; } .coach[data-step="start"]:not(.live) .charge i:not(:first-child)::after { display: none; } .hud > .coach.out { opacity: 0; } .coach-halo { animation: none; } }

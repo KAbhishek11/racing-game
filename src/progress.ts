@@ -4,6 +4,7 @@
  * In a house: a top-3 finish wins that room's cup. A room opens when every room that leads to it (`after`) has been won.
  * Cups: 3 gold for first, 2 silver for second, 1 bronze for third. Only the best finish counts, so replaying can only add.
  * Between houses: win the final of a house, and the next one opens. (Stars are something else: they are spent on vehicles, see purse.ts.)
+ * A room that leads nowhere is an extra: a house can be left without it, and the next one opens all the same.
  * Anything already raced stays open, whatever the rules say, so no old save ever loses a room.
  */
 import { RACES, RaceInfo } from './races';
@@ -48,10 +49,14 @@ export const raceOpen = (i: number) => !raceNeeds(i).length;
 /** shut, open, done (every room won) or gold (every cup gold). */
 export const houseState = (h: number) => !houseOpen(h) ? 'shut' : racesIn(h).every(i => cup(i) === 3) ? 'gold' : racesIn(h).every(won) ? 'done' : 'open';
 
-/** The race to offer next: the first open one not yet won, or else the one with the best cup still to win. */
+/** Nothing opens with its cup. */
+const extra = (i: number) => finalOf(RACES[i].house) !== i && !RACES.some(r => r.after?.includes(RACES[i].id));
+/** The one to win next among these, if any is open and not won. An extra room is offered until it has been tried; after that it waits behind the way forward, so nobody is sent back to it for ever. */
+export const toWin = (l: number[]) => { const left = l.filter(i => raceOpen(i) && !won(i)); return left.find(i => !extra(i) || !place(RACES[i])) ?? left[0] as number | undefined; };
+/** The race to offer next: one still to be won, or else the one with the best cup still to win. */
 export function nextRace(): number {
   const free = RACES.map((_, i) => i).filter(raceOpen);
-  return free.find(i => !won(i)) ?? free.reduce((a, b) => cup(b) < cup(a) ? b : a, free[0]);
+  return toWin(free) ?? free.reduce((a, b) => cup(b) < cup(a) ? b : a, free[0]);
 }
 export const played = () => RACES.some(r => place(r));
 

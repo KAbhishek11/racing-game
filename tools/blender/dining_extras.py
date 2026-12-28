@@ -108,6 +108,7 @@ def baguette(rd, i0, i1):
         for s in ss:
             edge = step(.86, 1, abs(s)); hole = max(0, small(u * 1.3, s * 9) - .55); h = top + .55 * edge - .16 * hole * (1 - edge); row.append(at(u, h, s * W(u))); col.append(mix(mix('#f7e6bf', '#e3c78f', .45 * hole + .25 * abs(big(u, s * 5))), '#c98f45', edge ** 2 * .9))
         rows.append(row)
+    tops = rows[0], rows[-1]
     k = len(ss); f = [(i * k + j, i * k + j + 1, i * k + k + j + 1, i * k + k + j) for i in range(len(us) - 1) for j in range(k - 1)]; g = Geo([p for q in rows for p in q], f); n = np.cross(g.v[1] - g.v[0], g.v[k + 1] - g.v[0]); g = g if n[1] > 0 else Geo(g.v, [x[::-1] for x in f]); P('peel', g, np.array(col), 1.6)
     # Crust round the underside: golden, darker along the ridges, dusted with flour
     an = np.linspace(0, PI, 17); rows, col = [], []
@@ -118,8 +119,9 @@ def baguette(rd, i0, i1):
             ridge = .5 + .5 * math.sin(u * .55 + w * 2.2 + big(u, w)); col.append(mix(mix('#d79a4c', '#9a5a22', ridge * .8 * s + .15), '#f3e3c2', .55 * max(0, small(u, w * 3) - .1) * s))
         rows.append(row)
     k = len(an); f = [(i * k + j, i * k + j + 1, i * k + k + j + 1, i * k + k + j) for i in range(len(us) - 1) for j in range(k - 1)]; g = Geo([p for q in rows for p in q], f); mid = g.f[(len(us) // 2) * (k - 1) + k // 2]; q = g.v[list(mid)]; n = np.cross(q[1] - q[0], q[2] - q[0]); g = g if n[1] < 0 else Geo(g.v, [x[::-1] for x in f]); P('peel', g, np.array(col), 1.1)
-    for e, u in ((0, 0), (1, ln)):  # cut ends
-        ring = [at(u, top + .55 - math.sin(w) ** .8 * 3.15 if 0 < w < PI else top + .55, math.cos(w) * W(u) * (1 + .03 * math.sin(w))) for w in an]; c = Geo(ring, [tuple(range(k))]); n = np.cross(c.v[5] - c.v[0], c.v[9] - c.v[0]) @ ax; P('peel', c if (n > 0) == bool(e) else Geo(ring, [tuple(range(k))[::-1]]), '#f0dcb0', .7)
+    for e, u in ((0, 0), (1, ln)):  # cut ends, level with the crumb: no ledge across the road
+        c = [at(u, top + .55 - (1 - x * x) ** .4 * 3.15, x * W(u) * (1 + .03 * math.sqrt(1 - x * x))) for x in ss]; k = len(ss); f = [(j, j + 1, k + j + 1, k + j) for j in range(k - 1)]
+        g = Geo([*tops[e], *c], f); q = g.v[list(f[k // 2])]; n = np.cross(q[1] - q[0], q[2] - q[0]) @ ax; P('peel', g if (n > 0) == bool(e) else Geo(g.v, [x[::-1] for x in f]), '#f0dcb0', .7)
     for _ in range(26):  # crumbs that fell on the table below and lie on the crust rim
         u, s = r.uniform(0, ln), r.uniform(-7, 7); p = at(u, 0, s); q = r.uniform(.08, .22)
         if min(np.hypot(rd.P[i][0] - p[0], rd.P[i][2] - p[2]) - rd.W[i] for i in range(rd.n) if rd.P[i][1] < 4) > .9: P('peel', lathe([(q, 0), (q * .8, q * .8), (0, q)], 5).at(p[0], 0, p[2], ry=q * 40), '#d9a860', .3)

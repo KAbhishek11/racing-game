@@ -11,7 +11,7 @@ FLOOR, CEIL, WX, EX, NZ, SZ, IY = -92, 152, -262, 206, -160, 232, -15
 PANO = (20, 26, -30)
 VIEWS = [((-22, 3.2 - 15, 54), (-60, 1 - 15, 54), 64), ((-70, 3.2 - 15, 22), (-20, .5 - 15, 22), 64), ((20, -8, -10), (-40, 1, -11), 64), ((-58, 4.9, -20), (-58, 1, -70), 64), ((-88, 3.2, -101), (-122, .5, -112), 64), ((-92, 3.2, -133), (-30, .5, -124), 64),
          ((-40, 3.4, -126), (20, 1.5, -115), 64), ((44, 3.2, -114.5), (90, .8, -109), 64), ((122, 3.2, -112), (165, .5, -96), 64), ((170, 3.4, -90), (170, 0, -40), 64), ((178, 3.6, 18), (172, 1.5, 48), 64), ((156, 5.4, 54.6), (90, 0, 54), 64), ((60, -6, 54), (0, -14, 54), 64),
-         ((170, 4.2, -56), (171, 0, 0), 64), ((-30, 128, 20), (20, 0, -44), 84), ((205 - 14, 40, 128), (20, -10, -80), 66), ((-60, 30, 40), (170, -4, -50), 60), ((-46, 5 - 15, 22), (-26, -15, 23), 60), ((56, 6, -111), (82, 0, -109), 64)]
+         ((170, 4.2, -56), (171, 0, 0), 64), ((-30, 128, 20), (20, 0, -44), 84), ((205 - 14, 40, 128), (20, -10, -80), 66), ((-60, 30, 40), (170, -4, -50), 60), ((-46, 5 - 15, 22), (-26, -15, 23), 60), ((56, 6, -111), (82, 0, -109), 64), ((112, 14, 118), (94, -14, 54), 60), ((40, -60, 150), (92, -40, 54), 60)]
 MATS = {'marble': ('marble', 110, .16, 0, .15), 'water': (None, 30, .05, 0, 0), 'glass': (None, 30, .05, 0, 0), 'tile': (None, 30, .14, 0, 0), 'chrome': (None, 30, .1, 1, 0), 'lino': (None, 30, .32, 0, 0), 'steel': ('tin', 34, .26, .9, .14), 'brushed': (None, 30, .34, 1, 0)}
 ART = {'art_flourbag': '#c9a878', 'art_calendar': '#e8dfca', 'art_jam': '#e9dcc0'}
 SUN, SKY = {'color': [1, .82, .58], 'strength': 21.0}, {'radiance': 6.0}
@@ -283,6 +283,23 @@ def on_island(L, rd, rng):
     P('gloss', lathe([(0, 0), (2.6, 0), (3, .5), (2.9, 1.7), (2.6, 2.1), (1.9, 4.2), (.8, 5), (0, 5.1)], 24).at(4, IY, 5), '#f3c21c'); P('satin', lathe([(3.02, 1.6), (3.02, 1.9)], 24).at(4, IY, 5), '#22242b', .4)
 
 
+def landing(rng):
+    """What the ramp after the jump stands on, PROP in kitchen.ts: a stool like the other two, a stock pot upside down on it, two cookery books on top."""
+    x, z, seat = 93, 54, FLOOR + 61.4; P = lambda m, g, t='#ffffff', w=.9, r=0: geo.add('props', m, g.at(0, 0, 0, ry=r).at(x, 0, z), t, w)
+    P('oak', lathe([(0, 0), (15, 0), (16.5, 1.4), (16, 3.4), (12, 2.8), (0, 2.6)], 40).at(0, FLOOR + 58), '#e3c297')
+    for a in range(4): t = PI / 4 + a * PI / 2; P('satin', tube([(math.cos(t) * 17, FLOOR, math.sin(t) * 17), (math.cos(t) * 10, FLOOR + 58.4, math.sin(t) * 10)], [1.4, 1.8], 10), NAVY, .6)
+    P('metal', tube([(math.cos(t) * 14.6, FLOOR + 20, math.sin(t) * 14.6) for t in np.linspace(0, 2 * PI, 33)[:-1]], .8, 7, True), BRASS, .4)
+    # Enamel pot: the rim below, the scorched bottom on top
+    pot = lathe([(12, .3), (12.5, 0), (13.1, .2), (13.1, .7), (12.5, 1)] + [(12.5, 1.2), (12.5, 16)] + soft([(12.4, 16.9), (11.8, 17.7), (11, 18)], 2) + [(10.2, 18), (10, 17.8), (0, 17.8)], 48)
+    P('gloss', pot.at(0, seat), grad(pot, lambda a, y, b: lin('#23303a') if y < 1.05 else lin('#8d8577') if y > 17.6 and math.hypot(a, b) < 11.5 else lin('#c9573f')), 1.1)
+    for s in (0, PI): P('gloss', tube(soft([(12.3, 5.2, -4.4), (14.4, 5, -4), (15.6, 4.8, -2), (15.6, 4.8, 2), (14.4, 5, 4), (12.3, 5.2, 4.4)], 2), .75, 8).at(0, seat), '#23303a', .4, s - .9)
+    y = seat + 18
+    for w, h, d, r, c in ((24.4, 2.5, 17.4, .05, '#3f6f5c'), (23.4, 1.9, 16.8, -.07, '#e6d3a4')):
+        P('card', box(w - .9, h - .5, d - .9, .05, 1).at(-.2, y + .25), '#f3ead6', .8, r)
+        for k in (0, h - .3): P('fabric', box(w, .3, d, .1, 1).at(0, y + k), c, .9, r)
+        P('fabric', box(w, h, .5, .22, 2).at(0, y, d / 2 - .1), c, .8, r); P('satin', box(w * .5, h * .4, .06, 0).at(0, y + h * .3, d / 2 + .17), '#f1e6cc' if c[1] == '3' else '#8c2f22', .5, r); y += h
+
+
 # ---------------------------------------------------------------- the room
 def shell(L, rng):
     R = lambda m, g, t='#ffffff', w=.8: geo.add('room', m, g, t, w); S = {'n': (0, 0, NZ, 0), 's': (0, 0, SZ, PI), 'w': (WX, 0, 0, PI / 2), 'e': (EX, 0, 0, -PI / 2)}
@@ -374,4 +391,4 @@ def tyres(L, rd):
 
 def build(L):
     rng = np.random.default_rng(41); rd = Road(L)
-    track(L, rd, '#2b95dc'); track_props(L, rd, rng); spills(L, rd, rng); springs(L, rd); tyres(L, rd); worktops(rng); course(L, rd, rng); on_stone(L, rd, rng); on_island(L, rd, rng); cupboards(rng); shell(L, rng); movers()
+    track(L, rd, '#2b95dc'); track_props(L, rd, rng); spills(L, rd, rng); springs(L, rd); tyres(L, rd); worktops(rng); course(L, rd, rng); on_stone(L, rd, rng); on_island(L, rd, rng); landing(rng); cupboards(rng); shell(L, rng); movers()

@@ -3,16 +3,21 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { addArt, artwork } from './art';
+import { BREEZE, FRAGMENT, VERTEX, drafts, flicker, loosen, outside, steam, wind } from './breeze';
+import { Works } from './launch';
 import type { Layout, Window } from './layout';
 import { Mover, World, moverPose } from './racers';
 import { RACES, loadLayout } from './races';
+import { flies } from './specs';
 
 export interface Room {
   id: string; group: THREE.Group; /** Everything in it that stands still. */ solid: THREE.Mesh[]; world: World; /** Second leg, if there is one. */ next?: World;
+  /** Launchers, jump lips and spring pads of its roads, see launch.ts. */ works: Works[];
   /** Direction towards the sun, and its irradiance. */ sun: THREE.Vector3; sunColor: THREE.Color; windows: Window[];
   env: THREE.Texture; exposure: number;
   /** Average brightness of the room, in the same units as the light maps. */ level: number;
   /** t: seconds, for things that only glow. clock: race time, for everything that moves. */ tick(t: number, clock: number): void;
+  /** The wind in it, see breeze.ts. t: seconds, k: from 0, where all is exactly as modelled, to 1. */ air(t: number, k: number): void;
   /** Frees GPU memory. Everything uploads again if the room is used later. */ release(): void;
 }
 interface Finish { surf?: string; rough?: number; metal?: number; normal?: number }
@@ -35,8 +40,9 @@ const surface = (name: string, srgb: boolean) => surfaces.get(name) ?? surfaces.
 function baked(m: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>, detail: boolean, scuffed: boolean) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX.head}`).replace('#include <begin_vertex>', `#include <begin_vertex>${VERTEX.body}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSun; uniform float uLevel;')
+      .replace('#include <common>', `#include <common>\nuniform vec3 uSun; uniform float uLevel; ${FRAGMENT.head}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         ${detail ? `{ vec3 W = vec3(.3, .5, .2); float a = dot(textureLod(map, vMapUv, 9.).rgb, W);
           float d = dot(texture2D(map, vMapUv * 7.3 + .37).rgb, W) / max(a, .01);
@@ -54,6 +60,7 @@ function baked(m: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>,
           #endif
           bakedE -= min(bakedE * .94, sunE) * sunlit * (1. - shade);
           bakedE /= 1. + max(0., dot(bakedE, vec3(.333)) / uLevel - 1.4) * .34; // like eyes adapting: sun patches keep their colour and texture
+          ${FRAGMENT.dapple}
           bakedE *= max(.35, 1. + dot(geometryNormal - nonPerturbedNormal, L) * 1.1);
           IncidentLight sun; sun.color = uSun * sunlit * shade; sun.direction = L; sun.visible = true; ReflectedLight sunOut = ReflectedLight(vec3(0.), vec3(0.), vec3(0.), vec3(0.));
           RE_Direct(sun, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, sunOut); reflectedLight.directSpecular = min(sunOut.directSpecular * .22, vec3(uLevel * .9));
@@ -97,13 +104,13 @@ async function build(i: number, renderer: THREE.WebGLRenderer, lite: boolean, pr
   const level = Math.max(1e-3, sum / wt);
   hdr.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer), target = pm.fromEquirectangular(hdr); pm.dispose(); hdr.dispose();
 
-  const sunColor = new THREE.Color(...meta.sun.color).multiplyScalar(meta.sun.strength), uniforms = { uSun: { value: sunColor }, uLevel: { value: level * Math.PI } };
-  const pad = pads(level), made = new Map<string, THREE.Material>();
-  const material = (name: string, page: string): THREE.Material => {
-    const key = page + '/' + name, old = made.get(key); if (old) return old;
+  const sunColor = new THREE.Color(...meta.sun.color).multiplyScalar(meta.sun.strength), sun = new THREE.Vector3(...meta.sun.dir).normalize(), breeze = BREEZE[layout.id] ?? {}, air = wind(breeze, sun), uniforms = { uSun: { value: sunColor }, uLevel: { value: level * Math.PI }, ...air };
+  const pad = pads(level), made = new Map<string, THREE.Material>(), lamps: { m: THREE.MeshStandardMaterial; full: number }[] = [];
+  const material = (name: string, page: string, moves = false): THREE.Material => {
+    const key = page + '/' + name + (moves ? '~' : ''), old = made.get(key); if (old) return old;
     const f = meta.materials[name] ?? {}, art = name.startsWith('art_') ? artwork(name) : undefined, lm = light[page]; let m: THREE.Material;
     if (name === 'pad') m = pad;
-    else if (name === 'sky') m = new THREE.MeshBasicMaterial({ map: artwork('sky_' + layout.id) ?? artwork('sky'), color: new THREE.Color().setScalar(level * 5), fog: false });
+    else if (name === 'sky') { const s = m = new THREE.MeshBasicMaterial({ map: artwork('sky_' + layout.id) ?? artwork('sky'), color: new THREE.Color().setScalar(level * 5), fog: false }); if (breeze.sky) outside(s, breeze.sky, air); }
     else {
       const map = art ?? (f.surf ? surf.get(f.surf) : undefined), normalMap = f.surf ? surf.get(f.surf + '_n') : undefined, scuff = SCUFFED.has(name) ? surf.get('scuff') : undefined, n = f.normal ?? 1;
       const s = new THREE.MeshStandardMaterial({ vertexColors: true, map: map ?? null, normalMap: normalMap ?? null, normalScale: new THREE.Vector2(n, -n), roughness: f.rough ?? .6, metalness: f.metal ?? 0, side: DOUBLE.has(name) ? THREE.DoubleSide : THREE.FrontSide });
@@ -112,27 +119,38 @@ async function build(i: number, renderer: THREE.WebGLRenderer, lite: boolean, pr
       const lit = name.startsWith('art_neon') ? 5 : name.startsWith('art_tv') ? 1.6 : 0; if (lit && art) { s.emissive.set('#ffffff'); s.emissiveMap = art; s.emissiveIntensity = level * lit; s.color.set('#111'); } // screens and neon
       if (name === 'linen') { s.emissive.set('#fff3e0'); if (map) s.emissiveMap = map; s.emissiveIntensity = level * .7; }
       if (name === 'dash') { s.polygonOffset = true; s.polygonOffsetFactor = -1; s.color.setScalar(1.35); }
-      if (lm) { s.lightMap = lm; s.lightMapIntensity = Math.PI * meta.pages[page].scale; baked(s, uniforms, GRAINED.has(name) && !lite, !!scuff); }
+      if (lm) { s.lightMap = lm; s.lightMapIntensity = Math.PI * meta.pages[page].scale; baked(s, uniforms, GRAINED.has(name) && !lite, !!scuff); if (moves) s.defines = { ...s.defines, AIR: '' }; }
+      if (name === 'glow' || lit && art) lamps.push({ m: s, full: s.emissiveIntensity });
       m = s;
     }
     m.name = name; made.set(key, m); return m;
   };
   const group = gltf.scene, meshes: THREE.Mesh[] = [], nodes = new Map<string, THREE.Object3D>();
   // A page exported with several materials arrives as a group of meshes under the page's node.
-  for (const node of group.children) { const page = node.name.replace(/[._]\d+$/, ''); nodes.set(page, node); node.traverse(o => { const mesh = o as THREE.Mesh; if (!mesh.isMesh) return; meshes.push(mesh); const name = (mesh.material as THREE.Material).name.replace(/\.\d+$/, ''); mesh.material = material(name, page); if (!mesh.geometry.attributes.color && (mesh.material as THREE.MeshStandardMaterial).vertexColors) mesh.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(mesh.geometry.attributes.position.count * 3).fill(1), 3)); mesh.receiveShadow = !!light[page]; if (name === 'sky') mesh.receiveShadow = false; }); }
+  for (const node of group.children) { const page = node.name.replace(/[._]\d+$/, ''); nodes.set(page, node); node.traverse(o => { const mesh = o as THREE.Mesh; if (!mesh.isMesh) return; meshes.push(mesh); mesh.userData.page = page; const name = (mesh.material as THREE.Material).name.replace(/\.\d+$/, ''); mesh.material = material(name, page); if (!mesh.geometry.attributes.color && (mesh.material as THREE.MeshStandardMaterial).vertexColors) mesh.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(mesh.geometry.attributes.position.count * 3).fill(1), 3)); mesh.receiveShadow = !!light[page]; if (name === 'sky') mesh.receiveShadow = false; }); }
   // Moving things are modelled round their own origin and placed by the race clock.
-  const movers = [...new Set([...layout.world.movers, ...layout.next?.movers ?? []])], moving: { o: THREE.Object3D; m: Mover }[] = [], loose = new Set<THREE.Object3D>();
+  const movers = [...new Set([...layout.world.movers, ...layout.next?.movers ?? []])], moving: { o: THREE.Object3D; m: Mover }[] = [], loose = new Set<THREE.Object3D>(), patches: { s: THREE.Mesh; o: THREE.Object3D; ball: number; y: number }[] = []; let under: THREE.Material | undefined;
   for (const m of movers) {
     const src = nodes.get(m.id); if (!src) { console.warn('No model for', m.id); continue; } let o: THREE.Object3D = src;
     if (loose.has(src)) { o = src.clone(); group.add(o); } loose.add(o); o.traverse(x => { const q = x as THREE.Mesh; if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; loose.add(q); } }); moving.push({ o, m });
+    if (m.floor === undefined && !(m.move.k === 'slide' && m.move.by === 'roll')) continue;
+    const size = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()), ball = m.move.k === 'slide' && m.move.by === 'roll' ? m.move.ball ?? m.r : 0;
+    under ??= contactShadow(); const s = new THREE.Mesh(new THREE.PlaneGeometry(ball ? ball * 2.3 : size.x * 1.25, ball ? ball * 2.3 : size.z * 1.25).rotateX(-Math.PI / 2), under); group.add(s); patches.push({ s, o, ball, y: m.floor ?? 0 });
   }
-  group.updateMatrixWorld(true); for (const m of meshes) if (!loose.has(m)) m.matrixAutoUpdate = false;
+  /** Keeps the dark patch under whatever stands, drives or rolls on the ground, level and right where it touches. */
+  const lay = () => { for (const { s, o, ball, y } of patches) { FWD.set(0, 0, -1).applyQuaternion(o.quaternion); s.rotation.y = ball ? 0 : Math.atan2(-FWD.x, -FWD.z); s.position.copy(o.position); if (ball) s.position.add(FWD.set(0, ball, 0).applyQuaternion(o.quaternion)).y -= ball; else s.position.y = y; s.position.y += ball ? .07 : .03; } };
+  group.updateMatrixWorld(true); for (const [page, node] of nodes) for (const m of meshes.filter(m => !loose.has(m) && (m === node || m.parent === node))) { const name = (m.material as THREE.Material).name, o = loosen(breeze, `${page}/${name}`, m, () => material(name, page, true)); if (o) { o.userData.page = page; meshes.push(o); } }
+  const mug = breeze.steam && steam(breeze.steam, level, air); if (mug) group.add(mug);
+  const paper = [layout.world, layout.next].find(w => w?.kind === 'paper'), dusty = paper && drafts(paper.winds, level); if (dusty) group.add(dusty.mesh); // dust in the warm air that lifts paper planes
+  const still = () => meshes.filter(m => !loose.has(m) && (m.material as THREE.Material).name !== 'sky'), works = [layout.world, layout.next].filter(w => w && !flies(w.kind)).map(w => new Works(w!, still(), material)); for (const w of works) group.add(w.group);
+  for (const m of meshes) if (!loose.has(m)) m.matrixAutoUpdate = false;
   const owned = [...Object.values(light), ...[...surf.values()].filter(Boolean) as THREE.Texture[]];
   progress(1);
   return {
-    id: layout.id, group, solid: meshes.filter(m => !loose.has(m) && (m.material as THREE.Material).name !== 'sky'), world: layout.world, next: layout.next, sun: new THREE.Vector3(...meta.sun.dir).normalize(), sunColor, windows: meta.windows ?? layout.windows, env: target.texture, level, exposure: meta.exposure ?? .93 / Math.sqrt(level),
-    tick(t, clock) { pad.uniforms.t.value = t; for (const { o, m } of moving) moverPose(m, clock, o.position, o.quaternion); },
-    release() { for (const m of meshes) m.geometry.dispose(); for (const t of owned) t.dispose(); },
+    id: layout.id, group, solid: [...still(), ...works.flatMap(w => w.solid)], works, world: layout.world, next: layout.next, sun, sunColor, windows: meta.windows ?? layout.windows, env: target.texture, level, exposure: meta.exposure ?? .93 / Math.sqrt(level),
+    tick(t, clock) { pad.uniforms.t.value = t; dusty?.tick(clock); for (const { o, m } of moving) moverPose(m, clock, o.position, o.quaternion); lay(); },
+    air(t, k) { air.uAir.value.set(t, k); if (mug) mug.visible = k > 0; if (dusty) dusty.mesh.visible = !k; lamps.forEach(({ m, full }, i) => { m.emissiveIntensity = full * (1 + .05 * k * flicker(t, i)); }); },
+    release() { dusty?.mesh.geometry.dispose(); for (const { s } of patches) s.geometry.dispose(); under?.dispose(); for (const w of works) w.release(); for (const m of meshes) m.geometry.dispose(); for (const t of owned) t.dispose(); },
   };
 }
 
@@ -186,7 +204,7 @@ export class Dust {
   tick(t: number, eye: THREE.Vector3, height: number) { const u = this.m.uniforms; u.t.value = t; u.eye.value.copy(eye); u.px.value = height; }
 }
 
-let patch: THREE.Texture | undefined;
+const FWD = new THREE.Vector3(); let patch: THREE.Texture | undefined;
 /** Soft patch of darkness where a vehicle meets the surface. */
 export function contactShadow() {
   if (!patch) {

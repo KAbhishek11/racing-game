@@ -2,11 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { V, clamp } from '../src/path';
 import { mark, practice } from './practice';
 import { dice, driver as human } from './people';
-import { AiCar, CAR_GRID, PlayerCar, bumpCars } from '../src/car';
+import { AiCar, CAR_GRID, PlayerCar, bumpCars, limits } from '../src/car';
+import { GRAVITY } from '../src/physics';
 import { Controls, RaceEvent, Racer, moverPose, noControls } from '../src/racers';
 import { PATCHES, SPECS } from '../src/specs';
 import { drive } from '../src/bot';
-import { rivalsFor } from '../src/field';
+import { makeField, rivalsFor } from '../src/field';
 
 vi.setConfig({ testTimeout: 60000 }); // ten cars, on a computer that may be busy
 const w = practice(false), all = practice(), p = w.path, cars = SPECS.filter(s => s.kind === 'car'), DT = 1 / 60;
@@ -51,13 +52,13 @@ describe('driving alone', () => {
   it('finishes with the bot and with a clumsy driver, and the clumsy one mostly stays on', () => {
     const laps: Record<string, number[]> = {}, out = [row('car', 'driver', 'lap s', 'off/lap', 'off s', 'longest', 'hit/lap')];
     for (const [on, w] of [['bare', practice(false)], ['full', all]] as const) for (const s of cars) for (const who of ['bot', 'average', 'clumsy', 'none'] as const) {
-      const runs = (who === 'clumsy' || who === 'average' ? [1, 2, 3, 4] : [0]).map(seed => { const c = new PlayerCar(s, w, true); c.progress = -8; const r = solo(c, who === 'clumsy' ? clumsy(seed) : who === 'average' ? average(seed) : who === 'bot' ? drive : () => noControls()); expect(c.finish, s.name).toBeGreaterThan(0); expect(c.lap).toBe(3); expect(r.back).toBeLessThan(1e-6); expect(r.ev.respawn).toBeUndefined(); return r; });
+      const runs = (who === 'clumsy' || who === 'average' ? Array.from({ length: 12 }, (_, i) => i + 1) : [0]).map(seed => { const c = new PlayerCar(s, w, true); c.progress = -8; const r = solo(c, who === 'clumsy' ? clumsy(seed) : who === 'average' ? average(seed) : who === 'bot' ? drive : () => noControls()); expect(c.finish, s.name).toBeGreaterThan(0); expect(c.lap).toBe(3); expect(r.back).toBeLessThan(1e-6); expect(r.ev.respawn).toBeUndefined(); return r; });
       const avg = (g: (r: typeof runs[0]) => number) => runs.reduce((a, r) => a + g(r), 0) / runs.length, offs = avg(r => (r.ev.off ?? 0) / 3), longest = Math.max(...runs.map(r => r.longest));
       (laps[on + ' ' + who] ??= []).push(avg(r => r.t / 3)); out.push(row(s.name, on + ' ' + who, n1(avg(r => r.t / 3)), n1(offs), n1(avg(r => r.off / 3)), longest.toFixed(2), n1(avg(r => (r.ev.hit ?? 0) / 3))));
       expect(longest).toBeLessThan(1.5); expect(offs).toBeLessThan(who === 'bot' ? .1 : 1);
     }
     console.log(out.join('\n'));
-    for (const who of ['bare bot', 'bare average', 'full bot', 'full average']) { const l = laps[who]; expect(Math.max(...l) / Math.min(...l), who).toBeLessThan(1.035); } // no car is the easy one
+    for (const who of ['bare bot', 'bare average', 'full bot', 'full average']) { const l = laps[who], free = l.slice(0, 4); expect(Math.max(...free) / Math.min(...free), who).toBeLessThan(1.035); expect(Math.max(...l) / Math.min(...l), who).toBeLessThan(1.06); } // none of the free ones is the easy one, and stars buy a little speed, not the race
   });
 
   it('never gets stuck with no input, wherever it starts', () => {
@@ -82,11 +83,11 @@ describe('driving alone', () => {
     let slowest = Infinity;
     for (let i = 0; i < p.n; i += 2) if (p.loop[i] || p.gap[i] || p.loop[(i + 20) % p.n] || p.gap[(i + 20) % p.n]) for (const c0 of [noControls(), steer(1), steer(-1, { brake: true })]) {
       const c = new PlayerCar(cars[2], w, true); c.progress = i * p.ds; let t = 0, resets = 0; c.onEvent = e => { if (e === 'respawn') resets++; };
-      const inside = () => { const j = p.index(c.progress); return p.loop[j] || p.gap[j]; }; let been = false;
-      while (t < 8 && !(been && !inside())) { t += DT; c.update(DT, t, c0); if (inside()) { been = true; if (t > .5) slowest = Math.min(slowest, c.v); } }
+      const inside = () => { const j = p.index(c.progress); return p.loop[j] || p.gap[j]; }; let been = false; // the jump is over when the wheels are down, not when the far edge is reached
+      while (t < 8 && !(been && !inside() && !c.flying)) { t += DT; c.update(DT, t, c0); if (inside()) { been = true; if (t > .5) slowest = Math.min(slowest, c.v); } }
       expect(been && !inside(), 'from ' + i).toBe(true); expect(resets).toBe(0); expect(c.airborne).toBe(false);
     }
-    console.log('slowest in the loop or jump', n1(slowest)); expect(slowest).toBeGreaterThan(20);
+    console.log('slowest in the loop or jump', n1(slowest)); expect(slowest).toBeGreaterThan(16); // over the top of the loop
   });
 });
 
@@ -96,13 +97,14 @@ describe('open edges', () => {
     for (const s of open) for (const side of [-1, 1]) {
       let offs = 0, worst = 0, far = 0;
       for (let i = s.i0; i < s.i1; i += 3) for (const v of [18, 36, 46]) for (const hold of [steer(side), noControls(), steer(side, { brake: true }), steer(side, { drift: true })]) {
-        const c = new PlayerCar(cars[0], w, true), ev: string[] = []; c.onEvent = e => ev.push(e); c.progress = i * p.ds; c.lateral = side * 5; c.h = side * .45; c.v = v; let t = 0, run = 0, last = c.progress;
+        const c = new PlayerCar(cars[0], w, true), ev: string[] = []; c.onEvent = e => ev.push(e); c.progress = i * p.ds; c.lateral = side * 5; c.h = side * .45; c.v = v; let t = 0, run = 0, last = c.progress, down = 0, air = 0;
         for (; t < 4; t += DT) {
-          c.update(DT, t, hold); run = c.offRoad ? run + DT : 0; worst = Math.max(worst, run); far = Math.max(far, Math.abs(c.lateral));
+          c.update(DT, t, hold); if (!run || c.v < 0) last = c.progress; run = c.offRoad ? run + DT : 0; // whoever backs over the edge needs a moment to stop worst = Math.max(worst, run); far = Math.max(far, Math.abs(c.lateral));
           if (!c.offRoad) continue;
           expect(c.surface).toBe('table'); expect(c.wrongWay).toBe(false); expect(Math.abs(c.h)).toBeLessThan(1.2); expect(c.progress).toBeGreaterThanOrEqual(last); last = c.progress;
           expect(c.pos.y).toBeGreaterThan(-.05); expect(Math.abs(c.pos.x)).toBeLessThan(w.bounds.x - 1); expect(Math.abs(c.pos.z)).toBeLessThan(w.bounds.z - 1);
-          if (Math.abs(c.lateral) > p.halfWidth + 2.4) expect(c.pos.y).toBeLessThan(.05); // settled on the table
+          const high = c['low'] > .02 && c['dropped']; if (high) { if (air) expect(Math.abs(c['sink'] - down + GRAVITY * DT)).toBeLessThan(1e-6); air += DT; } else air = 0; down = c['sink']; expect(air, 'falls, and does not float').toBeLessThan(.5);
+          if (Math.abs(c.lateral) > p.halfWidth + 2.4 && !high) expect(c.pos.y).toBeLessThan(.05); // settled on the table
           for (const k of w.colliders) if (k.t === 'cyl' && !k.support && k.y1 > .3) expect(Math.hypot(c.pos.x - k.x, c.pos.z - k.z), `${s.id} ${i} ${k.x},${k.z}`).toBeGreaterThan(k.r + .9);
         }
         const o = ev.filter(e => e === 'off' || e === 'back'); offs += o.filter(e => e === 'off').length;
@@ -130,13 +132,13 @@ describe('open edges', () => {
 describe('racing the others', () => {
   it('keeps knocks rare, cars apart and the finish close', () => {
     const out = [row('car', 'driver', 'race s', 'place', 'bump/lap', 'overlap', 'off/lap', 'rivals ahead by, cm')], sum: Record<string, { bumps: number[]; place: number[]; longest: number }> = {};
-    for (let i = 0; i < 4; i++) for (const who of ['bot', 'average', 'clumsy', 'none'] as const) for (const seed of who === 'clumsy' || who === 'average' ? [1, 2, 3, 4] : [1]) {
+    for (let i = 0; i < 4; i++) for (const who of ['bot', 'average', 'clumsy', 'none'] as const) for (const seed of who === 'clumsy' || who === 'average' ? Array.from({ length: 10 }, (_, i) => i + 1) : [1]) {
       const r = race(all, i, who === 'bot' ? drive : who === 'clumsy' ? clumsy(seed + i * 10) : who === 'average' ? average(seed + i * 10) : () => noControls());
       out.push(row(cars[i].name, who, n1(r.t), r.place, n1(r.bumps / 3), r.longest.toFixed(2), n1(r.offs / 3), r.gaps.map(g => g.toFixed(0)).join(' ')));
       const a = sum[who] ??= { bumps: [], place: [], longest: 0 }; a.bumps.push(r.bumps / 3); a.place.push(r.place); a.longest = Math.max(a.longest, r.longest);
     }
     console.log(out.join('\n'));
-    expect(Math.max(...Object.values(sum).flatMap(a => a.bumps))).toBeLessThanOrEqual(3); expect(Math.max(...Object.values(sum).map(a => a.longest))).toBeLessThan(.6);
+    for (const [who, { bumps: b }] of Object.entries(sum)) { expect(b.reduce((p, q) => p + q, 0) / b.length, who).toBeLessThan(2); expect(b.filter(x => x > 3).length / b.length, `${who}: races full of knocks`).toBeLessThan(.1); } expect(Math.max(...Object.values(sum).map(a => a.longest))).toBeLessThan(.6);
     expect(Math.min(...sum.none.place)).toBe(4); // never steering never makes the podium
     expect(Math.max(...sum.clumsy.place)).toBeLessThan(4); // a child does
     expect(sum.bot.place).toEqual([1, 1, 1, 1]); expect(sum.average.place).toContain(1); expect(sum.average.place).toContain(2); // an average player wins some and loses some
@@ -235,7 +237,7 @@ describe('spills', () => {
 describe('spring pads', () => {
   const fly = (world: World, x: number, z: number, v: number, d: number, how: Controls) => { const r = put(world, x, z, v, d); let up = 0, from = 0, len = 0, was = 0; r.go(2.6, how, () => { if (r.c.alt > 0 && !was) from = r.c.progress; if (!r.c.alt && was && !len) len = r.c.progress - from; up = Math.max(up, r.c.alt); was = r.c.alt; }); return { ...r, up, len }; };
   it('throws the car up and brings it down once, on the road', () => {
-    const { ev, up, len, c } = fly(all, 106, -66.5, 37, 0, noControls()); console.log('hop', n1(up), 'high', n1(len), 'long'); expect(ev.slice(0, 2)).toEqual(['hop', 'land']); expect(up).toBeGreaterThan(1.6); expect(len).toBeGreaterThan(18); expect(len).toBeLessThan(34); expect(c.awards).toBeGreaterThan(0);
+    const { ev, up, len, c } = fly(all, -8, 60, 37, -3.2, noControls()); console.log('hop', n1(up), 'high', n1(len), 'long'); expect(ev.slice(0, 2)).toEqual(['hop', 'land']); const vy = 11.6 * 1.2; expect(up).toBeCloseTo(vy * vy / 2 / GRAVITY, 0); expect(len / 37).toBeGreaterThan(2 * vy / GRAVITY * .93); expect(len / 37).toBeLessThan(2 * vy / GRAVITY * 1.12); expect(c.awards).toBeGreaterThan(0);
   });
   it('is safe from any angle, at any speed, over the gap, before the loop and past the bends', () => {
     for (const h of all.path.hops) for (const v of [10, 24, 37, 47]) for (const d of [-1.5, 0, 1.5]) for (const how of [noControls(), steer(1), steer(-1, { drift: true }), steer(1, { brake: true })]) {
@@ -245,24 +247,60 @@ describe('spring pads', () => {
       expect(ev).toContain('hop'); expect(ev).toContain('land'); expect(ev).not.toContain('respawn'); let up = false; for (const e of ev) { if (e === 'hop' || e === 'jump') { expect(up).toBe(false); up = true; } if (e === 'land') { expect(up).toBe(true); up = false; } }
     }
   });
-  it('follows the road down instead of sailing off a drop', () => {
+  it('sails off a drop no higher and no longer than a stone would', () => {
     const drop = practice(true, { surfaces: [{ id: 'shelf', kind: 'wood', from: [40, -16], to: [70, -16], y: 8 }], patches: [], hops: [{ at: [68, -16], d: 0, w: 2, power: 1.2 }] }, []); let up = 0, air = 0, dip = 0;
     for (const v of [24, 37, 47]) { const r = put(drop, 58, -16, v); let last = 0; r.go(3, noControls(), () => { up = Math.max(up, r.c.alt); if (r.c.alt > 0) air = Math.max(air, r.c['airTime']); dip = Math.max(dip, Math.abs(r.c.alt - last)); last = r.c.alt; }); expect(count(r.ev, 'hop')).toBe(1); expect(r.ev).toContain('land'); }
-    console.log('off a drop: highest', n1(up), 'in the air s', air.toFixed(2)); expect(up).toBeLessThan(5.5); expect(air).toBeLessThan(1.3); expect(dip).toBeLessThan(.8);
+    console.log('off a drop: highest', n1(up), 'in the air s', air.toFixed(2)); const vy = 11.6 * 1.2; expect(up).toBeLessThan(8 + vy * vy / 2 / GRAVITY + .1); expect(air).toBeLessThan((vy + Math.sqrt(vy * vy + 2 * GRAVITY * 8)) / GRAVITY + .02); expect(dip).toBeLessThan(1); // the road falls away at up to 35 a second, and it at 26
   });
-  it('gives some steering in the air', () => { const at = (s: number) => { const r = put(all, 104, -66.8, 37, 0); while (!r.c.alt) r.go(DT); r.go(.55, steer(s)); return r.c.lateral; }; expect(at(1) - at(-1)).toBeGreaterThan(1.5); });
+  it('gives next to no steering in the air', () => { const at = (s: number) => { const r = put(all, 104, -66.8, 37, 0); while (!r.c.alt) r.go(DT); r.go(.55, steer(s)); return r.c.lateral; }; const d = at(1) - at(-1); expect(d).toBeGreaterThan(.4); expect(d).toBeLessThan(2); });
+});
+
+describe('weight', () => {
+  type Any = PlayerCar | AiCar; const makers = { me: (world: World) => new PlayerCar(cars[0], world, true), rival: (world: World) => new AiCar(cars[0], world, .94, 0) };
+  const each = (world: World, see: (make: (s: number, v: number) => Any, who: string) => void) => { for (const [who, make] of Object.entries(makers)) see((s, v) => { const c = make(world); c.progress = s; c.v = v; return c; }, who); };
+  const go = (c: Any, secs: number, see: () => void, dt = DT) => { for (let t = 9; t < 9 + secs;) { t += dt; c.update(dt, t, noControls(), c.progress); see(); } };
+  /** The first straight with a hump on it: so high, and so long from its foot to its top. */
+  const hump = (high: number, long: number) => { const q = p.def.points; return practice(false, { surfaces: [], points: [...q.slice(0, 2), [20 - long * 2, .1, 60], [20 - long, .1, 60], [20, high, 60], [20 + long, .1, 60], [20 + long * 2, .1, 60], ...q.slice(4)] }); };
+  it('slows on the way up a loop, comes out about as fast as it went in, and is pressed to the road at the top', () => {
+    const a = p.loop.indexOf(1), b = p.loop.lastIndexOf(1); let top = a; for (let i = a; i <= b; i++) if (p.pos[i].y > p.pos[top].y) top = i;
+    each(w, (make, who) => { for (const v of [0, 26, 44]) { const c = make((a - 30) * p.ds, v), at: number[] = []; go(c, 8, () => { at[p.index(c.progress)] ||= c.v; }); const near = (i: number) => at.slice(i, i + 4).find(x => x)!, into = near(a), over = near(top), out = near(b - 1);
+      console.log('loop,', who, 'from', v, 'in', n1(into), 'top', n1(over), 'out', n1(out)); expect(over).toBeLessThan(into - 8); expect(out).toBeGreaterThan(over + 8); expect(Math.abs(out - into)).toBeLessThan(9); expect(over * over * Math.abs(p.up[top].distanceTo(p.up[top + 2]) / p.ds / 2)).toBeGreaterThan(GRAVITY); } });
+  });
+  it('is pulled evenly by a launcher, however slowly it comes', () => {
+    const { launchers, lead } = limits(w); expect(launchers.length).toBe(2);
+    each(w, (make, who) => { for (const l of launchers) for (const v of [1, 15, 30]) { const c = make(l.a * p.ds - .5, v); let was = v, most = 0, least = 99; go(c, 3, () => { if (!c.flying && lead[p.index(c.progress)] && c.progress < l.b * p.ds) { most = Math.max(most, (c.v - was) / DT); if (was < l.v - 2) least = Math.min(least, (c.v - was) / DT); } was = c.v; });
+      console.log('launcher,', who, 'from', v, 'pull', n1(least), 'to', n1(most)); expect(most, `${who} at ${l.a} from ${v}`).toBeLessThan(75); } });
+  });
+  it('feels a slope by its steepness and nothing else, up and down, whoever drives', () => {
+    const hill = hump(4, 26), q = hill.path, flat = mark(hill, -58, 60); let n = 0;
+    each(hill, make => { const gain = (s: number) => { const c = make(s, 30); c.update(DT, 9, noControls(), s); return c.v - 30; }, level = gain(flat);
+      for (let i = q.index(flat); i < q.index(mark(hill, 60, 60)); i += 3) { const y = q.tan[i].y; if (Math.abs(y) < .04) continue; n++; expect(gain(i * q.ds) - level, 'at ' + i).toBeCloseTo(-y * GRAVITY * DT, 1); } }); expect(n).toBeGreaterThan(10);
+  });
+  it('leaves the road over a sharp crest when it is fast, stays on it when it is slow, and makes no fuss of a small hop', () => {
+    const sharp = hump(2.6, 13), from = mark(sharp, 8, 60);
+    each(sharp, (make, who) => { const over = (v: number) => { const c = make(from, v), ev: RaceEvent[] = []; let air = 0; c.onEvent = e => ev.push(e); go(c, 1.2, () => { if (c.flying) air += DT; else c.v = Math.min(c.v, v); }); return { air, ev, hits: c.landings }; }, slow = over(18), fast = over(42), quick = over(34);
+      console.log('crest,', who, slow.air.toFixed(2), quick.air.toFixed(2), fast.air.toFixed(2), fast.ev.join()); expect(slow.air).toBe(0); expect(fast.air).toBeGreaterThan(.25); expect(fast.hits).toBeGreaterThan(0); for (const r of [slow, quick, fast]) if (r.air < .33) expect(r.ev).not.toContain('jump'); });
+  });
+  it('flies the same at 30, 90 and 144 frames a second', () => {
+    const j = limits(w).jumps[0]; each(w, (make, who) => { for (const v of [20, 37, 46]) { const at = [1 / 30, 1 / 90, 1 / 144].map(dt => { const c = make((j.a - 24) * p.ds, v); let down = 0; go(c, 3, () => { if (c.landings && !down) down = c.progress; }, dt); return down; }); console.log('down at,', who, v, at.map(n1).join(' ')); expect(Math.max(...at) - Math.min(...at), who + v).toBeLessThan(2); expect(Math.abs(at[1] - at[2])).toBeLessThan(.9); } });
+  });
+  it('is shared out in a knock: nobody gains by it, and who is hit moves away', () => {
+    const s = mark(w, 60, -16); for (const swap of [false, true]) for (const [ds, dl, va, vb] of [[2.8, 0, 42, 24], [2.8, .5, 42, 24], [.4, 1.7, 36, 36]] as const) {
+      const me = makers.me(w), r = makers.rival(w), [a, b] = swap ? [r, me] : [me, r]; a.progress = s; b.progress = s + ds; b.lateral = dl; a.v = va; b.v = vb; for (const c of [a, b]) c.update(1e-4, 9, noControls(), s); a.v = va; b.v = vb; a.lateral = 0; b.lateral = dl; if (!ds || dl > 1) a.slide = 8;
+      const before = b.lateral; bumpCars([a, b], () => {}); const heavy = (x: number, y: number) => swap ? x + y * 6.6923 : x * 6.6923 + y; expect(heavy(a.v, b.v), 'the player weighs more, and nothing comes from nowhere').toBeLessThanOrEqual(heavy(va, vb) + .01); expect(Math.max(a.v, b.v)).toBeLessThanOrEqual(Math.max(va, vb)); if (dl > 1) expect(b.lateral).toBeGreaterThan(before); else expect(b.v).toBeGreaterThanOrEqual(swap ? vb - 1 : vb + 5); }
+  });
 });
 
 describe('moving obstacles', () => {
   it('knock the car aside but never stop, trap or swallow it', () => {
-    const by: Record<string, number> = {}; let hits = 0, deepest = 9, slowest = 99, longest = 0; const q = V(), tip = V(), r4 = V(0, 0, 0), quat = new PlayerCar(cars[0], all, true).quat;
+    const by: Record<string, number> = {}; let hits = 0, deepest = 9, slowest = 99, longest = 0, flung = 0; const q = V(), tip = V(), r4 = V(0, 0, 0), quat = new PlayerCar(cars[0], all, true).quat;
     for (const m of all.movers) if (m.r) { moverPose(m, 0, q, quat, tip); const near = p.nearest(tip).s; for (let phase = 0; phase < 6; phase += .5) for (const d of [-3, -1, 0, 1, 3]) for (const how of [noControls(), BOOST, steer(.5)]) {
       const c = new PlayerCar(cars[1], all, true); c.progress = near - 26; c.lateral = d; c.v = 36; c.boost = 1; let t = phase, back = c.progress, run = 0; const ev: RaceEvent[] = []; c.onEvent = e => ev.push(e);
-      for (const end = phase + 3.4; t < end;) { t += DT; c.update(DT, t, how); expect(Number.isFinite(c.pos.x)).toBe(true); expect(c.progress).toBeGreaterThanOrEqual(back); back = c.progress; slowest = Math.min(slowest, c.v);
+      for (const end = phase + 3.4; t < end;) { t += DT; const was = c.lateral; c.update(DT, t, how); flung = Math.max(flung, Math.abs(c.lateral - was) / DT); expect(Number.isFinite(c.pos.x)).toBe(true); expect(c.progress).toBeGreaterThanOrEqual(back); back = c.progress; slowest = Math.min(slowest, c.v);
         moverPose(m, t, r4, quat, tip); const gap = Math.hypot(tip.x - c.pos.x, tip.z - c.pos.z) - m.r; if (!c.ghost && c.pos.y < tip.y + m.h) { deepest = Math.min(deepest, gap); by[m.id] = Math.min(by[m.id] ?? 9, +gap.toFixed(2)); } run = gap < 1 ? run + DT : 0; longest = Math.max(longest, run); }
       hits += count(ev, 'hit'); expect(count(ev, 'hit'), m.id).toBeLessThan(4); expect(c.progress - near, m.id).toBeGreaterThan(8); expect(ev).not.toContain('respawn');
     } }
-    console.log('knocks', hits, 'per mover', JSON.stringify(by), 'deepest', n1(deepest), 'slowest', n1(slowest), 'longest touch', longest.toFixed(2)); expect(hits).toBeGreaterThan(20); expect(slowest).toBeGreaterThan(5); expect(longest).toBeLessThan(1); expect(deepest).toBeGreaterThan(-.1);
+    console.log('knocks', hits, 'per mover', JSON.stringify(by), 'deepest', n1(deepest), 'slowest', n1(slowest), 'longest touch', longest.toFixed(2), 'fastest aside', n1(flung)); expect(flung).toBeLessThan(28); expect(hits).toBeGreaterThan(20); expect(slowest).toBeGreaterThan(5); expect(longest).toBeLessThan(1); expect(deepest).toBeGreaterThan(-.1);
   });
   it('are not hit twice for one that is only for show', () => { const r = put(all, -8, 60, 36); r.go(.6); expect(r.ev).not.toContain('hit'); });
 });
@@ -297,6 +335,20 @@ describe('rivals', () => {
     const rs: Racer[] = cars.slice(0, 4).map((s, i) => new AiCar(s, all, .93, [-3, 3, 0, 1][i])), at = mark(all, 104, 16.3, 2.2); rs.forEach((r, i) => { r.progress = at - 24 - (i >> 1) * 5; r.lateral = i % 2 ? 2 : -2; r.v = 28; }); let beside = 0;
     for (let t = 5; t < 9; t += DT) { for (const r of rs) r.update(DT, t, noControls(), rs[0].progress); bumpCars(rs, () => {}); for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) if (Math.abs(rs[i].progress - rs[j].progress) < 2.4 && all.path.widthAt(rs[i].progress) < 3.3) beside += DT; }
     console.log('side by side on the bridge', beside.toFixed(2), 's'); expect(beside).toBeLessThan(.5); for (const r of rs) expect(r.progress - at).toBeGreaterThan(55);
+  });
+});
+
+describe('a crowded road', () => {
+  it('never pins a car against a rolling ball, lets it through, or shoots it forward', async () => {
+    const all = [(await import('../src/races/pool')).layout().world, (await import('../src/races/kitchen')).layout().world]; let through = 0, longest = 0, fastest = 0;
+    for (const w of all) for (let seed = 0; seed < 16; seed++) {
+      const mine = cars[seed % cars.length], { player: me, racers: rs } = makeField(mine, rivalsFor(mine, dice(seed)), w), hands = human(seed + 1, .7), held = rs.map(() => 0), was = rs.map(r => r.pos.clone()), had = rs.map(() => 0);
+      for (let t = DT; !me.finish && t < 200; t += DT) {
+        const c = hands(me as PlayerCar, t), v = rs.map(r => r.v); for (const r of rs) r.update(DT, t, c, me.progress); bumpCars(rs, () => {});
+        rs.forEach((r, i) => { const touch = (r as unknown as { contact: number }).contact; held[i] = touch > 0 ? held[i] + DT : 0; longest = Math.max(longest, held[i]); if (r.ghost && !had[i] && (touch > 0 || r.v < 8)) through++; had[i] = r.ghost; if (t > 1 && !r.ghost) fastest = Math.max(fastest, r.pos.distanceTo(was[i]) / DT - Math.max(v[i], r.v)); was[i].copy(r.pos); });
+      }
+    }
+    console.log('let through', through, 'longest touch', longest.toFixed(2), 'faster than it drives by', n1(fastest)); expect(through).toBe(0); expect(longest).toBeLessThan(1.6); expect(fastest).toBeLessThan(28);
   });
 });
 

@@ -18,13 +18,14 @@ export interface SurfaceDef {
   /** Start and end in racing direction: x, z. */ from: At; to: At;
   /** Height of the driving surface; the road is dead level across the whole object. */ y: number;
   /** Force the edges: true for rails, false for open. Left out, anything low over solid ground is open. */ rail?: boolean;
+  /** Follows the heights of the path instead of lying level, for planks and folded sheets; y then only says about where. */ slope?: boolean;
 }
 export interface SurfaceSpan extends SurfaceDef { /** First and last sample on the object; may wrap past the end of the lap. */ i0: number; i1: number }
 
 /** A flat top cars can roll on beside the road: a table, a worktop. No ground beside the road means it always has rails. */
 export interface Ground { x0: number; x1: number; z0: number; z1: number; y: number; /** What it feels and sounds like; 'table' if left out. */ kind?: SurfaceKind }
 /** Something spilled on the road. How each one drives is in PATCHES in specs.ts. */
-export type PatchKind = 'flour' | 'milk' | 'butter' | 'ice' | 'honey' | 'crumbs';
+export type PatchKind = 'flour' | 'milk' | 'butter' | 'ice' | 'honey' | 'crumbs' | 'oil';
 export interface PatchDef { kind: PatchKind; at: At; /** Sideways centre. */ d: number; /** Half width. */ w: number; /** Length along the road. */ len: number; /** What it is called on screen, if not what its kind is called. */ say?: string }
 export interface Patch extends PatchDef { /** Distance along the lap of its middle. */ s: number }
 /** Spring pad that throws a car into the air. power 1 clears about 18 units at normal speed. */
@@ -37,6 +38,7 @@ export interface PathDef {
   halfWidth: number;
   /** Lean into corners (radians per unit of curvature x 100). */
   bank?: number;
+  /** Stretches that lean by their own amount, x, z to x, z: a bend in an old tyre, or flat floor with 0. */ banks?: { from: At; to: At; bank: number }[];
   /** Vertical loop inserted at the path point nearest (x, z). */
   loop?: Loop | Loop[];
   /** Jump: no road between these two points. */
@@ -116,13 +118,13 @@ export class Path {
     this.surface = Array(this.n).fill(def.base ?? 'track'); const far = new Float32Array(this.n).fill(1e3), RAMP = 12;
     for (const d of def.surfaces ?? []) {
       const i0 = this.near(d.from), i1 = this.near(d.to); this.surfaces.push({ ...d, i0, i1 });
-      for (let i = i0; ; i = at(i + 1)) { this.surface[i] = d.kind; this.pos[i].y = d.y; far[i] = 0; if (i === i1) break; }
+      for (let i = i0; ; i = at(i + 1)) { this.surface[i] = d.kind; if (!d.slope) { this.pos[i].y = d.y; far[i] = 0; } if (i === i1) break; }
     }
     const dry = this.pos.map(p => p.y); // heights before any ramps
-    for (const d of this.surfaces) for (const [from, dir] of [[d.i0, -1], [d.i1, 1]]) for (let o = 1; o < 24 && far[at(from + o * dir)]; o++) {
+    for (const d of this.surfaces) if (!d.slope) for (const [from, dir] of [[d.i0, -1], [d.i1, 1]]) for (let o = 1; o < 24 && far[at(from + o * dir)]; o++) {
       const i = at(from + o * dir); far[i] = Math.min(far[i], o); if (o < RAMP) this.pos[i].y = lerp(d.y, dry[i], smooth(o / RAMP));
     }
-    for (const d of this.surfaces) { // two objects close together share a single ramp
+    for (const d of this.surfaces) if (!d.slope) { // two objects close together share a single ramp
       let gap = 1; while (gap < 2 * RAMP && far[at(d.i1 + gap)]) gap++;
       if (gap < 2 * RAMP) for (let o = 1; o < gap; o++) this.pos[at(d.i1 + o)].y = lerp(d.y, dry[at(d.i1 + gap)], smooth(o / gap));
     }
@@ -136,8 +138,9 @@ export class Path {
       const i0 = this.near(w.from), i1 = this.near(w.to); for (let i = i0; ; i = at(i + 1)) { this.hw[i] = w.halfWidth; if (i === i1) break; }
       for (const [from, dir] of [[i0, -1], [i1, 1]]) for (let o = 1; o < 14; o++) { const i = at(from + o * dir); this.hw[i] = Math.min(this.hw[i], lerp(w.halfWidth, def.halfWidth, smooth(o / 14))); }
     }
-    const bank = new Float32Array(this.n);
-    for (let i = 0; i < this.n; i++) bank[i] = this.loop[i] ? 0 : clamp(this.k[i] * 100 * (def.bank ?? 0), -.42, .42);
+    const bank = new Float32Array(this.n), lean = new Float32Array(this.n).fill(def.bank ?? 0);
+    for (const b of def.banks ?? []) for (let i = this.near(b.from), i1 = this.near(b.to); ; i = at(i + 1)) { lean[i] = b.bank; if (i === i1) break; }
+    for (let i = 0; i < this.n; i++) bank[i] = this.loop[i] ? 0 : clamp(this.k[i] * 100 * lean[i], -.42, .42);
     const soft = blur(blur(bank, 7), 7).map((b, i) => b * smooth((far[i] - 1) / 13));
     for (let i = 0; i < this.n; i++) {
       this.up[i].copy(this.right[i]).cross(this.tan[i]).normalize();
@@ -148,6 +151,8 @@ export class Path {
       }
       this.maxK = Math.max(this.maxK, Math.abs(this.k[i]));
     }
+    // The leaning has moved the middle of the road up and down: point it the way it really goes now, or cars would leave a road that only seems to climb.
+    for (let i = 0; i < this.n; i++) if (soft[at(i - 1)] || soft[at(i + 1)]) { this.tan[i].copy(this.pos[at(i + 1)]).sub(this.pos[at(i - 1)]).normalize(); this.right[i].copy(this.tan[i]).cross(this.up[i]).normalize(); this.up[i].copy(this.right[i]).cross(this.tan[i]); }
     for (const g of [def.gap ?? []].flat()) { const a = this.near(g.from), b = this.near(g.to); for (let i = a; i !== b; i = at(i + 1)) this.gap[i] = 1; }
     for (const [x, z, d, y] of def.pads ?? []) this.pads.push({ s: this.near(y === undefined ? [x, z] : [x, z, y]) * this.ds, d });
     for (const p of def.patches ?? []) this.patches.push({ ...p, s: this.near(p.at) * this.ds });

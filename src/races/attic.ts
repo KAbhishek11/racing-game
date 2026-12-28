@@ -64,11 +64,11 @@ export function layout(): Layout {
   ].sort((a, b) => a.s - b.s);
   const train = (phase: number, id: string): Mover => ({ id, r: 3.4, h: 8, phase, move: { k: 'circle', at: [22, 1, -47], r: 24, time: 9 } });
   const movers: Mover[] = [
-    { id: 'cage', r: 8, h: 20, tip: [0, -46, 0], move: { k: 'swing', at: [-54, 121, 19], angle: .3, time: 5.2, axis: 'x' } },
+    { id: 'cage', r: 8, h: 20, tip: [0, -46, 0], phase: .5, move: { k: 'swing', at: [-54, 121, 19], angle: .3, time: 6.7, axis: 'x' } },
     train(0, 'loco'), train(-.088, 'coach'), train(-.166, 'coach'),
   ];
   // Draught through the slipped tiles above the birdcage
-  const winds: Wind[] = [{ min: [-76, 62, -30], max: [-36, 108, 40], push: [0, -5, -9], time: 5.2 }];
+  const winds: Wind[] = [{ min: [-76, 62, -30], max: [-36, 108, 40], push: [0, -5, -9], time: 6.7 }];
   return { id: 'attic', sun: [1, .45, .4], windows: [{ wall: X, y0: 58, y1: 98, z0: -20, z1: 20 }],
     world: { kind: 'plane', path, laps: 3, colliders: c, gates, movers, winds, bounds: { x: X, y: RIDGE - 4, z: Z } } };
 }

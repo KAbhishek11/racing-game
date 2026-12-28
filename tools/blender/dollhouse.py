@@ -3,7 +3,7 @@
 The sleeping cat goes in last, with cat_pictures.py: a picture packed again from here is without her.
 
 HOW TO
-  Once, outside Blender, with the game running at :5188 (posters, screens and moving toys of the rooms are drawn by the game itself; they go to tools/.cache/art):
+  Once, outside Blender, with the game running at :5188, or at the address in BASE (posters, screens and moving toys of the rooms are drawn by the game itself; they go to tools/.cache/art):
     python3 tools/blender/dollhouse.py art [dining,living,...]
   Then a script of your own, run with  OUT=/tmp/claude-502/me/places/<id> tools/blend.sh tools/blender/dollhouse_<id>.py ... :
     import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import dollhouse as K; H = K.H
@@ -32,6 +32,7 @@ SIZES = {'wide': (2560, 1440, 480, 60), 'tall': (1080, 1920, 380, 40)}  # and th
 # Inner faces of walls, floor and ceiling in the room's own units; unit: real centimetres in one of them.
 ROOMS = {
     'dining': (1, [-230, 230], [-92, 138], [-180, 180]), 'living': (2, [-130, 130], [0, 108], [-96, 96]), 'bedroom': (2, [-140, 140], [0, 117], [-110, 110]), 'kitchen': (1, [-262, 206], [-92, 152], [-160, 217]),
+    'garage': (1.6, [-190, 190], [0, 150], [-150, 150]), 'tower': (1.6, [-90, 90], [0, 178], [-90, 90]),
     'sewing': (1, [-170, 236], [-76, 158], [-156, 196]), 'attic': (2, [-195, 195], [0, 130], [-90, 90]), 'stairs': (2, [-130, 130], [0, 172], [-100, 100]), 'garden': (2, [-138, 138], [0, 106], [-110, 110]),
     'pool': (1, [-245, 245], [-80, 160], [-190, 190]), 'balcony': (2, [-186, 190], [0, 148], [-133.5, 137]), 'games': (2, [-150, 150], [0, 104], [-95, 95]), 'final': (2, [-200, 200], [0, 140], [-135, 135]),
 }
@@ -60,9 +61,9 @@ def art(ids):
                 if 'error' in m: raise SystemExit(m['error'])
                 return m['result']
     try:
-        s = call('Target.attachToTarget', {'targetId': call('Target.createTarget', {'url': 'http://localhost:5188/src/ui/places/types.ts'})['targetId'], 'flatten': True})['sessionId']; import time; time.sleep(1.5)
+        s = call('Target.attachToTarget', {'targetId': call('Target.createTarget', {'url': os.environ.get('BASE', 'http://localhost:5188/') + 'src/ui/places/types.ts'})['targetId'], 'flatten': True})['sessionId']; import time; time.sleep(1.5)
         for i in ids:
-            js = """(async (id, names) => { const T = await import('/node_modules/.vite/deps/three.js').catch(() => null), A = await import('/src/art.ts'), R = await import('/src/races.ts'), M = await import('/src/racers.ts');
+            js = """(async (id, names) => { const T = await import((await (await fetch('/src/racers.ts')).text()).match(/from "([^"]*three[^"]*)"/)[1]).catch(() => null), A = await import('/src/art.ts'), R = await import('/src/races.ts'), M = await import('/src/racers.ts');
               const L = await R.loadLayout(R.RACES.find(r => r.id === id), A.addArt), out = { art: {}, movers: {} };
               for (const n of names) if (n.startsWith('art_')) { const t = A.artwork(n); if (t) { const c = t.image, d = document.createElement('canvas'), k = Math.min(1, 1024 / Math.max(c.width, c.height)); d.width = Math.round(c.width * k); d.height = Math.round(c.height * k); const x = d.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, d.width, d.height); out.art[n] = d.toDataURL('image/png'); } }
               const V = A.artwork('sky').constructor, seen = new Set(); let P, Q; try { const m = [...L.world.movers, ...(L.next?.movers ?? [])]; for (const q of m) { if (seen.has(q)) continue; seen.add(q);

@@ -63,13 +63,13 @@ function race(w: World, count: number, seed: number, slop: number) {
   st.dispose(); return got;
 }
 describe('catching without trying', () => {
-  it('gives an average player about a third to a half of them', () => {
-    const out = ['race'.padEnd(12) + 'average'.padEnd(26) + 'clumsy'.padEnd(26) + 'autopilot'], N = 6, sums = [0, 0];
+  it('gives an average player a little over half of them', () => {
+    const out = ['race'.padEnd(12) + 'average'.padEnd(26) + 'clumsy'.padEnd(26) + 'autopilot'], N = 12, sums = [0, 0];
     for (const { id, w, count } of legs) {
       const got = [.5, 1, 0].map(slop => Array.from({ length: slop ? N : 2 }, (_, i) => race(w, count, i + 1, slop))), avg = got.map(x => x.reduce((a, b) => a + b, 0) / x.length * COUNT / count);
       out.push(`${id} ${w.kind}`.padEnd(12) + got.map((x, i) => `${x.join(' ')}  = ${avg[i].toFixed(1)}`.padEnd(26)).join('')); sums[0] += avg[0] / legs.length; sums[1] += avg[1] / legs.length;
-      if (!process.env.STARS) { expect(avg[0], id).toBeGreaterThan(3.5); expect(avg[0], id).toBeLessThan(11); expect(avg[1], id).toBeGreaterThan(2.5); }
+      if (!process.env.STARS) { expect(avg[0], id).toBeGreaterThan(3.5); expect(avg[0], id).toBeLessThan(12); expect(avg[1], id).toBeGreaterThan(2.5); }
     }
-    out.push(`mean        ${sums.map(x => x.toFixed(1)).join('  ')} of ${COUNT}`); if (process.env.STARS) console.log(out.join('\n')); else { expect(sums[0]).toBeGreaterThan(5); expect(sums[0]).toBeLessThan(8.5); }
+    out.push(`mean        ${sums.map(x => x.toFixed(1)).join('  ')} of ${COUNT}`); if (process.env.STARS) console.log(out.join('\n')); else { expect(sums[0]).toBeGreaterThan(5); expect(sums[0]).toBeLessThan(9); }
   }, 60000);
 });

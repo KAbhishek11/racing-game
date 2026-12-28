@@ -245,18 +245,18 @@ def lid(c, n=1, m=1, y=0., cm=False):
 def household(L, rd, rng):
     """The things the road runs over."""
     B = {s['id']: Bed(L, rd, s['id']) for s in L['surfaces'] if s['id'] != 'rulers'}
-    for id, wrap, rib, z0, z1, n, m in (('gift1', 'art_wrap1', '#f3e6cf', 28.5, 43.5, 4, 3), ('gift2', 'art_wrap2', TEAL, 28.2, 43.8, 4, 3)):
+    for id, wrap, rib, z0, z1, n, m in (('gift1', 'art_wrap1', '#f3e6cf', 28.5, 43.5, 2, 3), ('gift2', 'art_wrap2', TEAL, 28.2, 43.8, 2, 3)):
         b = B[id]; y = b.y - LOW; _, c = slabtop(b, z0, z1, T, y, .05); P(wrap, lid(c, n, m), '#ffffff', 1); k = max(1, round((y - T) / 4.4)); x0, x1 = b.at(0, z1), b.at(1, z1); w = x1 - x0; xm = (x0 + x1) / 2
         for z, r in ((z1, 0), (z0, PI)):
             P(wrap, tiles(w, y - T, n, k).at(ry=r).at(xm, T, z)); P('satin', quad(2, y - T).at(0, 0, .04).at(ry=r).at(xm, T, z), rib, .4)
         for x, r in ((x0, -PI / 2), (x1, PI / 2)): P(wrap, tiles(z1 - z0, y - T, m, k).at(ry=r).at(x, T, (z0 + z1) / 2))
         P('satin', quad(2, z1 - z0).at(xm, y + .012, z1, rx=-PI / 2), rib, .6); bow_at(lambda m_, g, c_, q: P(m_, g.at(rx=PI / 2).at(xm, T + (y - T) * .55, z1), c_, q), rib, .95 if id == 'gift1' else 1.3)
-        P('art_tag', sheet(5, 2.5).at(xm + 5.6, T + .3 + (y - T) * .1, z1 + .12, rz=.12)); P('satin', tube([(xm + 1, T + (y - T) * .5, z1 + .3), (xm + 3.4, T + 1.8, z1 + .25)], .06, 4), rib, .1)
+        P('art_tag', sheet(5, 2.5).at(xm + 2.9, T + .3 + (y - T) * .1, z1 + .12, rz=.12)); P('satin', tube([(xm + 1, T + (y - T) * .5, z1 + .3), (xm + 3.4, T + 1.8, z1 + .25)], .06, 4), rib, .1)
     b = B['runway']; y = b.y - LOW; g, c = slabtop(b, 29, 43, T + 9.4, y); P('oak', g, WOOD); P('art_runway', lid(c), '#ffffff', 1.5); lo = slabtop(b, 29, 43, T + 9.4, y, 0)[0].v[:4]; P('oak', Geo(lo, [(0, 3, 2, 1)]), WOOD, .3)   # painted board
-    for x, w, h, d, wr, rb in ((-29, 9.6, 9.3, 12, 'art_wrap3', '#f0b03c'), (-15, 11, 9.3, 12.4, 'art_wrap2', '#3b4a86'), (17, 9.6, 9.3, 12, 'art_wrap1', CORAL)): present(P, x, T, 36, w, h, d, wr, rb, .04, 5.2, False)
+    for x, w, h, d, wr, rb in ((-29, 9.6, 9.3, 12, 'art_wrap3', '#f0b03c'), (-17, 11, 9.3, 12.4, 'art_wrap2', '#3b4a86'), (6.8, 9.2, 9.3, 12, 'art_wrap1', CORAL)): present(P, x, T, 36, w, h, d, wr, rb, .04, 5.2, False)
     yy = T
     for k, h in enumerate((2.6, 2.2, 2.4, 2.1)):   # and a pile of books
-        for m, q, t in book(h, 11.6 - k * .3, 14 - k * .5, COVERS[(k * 5 + 2) % 14], LABELS[k % 3]): P(m, q.at(0, -5.8, 0, rz=0).at(rx=-PI / 2).at(3, yy + h / 2, 36, ry=PI / 2 + .05 * (-1) ** k), t, .5)
+        for m, q, t in book(h, 11.6 - k * .3, 14 - k * .5, COVERS[(k * 5 + 2) % 14], LABELS[k % 3]): P(m, q.at(0, -5.8, 0, rz=0).at(rx=-PI / 2).at(-4.6, yy + h / 2, 36, ry=PI / 2 + .05 * (-1) ** k), t, .5)
         yy += h
     b = B['cheese']; y = b.y - LOW; g, c = slabtop(b, -43, -29.6, T, y, .35); P('walnut', g, '#ffffff'); P('walnut', lid(c, cm=True), '#ffffff', 1.4); xe = b.at(1, -36)
     b = B['platter']; y = b.y - LOW; g, c = slabtop(b, -40.6, -24.6 + .4, T + .9, y, .5); P('metal', g, '#dcdde0'); P('metal', lid(c, cm=True), '#d3d5d9', 1.3); _, u = slabtop(b, -39, -25.8, T, T + .9, .1); xx = [q[0] for q in u]

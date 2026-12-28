@@ -1,54 +1,100 @@
-/* Home: the player's vehicle in the middle of the real room, what they own on the left, where to go on the right. */
+/* Home: the player's vehicle in the middle of the real room, what they own on the left, where to go on the right. The rows on the left and the gear are moulded keys (kit.css). The five along the bottom are each a thing of their own, so that nobody has to read them to tell them apart: a toy in its shop box, a round button in the colour of the vehicle, a paper ticket for the race, the toy house, and Play. */
 body[data-screen="title"] #game { cursor: grab; } body[data-screen="title"] #game:active { cursor: grabbing; }
 body[data-screen="title"] .backdrop img { filter: blur(9px) brightness(.9); transform: scale(1.05); }
-.title { --gap: clamp(8px, 1.3vh, 14px); display: grid; grid-template: "name . top" auto "side . ." 1fr "goal mine go" auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--gap); }
+.title { --gap: clamp(8px, 1.3vh, 14px); display: grid; grid-template: "name . top" auto "side . ." 1fr "goal mine go" auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--gap); padding-bottom: 6px; /* for the edges the keys stand on */ }
 .title::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(90deg, #120a1499 0, #120a1400 34%), linear-gradient(0deg, #120a149e, #120a1400 38%), linear-gradient(180deg, #120a1466, #120a1400 22%); }
 .title h1 { grid-area: name; width: min(27vw, 46vh); line-height: 0; }
 .h-top { grid-area: top; justify-self: end; align-self: start; display: flex; gap: 10px; } .h-top .purse { min-height: 50px; }
 
-/* one dark slanted plate for everything that stands on the picture */
-.h-row, .h-goal, .h-race { position: relative; isolation: isolate; display: flex; align-items: center; text-align: left; color: var(--white); transition: transform .12s var(--out); }
-:is(.h-row, .h-goal, .h-race)::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 3px; background: var(--glass); transition: background .14s; }
-:is(.h-row, .h-goal, .h-race):active { transform: scale(.97); } :is(.h-row, .h-goal, .h-race):focus-visible { outline: 0; } :is(.h-row, .h-goal, .h-race):focus-visible::before { outline: 4px solid var(--cyan); outline-offset: 3px; }
-@media (hover: hover) { :is(.h-row, .h-goal, .h-race):hover::before { background: #2b1f30e0; } }
+/* --go is 1 while a button is pointed at, chosen with keys or pressed. What moves on it is written as so much times --go, so it goes out and comes back the same way, also when somebody changes their mind halfway. */
+.title button { --go: 0; }
+@media (prefers-reduced-motion: no-preference) { @media (hover: hover) { .title button:hover { --go: 1; } } .by-key .title button:focus-visible, .title button:is(:active, .down) { --go: 1; } }
 
-.h-side { grid-area: side; justify-self: start; align-self: start; display: grid; gap: 8px; margin-top: clamp(6px, 2.4vh, 26px); padding-left: 3px; }
-.h-row { gap: .7em; white-space: nowrap; width: clamp(190px, 17vw, 340px); min-height: clamp(38px, 6vh, 66px); padding: 0 1em; font: 900 clamp(16px, 1.35vw, 27px)/1 var(--display); } .h-row em { margin-left: auto; font: 700 .82em/1 var(--hud); font-style: normal; color: var(--dim); }
+/* the player's own vehicle of each kind, a little too big for its tile in the colour of the kind, and under its name how many there are to choose from */
+.h-side { grid-area: side; justify-self: start; align-self: start; display: grid; gap: clamp(10px, 1.6vh, 16px); margin-top: clamp(4px, 1.6vh, 22px); padding-left: 3px; }
+.h-row { --t: clamp(34px, 5vh, 54px); display: flex; align-items: center; gap: .65em; width: clamp(190px, 16.5vw, 330px); min-height: calc(var(--t) + 11px); padding: 0 .9em 0 6px; text-align: left; white-space: nowrap; font: 900 clamp(16px, 1.35vw, 27px)/1 var(--display); }
+/* the kind Play will use wears its colour */ .title .h-row[aria-current] { --face: color-mix(in srgb, var(--kind) 34%, var(--plum)); --lip: color-mix(in srgb, var(--kind) 20%, var(--plum-lip)); }
+.h-tile { position: relative; flex: none; width: calc(var(--t) * 1.42); height: var(--t); }
+.h-tile::before { content: ""; position: absolute; inset: 0; border-radius: 6px; transform: skewX(-8deg); background: radial-gradient(90% 110% at 50% 30%, #0000 0, #120a1480 100%) color-mix(in srgb, var(--tile, var(--kind)) 74%, #1b1221); box-shadow: inset 0 1.5px 0 #ffffff59, inset 0 -2px 0 #0000002e, 0 1px 3px #0a060c99; }
+/* white paper needs something darker behind it: cardboard */ .h-row[data-kind="paper"] { --tile: #b98d58; }
+.h-tile .thumb { position: absolute; left: 50%; top: 50%; width: calc(var(--t) * 1.84); height: auto; margin: calc(var(--t) * -.62) 0 0 calc(var(--t) * -.95); filter: drop-shadow(0 2px 2px #0a060c80); transition: translate .42s var(--spring), rotate .42s var(--spring), scale .42s var(--spring); scale: calc(1 + var(--go) * .1); }
+.h-name { flex: 1; display: grid; gap: .36em; } .h-name small { font: 700 clamp(13px, 1vw, 19px)/1 var(--hud); color: var(--dim); } .h-name small b { font-weight: inherit; color: color-mix(in srgb, var(--kind) 78%, #fff); }
 
-.h-what { display: grid; gap: 3px; min-width: 0; flex: 1; } .h-what b { font: 900 clamp(17px, 1.5vw, 24px)/1.1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .h-what small { white-space: nowrap; font: 700 clamp(13px, 1vw, 16px)/1.15 var(--hud); color: var(--dim); }
-.h-goal { grid-area: goal; justify-self: start; align-self: end; gap: 12px; width: clamp(290px, 27vw, 540px); min-height: clamp(62px, 10vh, 88px); margin-left: 5px; padding: 8px 18px 8px 12px; }
-.h-pic { flex: none; width: clamp(66px, 6.4vw, 104px); aspect-ratio: 1.5; } .h-pic > * { display: block; width: 100%; height: 100%; object-fit: contain; }
-.h-bar { height: 8px; margin-top: 3px; border-radius: 2px; background: linear-gradient(var(--yellow) 0 0) 0 / calc(var(--v) * 100%) 100% no-repeat #fffdf533; transform: skewX(-8deg); }
-.h-cost { align-self: end; display: flex; align-items: center; gap: .25em; font: 900 clamp(15px, 1.25vw, 20px)/1 var(--display); } .h-cost .ico { color: var(--yellow); } .h-goal .h-what { grid-template-columns: minmax(0, 1fr); } .h-goal .h-what b { overflow: visible; } .h-goal.ready small { color: var(--yellow); }
+/* and each moves as it does in a race: a car drives on, a bike goes up on its back wheel, a plane leans into a turn, a helicopter lifts with its nose down, a paper plane sails off */
+.h-row[data-kind="car"] .thumb { translate: calc(var(--go) * -9%) calc(var(--go) * 3%); } .h-row[data-kind="bike"] .thumb { transform-origin: 76% 84%; rotate: calc(var(--go) * 15deg); } .h-row[data-kind="plane"] .thumb { translate: calc(var(--go) * -6%) calc(var(--go) * -6%); rotate: calc(var(--go) * 9deg); }
+.h-row[data-kind="copter"] .thumb { translate: calc(var(--go) * -4%) calc(var(--go) * -14%); rotate: calc(var(--go) * -7deg); } .h-row[data-kind="paper"] .thumb { translate: calc(var(--go) * -10%) calc(var(--go) * -8%); rotate: calc(var(--go) * 6deg); }
+.h-top .ib .ico { rotate: calc(var(--go) * 60deg); }
 
+.h-goal, .h-race { display: flex; align-items: center; text-align: left; }
+.h-what { display: grid; gap: 4px; min-width: 0; flex: 1; } .h-what b { font: 900 clamp(17px, 1.5vw, 24px)/1.1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .h-what small { white-space: nowrap; font: 700 clamp(13px, 1vw, 16px)/1.15 var(--hud); }
+
+/* the next vehicle to unlock, still in the shop: a cardboard box with a window, and a sticker with the price: the same gold star as in the purse, standing out over its edge. The slot fills with stars until there are enough. */
+.title .h-goal { --face: #cf9f66; --lip: #7d5426; --r: 4px; --up: 5px; --pic: clamp(66px, 5.8vw, 98px); grid-area: goal; justify-self: start; align-self: end; gap: 12px; width: clamp(208px, 17.4vw, 320px); min-height: clamp(54px, 7.6vh, 74px); padding: 6px 14px 6px 6px; color: #2b1808; }
+.title .h-goal::before { transform: none; background: linear-gradient(180deg, #ffffff38 0 5px, #0000001f 5px 6px, #fff0 6px), repeating-linear-gradient(90deg, #6b431a12 0 1px, #fff0 1px 4px), linear-gradient(100deg, #ffffff26, #fff0 45%, #5a340f26) var(--face); }
+.h-pic { position: relative; flex: none; align-self: stretch; width: var(--pic); border-radius: 3px; background: radial-gradient(80% 90% at 50% 35%, #0000, #120a1494) color-mix(in srgb, var(--kind) 72%, #1b1221); box-shadow: inset 0 3px 6px #0a060ca6, 0 1px 0 #ffffff70; } .h-goal[data-kind="paper"] .h-pic { background-color: #6d5a78; }
+.h-pic > * { position: absolute; inset: 0; margin: auto; width: 104%; height: 104%; left: -2%; object-fit: contain; filter: drop-shadow(0 3px 3px #0a060c8c); translate: calc(var(--go) * 5px) 0; scale: calc(1 + var(--go) * .08); transition: translate .4s var(--spring), scale .4s var(--spring); }
+.h-pic::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(112deg, #ffffff4d 0 16%, #fff0 16.5% 24%, #ffffff29 24.5% 31%, #fff0 31.5%); } /* the clear plastic over it */
+.h-goal small { color: #5d3a17; } .h-goal.ready small { color: #2b1808; }
+.h-price { position: absolute; right: -10px; top: -22px; display: flex; align-items: center; gap: .16em; height: 1.62em; padding: 0 .55em 0 .1em; border-radius: 5px; color: #fffdf5; font: 900 clamp(16px, 1.2vw, 20px)/1 var(--display); font-variant-numeric: tabular-nums; background: linear-gradient(#ffffff24, #fff0 50%) #46304f; box-shadow: 0 0 0 2.5px #fffdf5, 0 3px 6px 2px #0a060c80; rotate: 3deg; scale: calc(1 + var(--go) * .08); transition: scale .4s var(--spring); }
+.h-price .ico { flex: none; font-size: 1.95em; margin: -.3em 0 -.16em -.32em; color: var(--yellow); rotate: calc(-12deg + var(--go) * 72deg); filter: drop-shadow(0 0 1px #0a060c) drop-shadow(0 2px 1.5px #0a060c99); } .h-price .hi { fill: #ffee9c; } .h-price .lo { fill: #eda200; }
+.h-goal .h-what { gap: 3px; } .h-goal .h-what b { font-size: clamp(15px, 1.15vw, 19px); } .h-goal .h-what small { font-size: clamp(12px, .85vw, 14px); }
+.h-bar { height: clamp(8px, 1.1vh, 11px); margin-top: 2px; border-radius: 9px; overflow: hidden; background: #3a210c; box-shadow: inset 0 2px 3px #000b, 0 1px 0 #ffffff59; }
+.h-bar::before { content: ""; display: block; height: 100%; border-radius: inherit; translate: calc((var(--v) - 1) * 100%); background: linear-gradient(#ffffff8c, #fff0 48%, #0000002b) var(--yellow); }
+
+/* the vehicle's name, and a round button in its colour to take another */
 .h-mine { grid-area: mine; align-self: end; display: grid; justify-items: center; gap: 10px; } .h-mine b { font: 900 clamp(19px, 2vw, 32px)/1 var(--display); text-shadow: 0 2px 8px #120a14b3; }
-.h-go { grid-area: go; justify-self: end; align-self: end; display: grid; grid-template-columns: auto auto; gap: 10px 14px; padding-right: 5px; } .h-go .h-race { grid-column: 1 / -1; gap: 16px; min-height: clamp(54px, 8.6vh, 76px); padding: 8px 20px; } .h-cups { font-size: clamp(20px, 1.7vw, 28px); }
-.h-go .btn { min-height: clamp(62px, 10vh, 88px); } .h-go .go { min-width: clamp(190px, 17vw, 270px); font-size: clamp(30px, 3vw, 48px); padding-block: 0; } .h-go .go .ico { font-size: .72em; } .h-go .btn.alt { padding-inline: 1.2em; }
+.title .h-change { --face: var(--kind); --lip: color-mix(in srgb, var(--kind) 48%, #1b1221); --r: 99px; --up: 5px; min-height: 48px; padding: .6em 1.5em; font-size: clamp(16px, 1.35vw, 21px); } .h-change::before { transform: none; }
+
+/* where to go */
+/* it may reach up beside the rows on the left, so that a tall house never pushes the bottom down */ .h-go { grid-area: side / go / go / go; justify-self: end; align-self: end; display: grid; grid-template-columns: auto auto; align-items: end; gap: 14px 16px; padding-right: 8px; } .h-go .btn { min-height: clamp(52px, 7.6vh, 72px); }
+/* a paper ticket for the race Play starts, with the cups of that house on its stub. Pointed at, the stub begins to tear off. */
+.title .h-race { --up: 4px; --hole: 6px; --paper: #fff6df; grid-column: 1 / -1; align-items: stretch; min-height: clamp(46px, 6.2vh, 58px); color: var(--ink); filter: drop-shadow(0 var(--deep) 0 #a58d63) drop-shadow(0 4px 6px #0a060c80); } .title .h-race::before { content: none; }
+.h-race > * { mask: radial-gradient(circle var(--hole) at var(--tear) 0, #0000 96%, #000) 0 0 / 100% 51% no-repeat, radial-gradient(circle var(--hole) at var(--tear) 100%, #0000 96%, #000) 0 100% / 100% 51% no-repeat; }
+.h-race .h-what { --tear: 100%; align-content: center; padding: 6px 15px; border-radius: 3px 0 0 3px; background: linear-gradient(#fff9, #fff0 40%) var(--paper); } .h-race .h-what b { font-size: clamp(15px, 1.15vw, 19px); } .h-race .h-what small { font-size: clamp(12px, .85vw, 14px); color: #6b5a5f; }
+.h-cups { --tear: 0%; display: grid; place-items: center; padding: 0 13px; border-radius: 0 3px 3px 0; font-size: clamp(15px, 1.15vw, 20px); background: linear-gradient(#fff6df 0 5px, #0000 5px) 0 3px / 2.5px 10px repeat-y, linear-gradient(#ffffff1f, #fff0 45%) #46304f; transform-origin: 0 100%; translate: calc(var(--go) * 4px) 0; rotate: calc(var(--go) * 2.5deg); transition: translate .34s var(--spring), rotate .34s var(--spring); }
+.title .h-race:focus-visible { outline: 4px solid var(--cyan); outline-offset: 3px; }
+/* the toy house of that race itself, behind the sign of its street */
+.title .h-houses { --face: #24477f; --lip: #122444; --r: 5px; --up: 5px; --sign: clamp(28px, 3.5vh, 36px); display: grid; justify-items: center; align-self: end; width: clamp(88px, min(7.4vw, 11.8vh), 138px); font: 900 clamp(14px, 1.05vw, 17px)/1 var(--display); }
+.title .h-houses::before { inset: auto 6% 0; height: var(--sign); transform: none; } .h-houses::after { content: ""; position: absolute; z-index: -1; inset: auto calc(6% + 3px) 3px; height: calc(var(--sign) - 6px); border: 1.5px solid #fffdf5cc; border-radius: 3px; }
+.h-houses img { position: relative; z-index: -2; display: block; width: 100%; height: auto; margin-bottom: -10%; filter: drop-shadow(0 3px 4px #0a060c73); transform-origin: 50% 92%; scale: calc(1 + var(--go) * .07); transition: scale .4s var(--spring); } .h-houses span { height: var(--sign); display: grid; place-items: center; }
+@media (hover: hover) { .title .h-goal:hover { --face: #dbad75; --lip: #7d5426; } .title .h-change:hover { --face: color-mix(in srgb, var(--kind) 84%, #fff); } .title .h-houses:hover { --face: #2d5698; --lip: #122444; } }
+
+/* Play: the one big button, sunk in a well that stays where it is while the button goes down. Its triangle shoves the word along. */
+.title .go { --up: 7px; --r: 10px; --well: 5px; gap: .42em; min-width: clamp(150px, 13vw, 224px); font-size: clamp(25px, 2.35vw, 40px); padding-block: 0; }
+.title .go::after { content: ""; position: absolute; inset: calc(var(--well) * -1); bottom: calc(var(--up) * -1 - var(--well)); z-index: -2; border-radius: calc(var(--r) + var(--well)); transform: translateY(calc(var(--deep) - var(--up))) skewX(-8deg); background: #0d07116b; box-shadow: inset 0 2px 5px #000a, 0 1px 0 #ffffff2b; }
+.title .go .ico { font-size: .92em; translate: calc(var(--go) * 26%); } .title .go span { translate: calc(var(--go) * 7%); transition: translate .34s var(--spring) .05s; }
+/* a band of light over the plastic */
+.h-light { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: var(--r); transform: skewX(-8deg); } .h-light::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 28%; translate: -110%; background: linear-gradient(90deg, #fff0, #ffffff94 40% 60%, #fff0); }
 
 /* The name, also on the very first loading screen. */
 .wordmark { display: block; width: 100%; height: auto; user-select: none; }
-.load.boot .wordmark { transform: none; width: min(56vw, 84vh); }
 
+/* Arriving: every piece is pushed into its place from above and springs up from it, one after another. */
+body[data-opening] .h-in { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .title > * { animation: h-in .45s var(--out) both; } .title > h1, .h-side { --x: -26px; } .h-side { animation-delay: .05s; } .h-goal { --x: -26px; animation-delay: .1s; } .h-top, .h-go { --x: 26px; } .h-mine { --y: 18px; animation-delay: .1s; }
-  @keyframes h-in { from { opacity: 0; transform: translate(var(--x, 0), var(--y, 0)); } }
+  body:not([data-opening]) .title { & .h-in { animation: h-in .32s calc(var(--n, 0) * 26ms) backwards; } & .h-bar::before { animation: h-fill .36s .22s var(--out) backwards; }
+    /* the only two things that go on: light on Play, and a vehicle that is ready gives a hop, in turns and seldom */ & .h-light::before { animation: h-light 7s .5s infinite; } & .ready .h-pic > * { animation: h-hop 7s 3.5s infinite; } }
+  @keyframes h-in { from { opacity: 0; translate: 0 -20px; scale: 1.16; animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 42% { opacity: 1; translate: 0; scale: 1; --deep: 0px; animation-timing-function: var(--spring); } }
+  @keyframes h-fill { from { translate: -100%; } }
+  @keyframes h-light { from { translate: -110%; } 11%, to { translate: 370%; } }
+  @keyframes h-hop { from, 12%, to { translate: 0; rotate: 0deg; } 3% { translate: 0 -13%; rotate: -5deg; animation-timing-function: ease-in; } 6% { translate: 0; rotate: 0deg; animation-timing-function: ease-out; } 8.5% { translate: 0 -5%; rotate: 2deg; animation-timing-function: ease-in; } }
 }
 @media (max-height: 460px) {
-  .title { --gap: 6px; } .title h1 { width: min(25vw, 48vh); } .h-side { gap: 5px; margin-top: 4px; } .h-row { min-height: 36px; width: 194px; font-size: 15px; } .h-top .purse { min-height: 44px; }
-  .h-goal { width: 262px; min-height: 58px; gap: 9px; padding-inline: 10px 14px; } .h-pic { width: 52px; } .h-what b { font-size: 16px; } .h-cost { font-size: 14px; } .h-go .h-race { min-height: 50px; padding-block: 5px; } .h-go .btn { min-height: 58px; } .h-go .go { min-width: 160px; }
+  .title { --gap: 6px; } .title h1 { width: min(25vw, 48vh); } .h-top .purse { min-height: 44px; } /* two by two, the longest name along the bottom: five in a column would leave no room for a thumb */ .h-side { grid-template-columns: 1fr 1fr; gap: 9px 8px; grid-row: 2 / 4; margin-top: 2px; width: 262px; } .h-row { --t: 30px; width: auto; min-height: 42px; padding: 0 8px 0 5px; font-size: 13.5px; gap: 7px; } .h-row:not(:last-child) small span { display: none; } .h-row:last-child { grid-column: 1 / -1; }
+  .title .h-goal { --pic: 62px; --up: 4px; width: 204px; min-height: 48px; gap: 9px; padding: 4px 12px 4px 4px; } .h-price { top: -21px; font-size: 15px; } .h-goal .h-what { gap: 2px; } .h-goal .h-what b { font-size: 14px; } .h-what { gap: 2px; } .h-what b { font-size: 16px; } .h-bar { height: 8px; margin-top: 1px; } .h-go { gap: 8px 12px; } .title .h-race { min-height: 44px; --hole: 5px; } .h-race .h-what { padding: 3px 12px; } .h-race .h-what b { font-size: 14px; } .h-cups { font-size: 15px; padding: 0 10px; } .h-go .btn { min-height: 48px; } .title .h-change { min-height: 44px; font-size: 16px; } .title .h-houses { --sign: 26px; --up: 4px; width: 88px; font-size: 13.5px; } .title .go { --up: 6px; --well: 4px; min-width: 136px; font-size: 25px; }
 }
 @media (max-height: 460px) and (max-width: 780px) and (min-aspect-ratio: 85/100) {
-  .title h1 { width: 44vh; } .h-row { width: 168px; font-size: 14px; } .h-goal { width: 210px; gap: 7px; } .h-pic { width: 40px; } .h-what b { font-size: 14px; } .h-what small { font-size: 12px; }
-  .h-mine b { font-size: 16px; } .h-mine .btn { padding-inline: 14px; font-size: 15px; } .h-go { gap: 8px 10px; } .h-go .h-race { padding-inline: 14px; gap: 10px; } .h-cups { font-size: 17px; } .h-go .btn.alt span { display: none; } .h-go .go { min-width: 136px; font-size: 26px; }
+  .title h1 { width: 44vh; } .h-side { width: 234px; } .h-row { font-size: 13px; gap: 5px; padding-right: 5px; } .h-tile { width: calc(var(--t) * 1.14); } .h-tile .thumb { width: calc(var(--t) * 1.5); margin: calc(var(--t) * -.5) 0 0 calc(var(--t) * -.76); } .title .h-goal { --pic: 56px; width: 188px; gap: 8px; padding-right: 10px; } .h-what b { font-size: 14px; } .h-what small { font-size: 12px; }
+  .h-mine b { font-size: 16px; } .title .h-change { padding-inline: 16px; font-size: 15px; } .h-race .h-what { padding-inline: 11px; } .h-race .h-what b { font-size: 13.5px; } .h-cups { font-size: 14px; padding: 0 8px; } .title .h-houses { width: 76px; font-size: 13px; } .title .go { min-width: 118px; font-size: 23px; }
 }
 @media (max-aspect-ratio: 85/100) {
-  .load.boot .wordmark { width: 78vw; }
-  .title { grid-template: "name top" auto "mine mine" 1fr "side side" auto "goal goal" auto "go go" auto / 1fr auto; --gap: 12px; }
+  .title { grid-template: "name top" auto "mine mine" 1fr "side side" auto "goal goal" auto "go go" auto / 1fr auto; --gap: 14px; }
   .title::before { background: linear-gradient(180deg, #120a148c 0, #120a1400 34%), linear-gradient(0deg, #120a14d9 0, #120a1400 48%); }
-  .title h1 { width: min(42vw, 26vh); justify-self: start; } .h-side { grid-template-columns: repeat(3, 1fr); width: 100%; margin: 0; padding: 0 4px; gap: 10px; }
-  .h-row { width: auto; min-height: 62px; padding: 8px 4px; flex-direction: column; justify-content: center; gap: 4px; font-size: clamp(13px, 3.7vw, 20px); } .h-row .ico { font-size: 1.35em; } .h-row em { display: none; }
-  .h-go .go { font-size: clamp(30px, 6vw, 48px); } .h-goal, .h-go { width: calc(100% - 8px); margin: 0 4px; padding-right: 0; } .h-goal { padding-right: 18px; } .h-mine { margin-bottom: 6px; } .h-go { grid-template-columns: auto 1fr; }
+  .title h1 { width: min(42vw, 26vh); justify-self: start; } /* three short names over two long ones */ .h-side { grid-template-columns: repeat(6, 1fr); width: 100%; margin: 0; padding: 0 4px; gap: 11px 9px; }
+  .h-row { --t: clamp(32px, 4.2vh, 56px); grid-column: span 2; width: auto; padding: 0 6px 0 5px; gap: .45em; font-size: clamp(14px, 3.9vw, 26px); } .h-row:nth-child(n + 4) { grid-column: span 3; } .h-name small span { display: none; }
+  .h-goal, .h-go { width: calc(100% - 8px); margin: 0 4px; } .h-goal { min-height: 66px; } .h-go { grid-area: go; grid-template-columns: auto 1fr; padding-right: 8px; } .title .go { min-width: 0; font-size: clamp(34px, 7vw, 58px); }
+  .h-mine { width: 100%; padding: 0 5px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: start; } .h-mine b { font-size: clamp(21px, 5.6vw, 38px); } .title .h-race { min-height: 56px; margin-right: -8px; } .h-go .btn { min-height: clamp(66px, 9vh, 96px); }
 }
 @media (max-aspect-ratio: 85/100) and (max-height: 720px) {
-  .title { --gap: 8px; } .h-row { min-height: 48px; padding-block: 5px; gap: 2px; } .h-goal { min-height: 56px; padding-block: 5px; } .h-go { gap: 8px 12px; } .h-go .h-race { min-height: 48px; padding-block: 4px; } .h-go .btn { min-height: 54px; }
+  .title { --gap: 11px; } .h-side { gap: 9px; } .h-row { --t: 32px; min-height: 42px; } .h-goal { min-height: 56px; padding-block: 4px 6px; } .h-go { gap: 12px 16px; } .title .h-race { min-height: 46px; } .title .h-houses { width: 104px; } .h-go .btn { min-height: 56px; } .title .go { --up: 8px; --well: 5px; }
 }

@@ -1,13 +1,14 @@
 import './results.css';
 import { HOUSES, RACES } from '../races';
-import { finalOf, houseCups, houseOpen, leadsTo, racesIn, raceNeeds, raceOpen } from '../progress';
+import { finalOf, houseCups, houseOpen, leadsTo, racesIn, raceNeeds, raceOpen, won } from '../progress';
 import type { Cup } from '../progress';
 import type { Spec } from '../specs';
 import * as audio from '../audio';
 import { calm, clock, onDo, ordinal, overlay } from './dom';
 import { METAL, cupIcon, cupName } from './cup';
 import { type Icon, icon } from './icons';
-import { purseChip } from './purse';
+import { countTo, purseChip } from './purse';
+import { shower } from './shower';
 
 export interface Result {
   race: number; place: number; time: number; board: { name: string; color: string; time: number; me: boolean }[];
@@ -35,12 +36,12 @@ const away = (r: Result) => r.time - (r.board[2]?.time ?? r.time);
 /** The one thing this result means. */
 function news(r: Result): News {
   const h = RACES[r.race].house, home = HOUSES[h].name, own = Math.max(r.cup, r.before), lost = !r.cup, opened = lost ? 0 : r.opened.length;
-  if (r.house !== undefined) return { icon: 'unlock', head: `${HOUSES[r.house].name} is open!`, text: `You won a cup in the final of ${home}.`, open: true };
-  if (opened) return { icon: 'unlock', head: opened > 1 ? `${opened === 2 ? 'Two' : opened} new rooms are open!` : r.opened[0] === finalOf(h) ? 'The final is open!' : 'A new room is open!', text: `${and(r.opened.map(i => RACES[i].title))}${opened > 1 ? ' are' : ' is'} waiting for you.`, open: true };
-  if (houseCups(h).gold === houseCups(h).of && r.cup > r.before) return { icon: 'trophy', head: `${home} is golden!`, text: 'You have won every gold cup in this house.' };
-  if (r.houseDone) return { icon: 'trophy', head: h + 1 < HOUSES.length ? `You finished ${home}!` : 'You won every house!', text: purpose(h) };
-  if (ready(r) && r.pay.before < r.pay.goal!.price) return { icon: 'star', head: `You can unlock ${r.pay.goal!.name}!`, text: `It costs ${r.pay.goal!.price} stars, and you have ${r.pay.total}.`, buy: true };
-  if (lost && !own) return { icon: 'trophy', head: away(r) < 1.5 ? 'So close!' : 'Good run!', text: `Finish in the top 3 to win a cup. You were ${Math.max(.1, away(r)).toFixed(1)} s away.` };
+  if (r.house !== undefined) return { icon: 'unlock', head: `${HOUSES[r.house].name} is open`, text: `You won a cup in the final of ${home}.`, open: true };
+  if (opened) return { icon: 'unlock', head: opened > 1 ? `${['Two', 'Three'][opened - 2] ?? opened} new rooms are open` : r.opened[0] === finalOf(h) ? 'The final is open' : 'A new room is open', text: `${and(r.opened.map(i => RACES[i].title))}${opened > 1 ? ' are' : ' is'} waiting for you.`, open: true };
+  if (houseCups(h).gold === houseCups(h).of && r.cup > r.before) return { icon: 'trophy', head: `${home} is golden`, text: 'You have won every gold cup in this house.' };
+  if (r.houseDone) return { icon: 'trophy', head: RACES.every((_, i) => won(i)) ? 'You won every room in every house' : `You won every room in ${home}`, text: purpose(h) };
+  if (ready(r) && r.pay.before < r.pay.goal!.price) return { icon: 'star', head: `You can unlock ${r.pay.goal!.name}`, text: `It costs ${r.pay.goal!.price} stars, and you have ${r.pay.total}.`, buy: true };
+  if (lost && !own) return { icon: 'trophy', head: away(r) < 1.5 ? 'So close' : 'Good run', text: `Finish in the top 3 to win a cup. You were ${Math.max(.1, away(r)).toFixed(1)} s away.` };
   if (!r.before && r.cup) { // a cup that does not open anything on its own yet
     const shut = racesIn(h).find(i => leadsTo(i).includes(r.race) && !raceOpen(i)), also = shut === undefined ? [] : raceNeeds(shut).map(n => RACES[n.race].title);
     if (shut !== undefined && also.length) return { icon: 'lock', head: 'One more cup to go', text: `Win a cup in ${and(also)} too, and ${RACES[shut].title} opens.` };
@@ -57,37 +58,43 @@ function saving(r: Result) {
 
 /** After the finish. `map` goes to the house map, where newly opened rooms are unveiled. `change` goes to the garage, to look at one vehicle in particular if it is given. */
 export function results(r: Result, h: { again: () => void; change: (see?: Spec) => void; map: () => void }) {
-  const n = news(r), lost = !r.cup, first = r.board[0].time, { track, place, before, total } = r.pay, got = track + place, buy = ready(r);
+  const n = news(r), fresh = n.open || n.buy, lost = !r.cup, first = r.board[0].time, { track, place, before, total } = r.pay, got = track + place, buy = ready(r);
   const main: What = n.buy ? 'change' : lost ? 'again' : 'map', others = (['again', 'change', 'map'] as What[]).filter(w => w !== main), LABEL: Record<What, string> = { again: lost ? 'Try again' : 'Race again', change: buy ? `Unlock ${r.pay.goal!.name}` : 'Garage', map: n.open ? 'See what opened' : 'Map' }, PIC: Record<What, Icon> = { again: 'restart', change: 'unlock', map: n.open ? 'unlock' : 'map' };
   const btn = (w: What) => `<button class="btn${w === main ? '' : ' alt'}" data-do="${w}"${w === main ? ' data-first' : ''}${w === 'map' ? ' data-back' : ''}>${w === main ? icon(PIC[w]) : ''}${LABEL[w]}</button>`;
   const gain = r.best !== undefined ? r.best - r.time : 0, beaten = r.isRecord && r.best !== undefined, note = r.isRecord ? r.best === undefined ? 'Your first time here' : `New best, ${Math.max(.01, gain).toFixed(2)} s faster` : `Best ${clock(r.best ?? r.time)}`;
-  const from = got ? `${track ? `<span><b>+${track}</b> star${track > 1 ? 's' : ''} caught${place ? '' : '. You keep them!'}</span>` : ''}${place ? `<span><b>+${place}</b> for ${th(r.place)} place</span>` : ''}` : '<span>No stars this time. Catch them on the way!</span>';
-  const e = overlay(`results${n.open ? ' open' : ''}`, `
+  const from = got ? `${track ? `<span><b>+${track}</b> star${track > 1 ? 's' : ''} caught${place ? '' : ', yours to keep'}</span>` : ''}${place ? `<span><b>+${place}</b> for ${th(r.place)} place</span>` : ''}` : '<span>No stars this time. Catch them on the way.</span>';
+  const e = overlay(`results${lost ? ' quiet' : ''}`, `
     <div class="r-top"><h1 class="r-place" aria-label="${th(r.place)} place">${r.place}<small>${ordinal(r.place).toLowerCase()}</small></h1>
       <div><div class="r-cup"${lost ? '' : ' data-won'}>${cupIcon(r.cup)}<b>${lost ? 'No cup' : cupName(r.cup)}</b></div>
       <p class="r-time"><b>${clock(r.time)}</b><span${beaten ? ' class="r-best"' : ''}>${note}</span></p></div></div>
     <div class="r-pay"><p class="r-got">${from}</p><p class="r-have">${purseChip(total)}<span>${saving(r)}</span></p></div>
-    <div class="r-news" role="status">${icon(n.icon)}<div><h2>${n.head}</h2><p>${n.text}</p></div></div>
+    <div class="r-news${fresh ? ' glass' : ''}" role="status"><span class="r-sign">${n.open ? icon('lock') : ''}${icon(n.icon)}</span><div><h2>${n.head}</h2><p>${n.text}</p></div></div>
     <div class="r-acts">${btn(main)}${others.map(btn).join('')}</div>
     <ol class="r-board glass">${r.board.map((b, i) => `<li class="${b.me ? 'me' : ''}" style="--v:${b.color};--i:${i}"><b>${i + 1}</b><i></i><span>${b.name}</span><span>${i ? `+${(b.time - first).toFixed(2)}` : clock(b.time)}</span></li>`).join('')}</ol>`);
 
-  // The show: a class for each beat, so skipping it is only a matter of setting them all at once. First the cup, then the stars, then what it means.
-  const chip = e.querySelector<HTMLElement>('.purse')!, sum = chip.querySelector('b')!, timers: number[] = []; let on = true;
+  // The show: a class for each beat, so skipping it is only a matter of setting them all at once. The place lands, the cup is set down and the player's row clicks into the board, then the stars are counted, then what it all means. The buttons are there throughout.
+  const chip = e.querySelector<HTMLElement>('.purse')!, sum = chip.querySelector('b')!, timers: number[] = [], born = performance.now(), HOP = 260, ticks = Math.min(12, got); let on = true;
   const beat = (at: number, f: () => void) => { timers.push(window.setTimeout(() => { if (e.isConnected) f(); }, at)); };
-  const end = () => { if (!on) return; on = false; timers.forEach(clearTimeout); sum.textContent = String(total); e.classList.add('go', 'won', 'paid', 'told', 'still'); };
+  const end = () => { if (!on) return; on = false; timers.forEach(clearTimeout); e.querySelectorAll('.r-star').forEach(s => s.remove()); sum.textContent = String(total); e.classList.add('won', 'paid', 'told', 'still'); };
+  /** One star hops from the words that say where it came from into the purse. */
+  const hop = (k: number) => {
+    const words = e.querySelectorAll('.r-got b'), a = words[k < track * ticks / got ? 0 : words.length - 1].getBoundingClientRect(), b = chip.querySelector('.ico')!.getBoundingClientRect(), s = document.createElement('span'); s.className = 'r-star'; s.innerHTML = icon('star'); e.append(s);
+    const at = (r: DOMRect, up = 0, size = 1, turn = 0) => `translate(${r.x + r.width / 2}px, ${r.y + r.height / 2 - up}px) rotate(${turn}deg) scale(${size})`, half = new DOMRect((a.x + a.width / 2 + b.x + b.width / 2) / 2, Math.min(a.y, b.y));
+    s.animate([{ transform: at(a, 0, .5), easing: 'cubic-bezier(.2, .7, .5, 1)' }, { transform: at(half, 26, 1.25, 80), easing: 'cubic-bezier(.5, 0, .8, .5)' }, { transform: at(b, 0, .9, 144) }], HOP).finished.then(() => s.remove(), () => {});
+  };
   if (calm()) end(); else {
-    const cupAt = 520, pay = lost ? 520 : 1100, ticks = Math.min(12, got), gap = ticks > 1 ? Math.min(95, 900 / (ticks - 1)) : 0, t = pay + (got ? 340 + gap * Math.max(0, ticks - 1) : 260);
-    sum.textContent = String(before); beat(20, () => e.classList.add('go')); beat(210, () => audio.play.stamp());
-    if (!lost) { beat(cupAt, () => e.classList.add('won')); beat(cupAt + 130, () => audio.play.star(r.cup as 1 | 2 | 3)); }
-    beat(pay, () => e.classList.add('paid')); for (let k = 0; k < ticks; k++) beat(pay + 220 + k * gap, () => { sum.textContent = String(before + Math.round(got * (k + 1) / ticks)); audio.play.pay(k); chip.classList.toggle('beat', k % 2 === 0); });
-    beat(t, () => e.classList.add('told')); if (n.open) beat(t + 148, () => audio.play.stamp()); beat(t + 400, end);
+    const pay = lost ? 420 : 780, gap = ticks > 1 ? Math.min(85, 760 / (ticks - 1)) : 0, t = pay + (got ? HOP + 200 + gap * Math.max(0, ticks - 1) : 240);
+    sum.textContent = String(before); beat(lost ? 120 : 190, () => audio.play.thud());
+    if (!lost) { beat(190, () => shower(e, r.place, r.board.find(b => b.me)?.color)); beat(400, () => e.classList.add('won')); beat(560, () => audio.play.star(r.cup as 1 | 2 | 3)); }
+    beat(pay, () => e.classList.add('paid')); for (let k = 0; k < ticks; k++) { beat(pay + 60 + k * gap, () => hop(k)); beat(pay + 60 + HOP + k * gap, () => { const n = before + Math.round(got * (k + 1) / ticks), last = k === ticks - 1; audio.play.pay(k); chip.classList.toggle('beat', !last && k % 2 === 0); if (last) countTo(chip, +sum.textContent!, n, 1); else sum.textContent = String(n); }); }
+    beat(t, () => e.classList.add('told')); if (n.open) beat(t + 120, () => audio.play.unlock()); beat(t + 900, end);
   }
-  // A key or tap that ends the show does nothing else, and neither do keys still held down from the race.
+  // Any press ends the show, and one on a button does its work as well. Only the drift key, still being hammered from the race, and keys held down since then choose nothing.
   const off = new AbortController();
   addEventListener('keydown', k => {
     if (!e.isConnected) { off.abort(); return; }
-    if ((on || k.repeat) && (k.code === 'Enter' || k.code === 'Space')) { k.preventDefault(); k.stopPropagation(); } if (!k.repeat) end();
+    if ((k.repeat || performance.now() - born < 400) && (k.code === 'Enter' || k.code === 'Space')) { k.preventDefault(); k.stopPropagation(); } if (!k.repeat) end();
   }, { capture: true, signal: off.signal });
   e.addEventListener('pointerdown', end);
-  onDo(e, w => { if (on) { end(); return; } off.abort(); if (w === 'change') h.change(buy ? r.pay.goal : undefined); else h[w as 'map'](); }); return e;
+  onDo(e, w => { end(); off.abort(); if (w === 'change') h.change(buy ? r.pay.goal : undefined); else h[w as 'map'](); }); return e;
 }

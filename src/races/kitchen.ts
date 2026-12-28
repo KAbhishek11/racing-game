@@ -6,35 +6,39 @@ import { trackLayout } from '../track';
 
 /** Tops: the stone worktops are the zero level, the butcher's block island is lower, the floor is far below. */
 export const ISLAND = { x0: -114, x1: 62, z0: -30, z1: 68, y: -15 }, FLOOR = -92;
+/** What carries the landing ramp: a stool from the floor, a stock pot upside down on it, two cookery books on that. y is the top of the books. */
+export const PROP = { x: 93, z: 54, y: -8.2, r: 12.5, pot: -12.6, seat: FLOOR + 61.4 };
 const I = ISLAND.y + .1;
 
 /**
  * Off the island up a ramp, over a bread board to the long worktop, back past the toaster, across the hob under a swinging
- * ladle, through the flour, over the full sink on a drying rack, and off the end of the worktop down to the island again.
+ * ladle, through the flour, over the full sink on a drying rack, and off the end of the worktop
+ * down to a long ramp that brings it back to the island.
  */
 export const KITCHEN: PathDef = {
-  halfWidth: 6, bank: .05,
+  halfWidth: 6, bank: .05, banks: [{ from: [-34, -10], to: [-58, -34], bank: .012 }, { from: [-58, -80], to: [-92, -101], bank: .012 }, { from: [170, 0], to: [179.5, 38], bank: .03 }], // leaning less on both ends of the bridge and after the rack: the lean lifts the road, and cars would skip off it
   grounds: [
-    { ...ISLAND, kind: 'wood' }, { x0: -150, x1: 206, z0: -160, z1: -82, y: 0, kind: 'stone' },
+    { ...ISLAND, kind: 'wood' }, { x0: PROP.x - 12, x1: PROP.x + 12, z0: PROP.z - 8.5, z1: PROP.z + 8.5, y: PROP.y, kind: 'book' }, { x0: -150, x1: 206, z0: -160, z1: -82, y: 0, kind: 'stone' },
     // The window worktop, with a hole where the sink is.
     { x0: 128, x1: 206, z0: -90, z1: -50, y: 0, kind: 'stone' }, { x0: 128, x1: 146, z0: -50, z1: -2, y: 0, kind: 'stone' }, { x0: 194, x1: 206, z0: -50, z1: -2, y: 0, kind: 'stone' }, { x0: 128, x1: 206, z0: -2, z1: 112, y: 0, kind: 'stone' },
   ],
   points: [
     [22, I, 54], [0, I, 54], [-26, I, 54], [-52, I, 54], [-74, I, 54], [-85.6, I + .2, 49.4], [-90.5, I + .3, 38], [-85.6, I + .2, 26.6], [-74, I, 22], [-52, I, 22], [-26, I, 22], [0, I, 22], [16, I, 22],
-    [29, I, 22], [40.6, I, 17.3], [45.4, I, 6], [40.6, I, -5.3], [28, I + .4, -10], [10, -11.4, -10], [-10, -6.9, -10], [-29, -2.2, -10], [-44, 1.2, -10.4], [-54, 1.5, -15], [-58, 1.5, -25],
-    [-58, 1.5, -44], [-58, 1.5, -64], [-58, 1.5, -84], [-62, .8, -95.5], [-73, .2, -101], [-88, .1, -101], [-103, .1, -101], [-114.6, .1, -105.7], [-119.3, .1, -117], [-114.6, .1, -128.3], [-103, .1, -133],
+    [29, I, 22], [40.6, I, 17.3], [45.4, I, 6], [40.6, I, -5.3], [28, I + .4, -10], [10, -11.4, -10], [-10, -6.6, -10], [-27, -2.4, -10], [-42, .1, -10.4], [-53, 1.1, -15], [-58, 1.5, -25],
+    [-58, 1.5, -44], [-58, 1.5, -64], [-58, 1.5, -84], [-62, 1.2, -95.5], [-73, .7, -101], [-88, .1, -101], [-103, .1, -101], [-114.6, .1, -105.7], [-119.3, .1, -117], [-114.6, .1, -128.3], [-103, .1, -133],
     [-84, .1, -133], [-62, .1, -132.5], [-43, .1, -127], [-26, .1, -119], [-8, .1, -115.5], [14, .1, -115], [36, .1, -115], [58, .1, -112], [80, .1, -108], [102, .1, -109], [124, .1, -112],
-    [143, .1, -110], [160, .1, -101.5], [169, .1, -86], [170, .1, -68], [170, .1, -48], [170, .1, -26], [170, .1, -4], [174, .1, 10], [180, .1, 23], [179.5, .2, 38], [170.5, .7, 50], [156, 1.9, 54.6], [142, 3.6, 54.6], [128, 5.4, 54.4],
-    [112, 6, 54.2], [94, 2.6, 54], [77, -4.2, 54], [62, -10, 54], [48, -13.2, 54], [35, I, 54],
+    [143, .1, -110], [160, .1, -101.5], [169, .1, -86], [170, .1, -68], [170, .1, -48], [170, .1, -26], [170, .1, -4], [174, .1, 10], [180, .1, 23], [179.5, .2, 38], [170.5, .7, 50], [156, 1.9, 54.6], [142, 3.9, 54.6], [128, 5.9, 54.4],
+    // The leap: 24 across, then down a long ramp that falls the way the cars do, propped on a stool by the end of the island.
+    [121, 6.8, 54.2], [114, 2.4, 54.1], [105, -.3, 54], [92, -4, 54], [80, -7.4, 54], [68, -10.6, 54], [58, -13.1, 54], [50, -14.6, 54], [42, I, 54], [35, I, 54],
   ],
-  gap: { from: [128, 54.4], to: [61, 54] },
+  gap: { from: [128, 54.4], to: [105, 54] },
   pads: [[-64, 22, 0], [16, -10, 0], [-80, -133, -2.4], [150, 54.6, 0], [112, -110.5, 2.4]],
   surfaces: [
     { id: 'block', kind: 'wood', from: [24, 54], to: [-60, 54], y: I },
     { id: 'block2', kind: 'wood', from: [-58, 22], to: [38, -7.2], y: I },
     { id: 'towel', kind: 'cloth', from: [-46, 22], to: [4, 22], y: I + .06 },
     { id: 'bridge', kind: 'wood', from: [-58, -24], to: [-58, -88], y: 1.5, rail: true },
-    { id: 'stone', kind: 'stone', from: [-76, -101], to: [170, -52], y: .02 },
+    { id: 'stone', kind: 'stone', from: [-87, -101], to: [170, -52], y: .02 },
     { id: 'hob', kind: 'metal', from: [-22, -117.5], to: [38, -114.8], y: .14 },
     { id: 'drainer', kind: 'metal', from: [169.4, -83], to: [170, -52], y: .14 },
     { id: 'rack', kind: 'metal', from: [170, -51], to: [170, 1], y: .26, rail: true },
@@ -45,7 +49,7 @@ export const KITCHEN: PathDef = {
     { kind: 'milk', at: [-10, 22], d: 1.4, w: 3.8, len: 15 }, { kind: 'butter', at: [43.6, -1], d: 2.6, w: 2.2, len: 7 }, { kind: 'ice', at: [-114, -129], d: 1.6, w: 3.4, len: 13 },
     { kind: 'flour', at: [74, -109], d: .8, w: 4.8, len: 21 }, { kind: 'ice', at: [170, -68], d: -2.6, w: 2.8, len: 15 },
   ],
-  hops: [{ at: [-29, 22], d: 2.6, w: 2.2, power: .9 }, { at: [55, -112.4], d: 2.8, w: 2.2, power: 1.25 }],
+  hops: [{ at: [-29, 22], d: 2.6, w: 2.2, power: 1.05 }, { at: [55, -112.4], d: 2.8, w: 2.2, power: 1.25 }],
 };
 
 /** Things standing on the stone: x, z, radius, height. tools/blender/room_kitchen.py models each one at the same spot. */
@@ -69,11 +73,11 @@ const ON_ISLAND: [number, number, number, number][] = [
 
 export function layout(): Layout {
   const path = new Path(KITCHEN), y = ISLAND.y;
-  const colliders: Collider[] = [...ON_STONE.map(([x, z, r, h]) => cyl(x, z, r, 0, h)), ...ON_ISLAND.map(([x, z, r, h]) => cyl(x, z, r, y, y + h)), box(6, 50, -138, 64, 20, 44), ...trackLayout(path).colliders];
+  const colliders: Collider[] = [...ON_STONE.map(([x, z, r, h]) => cyl(x, z, r, 0, h)), ...ON_ISLAND.map(([x, z, r, h]) => cyl(x, z, r, y, y + h)), box(6, 50, -138, 64, 20, 44), cyl(PROP.x, PROP.z, PROP.r, PROP.seat, PROP.pot), cyl(PROP.x, PROP.z, 16.5, PROP.seat - 3.4, PROP.seat), ...trackLayout(path).colliders];
   return { id: 'kitchen', sun: [1, .34, .12], windows: [{ wall: 206, y0: 22, y1: 112, z0: -104, z1: 30 }, { wall: 206, y0: 22, y1: 112, z0: 50, z1: 108 }, { wall: 206, y0: -84, y1: 112, z0: 140, z1: 206 }],
     world: { kind: 'car', path, laps: 3, colliders, gates: [], winds: [], bounds: { x: 206, y: 200, z: 160 }, movers: [
-      { id: 'ladle', r: 2.7, h: 8, tip: [0, -40.5, 0], move: { k: 'swing', at: [8, 44, -115], angle: .3, time: 4.4, axis: 'x' } },
-      { id: 'vacuum', r: 0, h: 0, move: { k: 'circle', at: [95, FLOOR, 14], r: 13, time: 11 } },
+      { id: 'ladle', r: 2.7, h: 8, tip: [0, -40.5, 0], move: { k: 'swing', at: [8, 44, -115], angle: .3, time: 6.4, axis: 'x' } },
+      { id: 'vacuum', r: 0, h: 0, floor: FLOOR, move: { k: 'circle', at: [95, FLOOR, 9], r: 11, time: 11 } },
     ] } };
 }
 

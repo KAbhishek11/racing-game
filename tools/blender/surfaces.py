@@ -168,6 +168,7 @@ def make(outdir, only=None):
             px = np.ones((N, N, 4), np.float32); px[..., :3] = arr[::-1]
             im.pixels.foreach_set(px.ravel()); im.filepath_raw = os.path.join(outdir, name + suffix + ".jpg"); im.file_format = "JPEG"
             im.save(quality=86); bpy.data.images.remove(im); paths[name + suffix] = os.path.join(outdir, name + suffix + ".jpg")
+    import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import room_garage_props; paths.update(room_garage_props.surfaces(outdir, only))  # concrete and painted blocks for the garage
     return paths
 
 

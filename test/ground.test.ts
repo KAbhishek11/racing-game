@@ -1,7 +1,7 @@
 /** Cars stand on what is really modelled. A made-up road with a flat thing lying on it, made-up toy cars, and a second pair of eyes: rays of three.js itself, straight down onto the same faces. */
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { Ground, feet } from '../src/ground';
+import { Ground, drape, feet, shadowSheet } from '../src/ground';
 import { Path, type PathDef, V, newFrame } from '../src/path';
 import { Model, need } from '../src/vehicles';
 
@@ -85,4 +85,34 @@ describe.each(Object.keys(TOYS))('a car standing: %s', id => {
     put(m, g, 30, 0, { lean: .1 }); m.root.updateMatrixWorld(true); const side = V(1).applyQuaternion(m.root.quaternion); expect(-side.y).toBeGreaterThan(.06); // rolled towards its right
   }, SLOW);
   it('stays whole over a hole in the road', async () => { const g = new Ground(flat, road(flat, undefined, [], 0, 100)), m = await car(); for (let s = 95; s < 110; s += .7) { const up = put(m, g, s, 0); expect(Math.abs(up), `${s}`).toBeLessThan(.6); expect(m.root.quaternion.toArray().every(Number.isFinite)).toBe(true); } }, SLOW);
+  it('lets its wheels hang in the air, and pushes them in at once when it is down', async () => {
+    const solid = road(flat), g = new Ground(flat, solid), m = await car(), all = () => { const y: number[] = []; m.root.traverse(o => { if (/^wheel_/.test(o.name)) y.push(o.position.y - TOYS[id].r); }); return y; };
+    for (let i = 0; i < 30; i++) put(m, g, 30, 0, { dt: 1 / 60 }); for (const y of all()) expect(Math.abs(y)).toBeLessThan(.02);
+    for (let i = 0; i < 40; i++) { const was = all(); put(m, g, 30, 0, { high: 2, loose: true, dt: 1 / 60 }); all().forEach((y, k) => expect(Math.abs(y - was[k])).toBeLessThan(.06)); } for (const y of all()) expect(y).toBeCloseTo(-.1, 2);
+    put(m, g, 30, 0, { dt: 1 / 60 }); for (const y of all()) expect(y).toBeGreaterThan(-.02);
+  }, SLOW);
+  it('goes down on its springs in a landing and comes back once: deeper the harder it was, not at all after a small hop, never into the road', async () => {
+    const solid = road(flat), g = new Ground(flat, solid), m = await car(), body = () => { let y = 0; m.root.traverse(o => { if ((o as THREE.Mesh).isMesh && !/^wheel_/.test(o.parent!.name) && !((o as THREE.Mesh).material instanceof THREE.ShaderMaterial)) y = m.root.worldToLocal(o.getWorldPosition(P)).y; }); return y; };
+    const land = (hit: number) => { for (let i = 0; i < 60; i++) { put(m, g, 30, 0, { dt: 1 / 60 }); m.ride(1 / 60, false, 0); } m.root.updateMatrixWorld(true); const rest = body(), way: number[] = []; let power = 0;
+      for (let i = 0; i < 90; i++) { put(m, g, 30, 0, { dt: 1 / 60 }); power += m.ride(1 / 60, false, i ? 0 : hit); m.root.updateMatrixWorld(true); way.push(body() - rest); if (i < 12) expect(gaps(m, solid).body, `${hit} ${i}`).toBeGreaterThan(-1e-3); } return { way, power }; };
+    const soft = land(8), hard = land(20), hop = land(2); expect(hop.power).toBe(0); expect(Math.max(...hop.way.map(Math.abs))).toBeLessThan(.002); expect(hard.power).toBeGreaterThan(soft.power + .3);
+    for (const { way } of [soft, hard]) { const low = Math.min(...way), at = way.indexOf(low), up = Math.max(...way); expect(low).toBeLessThan(-.03); expect(at).toBeLessThan(9); expect(way.indexOf(up)).toBeGreaterThan(at); expect(up).toBeGreaterThan(.005); expect(up).toBeLessThan(-low * .7); expect(Math.min(...way.slice(way.indexOf(up)))).toBeGreaterThan(-.03); expect(Math.max(...way.slice(50).map(Math.abs))).toBeLessThan(.003); }
+    expect(Math.min(...hard.way)).toBeLessThan(Math.min(...soft.way) - .02);
+  }, SLOW);
+  it('turns its wheels with the road, and lets them run on in the air', async () => {
+    const m = await car(); let w!: THREE.Object3D; m.root.traverse(o => { if (/^wheel_r/.test(o.name)) w = o; }); const turn = (v: number, air: boolean) => { const was = w.rotation.x; m.tick(1 / 60, v, 0, false, .28, air); return was - w.rotation.x; };
+    for (let i = 0; i < 20; i++) turn(30, false); expect(turn(30, false) * TOYS[id].r * 60).toBeCloseTo(30, 0); for (let i = 0; i < 30; i++) turn(5, true); expect(turn(5, true) * TOYS[id].r * 60).toBeGreaterThan(24); for (let i = 0; i < 20; i++) turn(5, false); expect(turn(5, false) * TOYS[id].r * 60).toBeCloseTo(5, 0);
+  });
+});
+
+describe('the shadow under one in a jump', () => {
+  const plain = ring(0), at = (s: number) => plain.frame(s, newFrame()).pos.toArray() as [number, number, number], p = ring(0, { gap: { from: at(60), to: at(80) } }), floor = new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), deck = 4;
+  const down = (y: number) => { const f = new THREE.Mesh(floor.clone().translate(0, y, 0), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); f.updateMatrixWorld(true); return f; }, holed = [...road(p, undefined, [], 0, 60), ...road(p, undefined, [], 80, p.length)];
+  const lay = (g: Ground, s: number, high: number) => { const f = p.frame(s, newFrame()), b = new THREE.Mesh(shadowSheet(2.5, 4)); b.position.copy(f.pos); b.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.right, f.up, f.tan.clone().negate())); drape(b, g, s, high); const a = b.geometry.attributes.position, c = b.geometry.attributes.color; return Array.from({ length: a.count }, (_, i) => ({ y: a.getY(i) + deck, dark: c.getW(i) })); };
+  it('lies on the road, softer the higher it flies', () => { const g = new Ground(p, [...holed, down(0)]); let last = 2; for (const high of [0, 1, 3, 6]) { const all = lay(g, 30, high); for (const { y, dark } of all) { expect(y).toBeCloseTo(deck + .03, 1); expect(dark).toBeLessThan(last); } last = Math.min(...all.map(x => x.dark)); } expect(lay(g, 30, 0)[0].dark).toBeCloseTo(1, 1); });
+  it('falls on the floor under a gap, faintly, and never on a road that is not there', () => { const g = new Ground(p, [...holed, down(1)]); for (const { y, dark } of lay(g, 70, 2)) { expect(y).toBeCloseTo(1.03, 1); expect(dark).toBeLessThan(.35); expect(dark).toBeGreaterThan(0); } });
+  it('is not seen at all with nothing below, and ends at the edge of the road', () => {
+    for (const { dark } of lay(new Ground(p, holed), 70, 2)) expect(dark).toBe(0); const g = new Ground(p, [...holed, down(0)]);
+    for (const { y, dark } of lay(g, 59.5, 1)) { if (dark) expect(Math.abs(y - deck - .03)).toBeLessThan(.1); } expect(lay(g, 59.5, 1).some(x => !x.dark)).toBe(true); expect(lay(g, 59.5, 1).some(x => x.dark > .5)).toBe(true);
+  });
 });

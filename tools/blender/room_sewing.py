@@ -110,7 +110,7 @@ def course(L, rd, rng):
             for k, i in enumerate(range(a_ + 1, b_, 6)): pin(A, rd.P[i] + rd.R[i] * sd * (rd.W[i] + .45) - rd.U[i] * .3, rd.U[i] + rd.R[i] * sd * .16, 2.3, THREAD[k % 5], .4)
     quilt(L, rd, A, rng); trays(L, rd, A, rng); bridges(L, rd, A, rng); lace(L, rd, A, rng); pattern(L, rd, A, rng)
     # Reels and boxes under the raised parts
-    for x, z, h, c in ((94, -24, 7.5, 0), (94, -38, 7.5, 1), (88, -11, 7.4, 3)): reel(A, lambda g: g.at(x, 0, z), 2.9, h, THREAD[c])
+    for x, z, h, c, r in ((94, -24, 7.5, 0, 2.9), (94, -38, 7.5, 1, 2.9), (88, -11, 7.4, 3, 2.9), (26, -4, 2.9, 2, 2.3), (53, -4, 5.6, 1, 2.3)): reel(A, lambda g: g.at(x, 0, z), r, h, THREAD[c])
     A('oak', box(9.6, 7.2, 4.6, .3, 2).at(-106, 0, -38.6), '#c08a5c'); A('oak', box(8, 4.6, 5, .3, 2).at(-106, 0, -26, ry=.06), '#d9b07c'); A('art_tin', sheet(6.4, 3).at(0, 0, 0, ry=.06).at(-105.8, .8, -23.4), '#ffffff', .5)
     # Needle road on the machine's steel plate, with a slide plate line and the feed slot under the needle
     x0, x1 = -3.6, 21.4; A('chrome', box(x1 - x0, .5, 13.4, .1, 1).at((x0 + x1) / 2, .185, 32), '#d5d3cc'); A('matte', rect(8.94, 9.06, 25.6, 38.4, .69), '#2a2826', .2); A('matte', rect(7.6, 10.4, 35.5, 36.9, .691), '#1a1918', .3)
@@ -142,7 +142,8 @@ def quilt(L, rd, A, rng):
                 for a, b, r in ((.27, .3, .1), (.72, .26, .9), (.5, .55, 0), (.25, .78, 1.3), (.76, .76, .4)):
                     bloom(A, lambda g: g.at(x0 + (i + a) * q, top(a, b), cz + b * w, ry=r * 9), 1, pal[(i + j * 2 + i // 5) % 6][0])
     x1, z1 = x0 + nx * q, z0 + nz * 7.6
-    for p, r in (([(x0, z0), (x0, z1), (x1, z1), (x1, z0)], .34),): A('fabric', tube([(x, .2, z) for (a, b), (c, d) in zip(p, p[1:] + p[:1]) for x, z in [(a + (c - a) * t, b + (d - b) * t) for t in np.linspace(.004, .996, 14)]], r, 6, True), '#b5433b', .7)
+    for z, e in ((z0, 62 - 6.5), (z1, 62 + 6.5)):   # piping round the edge, but not across the road: nobody drives over a cord thicker than the felt
+        p = [(x0, e), (x0, z), (x1, z), (x1, e)]; A('fabric', tube([(x, .2, y) for (a, b), (c, d) in zip(p, p[1:]) for x, y in [(a + (c - a) * t, b + (d - b) * t) for t in np.linspace(.004, .996, 14)]], .34, 6), '#b5433b', .7)
     # Bias tape marks both sides of the road, chalk dashes the middle
     for s0, s1 in ((991 * rd.ds, rd.n * rd.ds - .1), (0, 116 * rd.ds)):
         for sd in (-1, 1): A('fabric', strip(rd, s0, s1, sd * 5.75 - .42, sd * 5.75 + .42, .035, 4), '#fbf3df', .8); stitches(A, rd, s0, s1, sd * 5.75, .045, '#b5433b', 1.0, .7, .07)

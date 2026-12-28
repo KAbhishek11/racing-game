@@ -45,7 +45,7 @@ function onRoad(w: World, at: number, d: number): Star | undefined {
 function inAir(w: World, at: number, x: number, y: number): Star | undefined {
   const p = w.path, s = p.wrap(at), b = w.bounds; for (const g of w.gates) if (Math.abs(p.delta(g.s, s)) < (g.sway && !g.gold ? 20 : 9)) return;
   p.frame(at, f); const mid = airway(p, w.gates, at, 0, V()), pos = mid.clone().addScaledVector(f.right, x).addScaledVector(f.up, y);
-  if (Math.abs(pos.x) > b.x - 3 || Math.abs(pos.z) > b.z - 3 || pos.y < 3 || pos.y > b.y - 3 || !free(w, pos, ROOM.air) || !free(w, mid.lerp(pos, .5), ROOM.air - .6)) return;
+  if (b.round && Math.hypot(pos.x, pos.z) > b.x - 3 || Math.abs(pos.x) > b.x - 3 || Math.abs(pos.z) > b.z - 3 || pos.y < 3 || pos.y > b.y - 3 || !free(w, pos, ROOM.air) || !free(w, mid.lerp(pos, .5), ROOM.air - .6)) return;
   return { at, pos, foot: pos, up: f.up.clone(), right: f.right.clone(), tan: f.tan.clone() };
 }
 

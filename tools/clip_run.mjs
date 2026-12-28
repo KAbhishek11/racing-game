@@ -1,6 +1,6 @@
 // Measures whether vehicles sink into, float over or cut through things, in hidden browsers, and says so in a table. Ends with code 1 if anything is wrong.
-//   node tools/clip_run.mjs [garage|covers|races] [race] [race] ...   (all three, and all races, without a name)
-// garage: every vehicle on its stand, turned all the way round. covers: the parked vehicles of each race's picture. races: everyone in a race that drives itself; the second leg of one is a line of its own.
+//   node tools/clip_run.mjs [stands|covers|races] [race] [race] ...   (all three, and all races, without a name)
+// stands: every vehicle on its stand, turned all the way round. covers: the parked vehicles of each race's picture. races: everyone in a race that drives itself; the second leg of one is a line of its own.
 // Needs `npx vite --port 5188 --strictPort` running, or BASE=http://localhost:<port>/. AT=3 is how many browsers run at once, LOOKS=70 how often a race is looked at (every 25 frames, about a lap), V=4 another vehicle for the player, VIA="nice" a command to start each browser through.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -8,9 +8,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = dirname(fileURLToPath(import.meta.url)), env = process.env, asked = process.argv.slice(2), KINDS = ['garage', 'covers', 'races'], LOOKS = Number(env.LOOKS ?? 70);
+const here = dirname(fileURLToPath(import.meta.url)), env = process.env, asked = process.argv.slice(2), KINDS = ['stands', 'covers', 'races'], LOOKS = Number(env.LOOKS ?? 70);
 /** Each race with the kind of vehicle in it, and the kind that comes after. */
-const ALL = [...readFileSync(join(here, '../src/races.ts'), 'utf8').matchAll(/\{ id: '(\w+)'.*?kind: '(\w+)'(?:, then: '(\w+)')?/g)].map(m => ({ id: m[1], air: m[2] !== 'car', then: m[3] }));
+const ALL = [...readFileSync(join(here, '../src/races.ts'), 'utf8').matchAll(/\{ id: '(\w+)'.*?kind: '(\w+)'(?:, then: '(\w+)')?/g)].map(m => ({ id: m[1], air: !['car', 'bike'].includes(m[2]), then: m[3] }));
 const kinds = KINDS.filter(k => asked.includes(k)), ids = asked.filter(a => !KINDS.includes(a)), odd = ids.filter(id => !ALL.some(r => r.id === id)); if (odd.length || !ALL.length) { console.error('No such race:', odd.join(', '), '\nThere are', ALL.map(r => r.id).join(', ')); process.exit(1); }
 
 /** What passes. Wheels and underside in units (a car is 3 long); nothing may touch a plane. Of a car only what is over .1 above the bottom of the wheel or body counts, and a few edges of that may brush loose things (`high`); in a race that is shown but not judged, as cars do push through crumbs. `share`: of all looks in a race that may be bad, as a wheel hangs over the lip of a jump or rides up a crumb now and then; `deep`: no wheel or underside ever further in than this. */
@@ -33,7 +33,7 @@ const worst = l => ({ sunk: Math.min(0, ...l.map(x => x.sunk ?? 0)), float: Math
 async function measure(j, n) {
   if (j.what === 'races') {
     const r = await ask(n, `race=${j.id}&auto&all&q=0${env.V ? '&v=' + env.V : ''}`, [tool(`c.drive(${LOOKS}, 25, { leg: ${j.leg ?? 0} })`)]), of = r.legs[j.leg ?? 0] ?? { looks: 0, bad: 0 }, all = worst(Object.values(r.ids));
-    return { ...all, cuts: j.air ? all.cuts : Math.max(0, ...Object.values(r.ids).map(x => x.high ?? 0)), looks: of.looks, bad: of.bad, ok: of.looks > 0 && of.bad <= of.looks * OK.share[j.air ? 'air' : 'car'] && (j.air || Math.min(all.sunk, all.body) >= OK.deep), notes: r.worst.filter(b => b.leg === (j.leg ?? 0)).slice(0, 4).map(b => `${b.id}${b.me ? ' (player)' : ''} at ${b.s} of the lap, ${b.lat} aside: ${wrong(b, b.air) || 'cuts ' + b.cuts}`) };
+    return { ...all, cuts: j.air ? all.cuts : Math.max(0, ...Object.values(r.ids).map(x => x.high ?? 0)), looks: of.looks, bad: of.bad, ok: of.looks > 0 && of.bad <= of.looks * OK.share[j.air ? 'air' : 'car'] && (j.air || Math.min(all.sunk, all.body) >= OK.deep), notes: [...of.reared ? [`left out: ${of.reared} looks where only the front wheel of a bike was up, by its wheelie (highest ${of.rearedTo})`] : [], ...r.worst.filter(b => b.leg === (j.leg ?? 0)).slice(0, 4).map(b => `${b.id}${b.me ? ' (player)' : ''} at ${b.s} of the lap, ${b.lat} aside: ${wrong(b, b.air) || 'cuts ' + b.cuts}`)] };
   }
   if (j.what === 'covers') {
     const r = await ask(n, `screen=title&cover=${j.id}&all&q=0`, [shown, 'wait:600', tool('c.parked()')]), l = r.cast.map(x => { const [, id, o] = /^(\S+) (.*)$/.exec(x), c = JSON.parse(o), w = Object.values(c.wheels ?? {}); return { id, sunk: Math.min(0, ...w), float: Math.max(0, ...w), body: Math.min(0, c.body ?? 0), cuts: c.cuts, into: c.into, high: c.high, highInto: c.highInto }; });

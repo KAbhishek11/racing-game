@@ -1,0 +1,19 @@
+/* The way in: what comes after the loading page, whose own styles are in index.html so that they are there first. The name is dropped on the picture like a toy on a table, and flies to its place on the first page when something is pressed (opening.ts). */
+body[data-opening] .title { visibility: hidden; } .title::before { transition: opacity .4s; } body[data-opening] .title::before { opacity: 0; }
+.opening { cursor: pointer; pointer-events: auto; }
+/* the dark of the loading page, which lets the room through */
+.opening::before { content: ""; position: absolute; inset: 0; background: var(--night); transition: opacity .6s; } .opening[data-photo]::before { opacity: .62; } .opening:is([data-step="open"], [data-step="go"])::before { opacity: 0; }
+/* a little dark behind the prompt */
+.opening::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #120a148c, #120a1400 26%); opacity: 0; transition: opacity .3s; } .opening[data-step="open"]::after { opacity: 1; }
+.opening .wordmark { z-index: 1; will-change: transform; }
+.o-go { position: absolute; z-index: 2; inset: 0; width: 100%; display: flex; align-items: flex-end; justify-content: center; padding-bottom: max(4.5vh, var(--edge-y)); outline: 0; } #ui .o-go { visibility: visible; } .o-go .btn { font-size: clamp(20px, 1.8vw, 28px); opacity: 0; transition: --deep .42s var(--spring), opacity .25s; } .opening:is([data-ask], [data-step="open"]) .o-go .btn { opacity: 1; }
+.opening[data-step="go"] { cursor: default; & .o-go .btn { font-size: clamp(20px, 1.8vw, 28px); opacity: 0; transition: --deep .05s, opacity .16s .09s; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .opening[data-step="open"] { & .wordmark { animation: o-drop .95s both; } & .o-go .btn { animation: o-ask .4s 1.15s var(--spring) backwards; } }
+  @keyframes o-drop {
+    0% { transform: translateY(var(--mid)) scale(.8); animation-timing-function: cubic-bezier(.2, .7, .3, 1); } 40% { transform: translateY(-2vh) scale(1.2) rotate(-3deg); animation-timing-function: cubic-bezier(.7, 0, .95, .5); }
+    62% { transform: scale(1.01, .965) translateY(1vh); animation-timing-function: ease-out; } 74% { transform: translateY(-1.3vh) rotate(.6deg); animation-timing-function: ease-in; } 86% { transform: scale(1.004, .988) translateY(.2vh); } 100% { transform: none; }
+  }
+  @keyframes o-ask { from { scale: .6; opacity: 0; } }
+}
