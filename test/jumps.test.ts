@@ -10,8 +10,8 @@ import { tuning, vehiclesFor } from '../src/specs';
 import { makeField } from '../src/field';
 
 declare const process: { env: Record<string, string | undefined> };
-const DT = 1 / 60, ids = ['dining', 'garage', 'kitchen', 'pool', 'final', 'sewing'] as const, deg = 180 / Math.PI;
-const load: Record<(typeof ids)[number], () => Promise<{ layout(): { world: World } }>> = { dining: () => import('../src/races/dining'), garage: () => import('../src/races/garage'), kitchen: () => import('../src/races/kitchen'), pool: () => import('../src/races/pool'), final: () => import('../src/races/final'), sewing: () => import('../src/races/sewing') };
+const DT = 1 / 60, ids = ['dining', 'garage', 'kitchen', 'pool', 'final', 'sewing', 'cab', 'counter', 'freezer'] as const, deg = 180 / Math.PI;
+const load: Record<(typeof ids)[number], () => Promise<{ layout(): { world: World } }>> = { dining: () => import('../src/races/dining'), freezer: () => import('../src/races/freezer'), garage: () => import('../src/races/garage'), kitchen: () => import('../src/races/kitchen'), pool: () => import('../src/races/pool'), final: () => import('../src/races/final'), sewing: () => import('../src/races/sewing'), cab: () => import('../src/races/cab'), counter: () => import('../src/races/counter') };
 /** ONLY=garage looks at one race; the table says how each jump is flown. */
 const only = process.env.ONLY;
 for (const id of ids) if (!only || only === id) describe(id, async () => {

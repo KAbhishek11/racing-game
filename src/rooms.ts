@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { addArt, artwork } from './art';
-import { BREEZE, FRAGMENT, VERTEX, drafts, flicker, loosen, outside, steam, wind } from './breeze';
+import { BREEZE, type Breeze, FRAGMENT, VERTEX, airs, drafts, flicker, loosen, outside, steam, wind } from './breeze';
 import { Works } from './launch';
 import type { Layout, Window } from './layout';
 import { Mover, World, moverPose } from './racers';
@@ -15,13 +15,14 @@ export interface Room {
   /** Launchers, jump lips and spring pads of its roads, see launch.ts. */ works: Works[];
   /** Direction towards the sun, and its irradiance. */ sun: THREE.Vector3; sunColor: THREE.Color; windows: Window[];
   env: THREE.Texture; exposure: number;
+  /** Out of doors, see Layout. */ open?: Layout['open'];
   /** Average brightness of the room, in the same units as the light maps. */ level: number;
   /** t: seconds, for things that only glow. clock: race time, for everything that moves. */ tick(t: number, clock: number): void;
   /** The wind in it, see breeze.ts. t: seconds, k: from 0, where all is exactly as modelled, to 1. */ air(t: number, k: number): void;
   /** Frees GPU memory. Everything uploads again if the room is used later. */ release(): void;
 }
 interface Finish { surf?: string; rough?: number; metal?: number; normal?: number }
-interface Meta { pages: Record<string, { scale: number }>; sun: { dir: [number, number, number]; color: [number, number, number]; strength: number }; windows: Window[]; materials: Record<string, Finish>; exposure?: number }
+interface Meta { pages: Record<string, { scale: number }>; sun: { dir: [number, number, number]; color: [number, number, number]; strength: number }; windows: Window[]; materials: Record<string, Finish>; exposure?: number; /** Picture of the sky, in surfaces/, for a place out of doors. */ sky?: string }
 
 const BASE = import.meta.env.BASE_URL;
 const images = new THREE.ImageLoader(), surfaces = new Map<string, Promise<THREE.Texture | undefined>>();
@@ -37,17 +38,20 @@ const surface = (name: string, srgb: boolean) => surfaces.get(name) ?? surfaces.
  * Baked light holds everything except the vehicles. This patch lets vehicles cast shadows on it (only
  * the sun's share is removed), keeps bumps visible, and dims reflections wherever the room is dark.
  */
-function baked(m: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>, detail: boolean, scuffed: boolean) {
+function baked(m: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>, detail: boolean, scuffed: boolean, sea = false) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX.head}`).replace('#include <begin_vertex>', `#include <begin_vertex>${VERTEX.body}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec3 uSun; uniform float uLevel; ${FRAGMENT.head}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
+      .replace('#include <common>', `#include <common>\nuniform vec3 uSun; uniform float uLevel, uTide; ${FRAGMENT.head}`)
+      .replace('#include <map_fragment>', `
+        ${sea ? 'diffuseColor *= .5 * (texture2D(map, vMapUv + uTide * vec2(.011, .006)) + texture2D(map, vMapUv.yx * .43 - uTide * vec2(.005, .007)));' : '#include <map_fragment>'}
         ${detail ? `{ vec3 W = vec3(.3, .5, .2); float a = dot(textureLod(map, vMapUv, 9.).rgb, W);
           float d = dot(texture2D(map, vMapUv * 7.3 + .37).rgb, W) / max(a, .01);
           diffuseColor.rgb *= mix(1., d, .55 * smoothstep(60., 6., vViewPosition.z)); }` : ''}`)
       .replace('#include <roughnessmap_fragment>', scuffed ? 'float roughnessFactor = clamp(roughness * (.7 + .6 * texture2D(roughnessMap, vRoughnessMapUv).g), .06, 1.);' : '#include <roughnessmap_fragment>')
+      .replace('#include <normal_fragment_maps>', sea ? `vec3 mapN = texture2D(normalMap, vNormalMapUv + uTide * vec2(.011, .006)).xyz + texture2D(normalMap, vNormalMapUv.yx * .43 - uTide * vec2(.005, .007)).xyz - 1.;
+        mapN.xy *= normalScale * mix(1., .3, smoothstep(300., 2600., vViewPosition.z)); normal = normalize(tbn * mapN);` : '#include <normal_fragment_maps>') // two swells crossing
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
         reflectedLight.directDiffuse = vec3(0.); reflectedLight.directSpecular = vec3(0.);
         vec3 bakedE = texture2D(lightMap, vLightMapUv).rgb * lightMapIntensity;
@@ -63,14 +67,14 @@ function baked(m: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>,
           ${FRAGMENT.dapple}
           bakedE *= max(.35, 1. + dot(geometryNormal - nonPerturbedNormal, L) * 1.1);
           IncidentLight sun; sun.color = uSun * sunlit * shade; sun.direction = L; sun.visible = true; ReflectedLight sunOut = ReflectedLight(vec3(0.), vec3(0.), vec3(0.), vec3(0.));
-          RE_Direct(sun, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, sunOut); reflectedLight.directSpecular = min(sunOut.directSpecular * .22, vec3(uLevel * .9));
+          RE_Direct(sun, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, sunOut); reflectedLight.directSpecular = min(sunOut.directSpecular * ${sea ? '.8, vec3(uLevel * 5.)' : '.22, vec3(uLevel * .9)'});
         #endif`)
       .replace('#include <lights_fragment_maps>', `irradiance += bakedE;
         #ifdef USE_ENVMAP
           radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * mix(clamp(dot(bakedE, vec3(.333)) / uLevel, .04, 1.) * .55, .6, metalnessFactor); // metal has no diffuse light to bake, so its own light map is black
         #endif`);
   };
-  m.customProgramCacheKey = () => `baked${+detail}${+scuffed}`;
+  m.customProgramCacheKey = () => `baked${+detail}${+scuffed}${+sea}`;
 }
 
 /** Boost arrows. The model is already arrow-shaped, so this only makes them glow and pulse. */
@@ -84,18 +88,29 @@ const pads = (level: number) => new THREE.ShaderMaterial({
     }`,
 });
 
+/** A ray of lamplight in the air: v runs from the lamp outwards, where it fades. */
+const ray = (level: number) => new THREE.ShaderMaterial({
+  uniforms: { k: { value: level } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  vertexShader: 'varying float v; void main(){ v = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform float k; varying float v;
+    void main(){ gl_FragColor = vec4(vec3(1., .82, .5) * k * .9 * pow(clamp(1. - v, 0., 1.), 1.6), 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+
 const GRAINED = new Set(['oak', 'walnut', 'floor', 'marble']), SCUFFED = new Set(['track', 'gloss', 'satin']), DOUBLE = new Set(['linen', 'leaf']);
 
 async function build(i: number, renderer: THREE.WebGLRenderer, lite: boolean, progress: (f: number) => void): Promise<Room> {
   const layout: Layout = await loadLayout(RACES[i], addArt), dir = `${BASE}rooms/${layout.id}`; let done = 0, total = 3;
   const step = <T>(p: Promise<T>) => p.then(v => { progress(++done / total); return v; });
   const res = await fetch(`${dir}.json`); if (!res.ok) throw new Error(`${dir}.json ${res.status}`); const meta = await res.json() as Meta;
-  const names = Object.keys(meta.materials), surfs = [...new Set(names.map(n => meta.materials[n].surf).filter(Boolean) as string[])]; total += Object.keys(meta.pages).length + surfs.length * 2 + 1;
+  const names = Object.keys(meta.materials), surfs = [...new Set(names.map(n => meta.materials[n].surf).filter(Boolean) as string[])], sheets = [...surfs.flatMap(s => names.some(n => meta.materials[n].surf === s && meta.materials[n].normal) ? [s, s + '_n'] : [s]), 'scuff', ...meta.sky ? [meta.sky] : []]; total += Object.keys(meta.pages).length + sheets.length;
   const light: Record<string, THREE.Texture> = {}, surf = new Map<string, THREE.Texture | undefined>();
   const [gltf, hdr] = await Promise.all([
     step(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${dir}.glb`)), step(new HDRLoader().loadAsync(`${dir}.hdr`)),
     ...Object.keys(meta.pages).map(p => step(texture(`${dir}_${p}.jpg`, true, lite ? 1024 : 2048)).then(t => { t.channel = 1; t.anisotropy = 4; light[p] = t; })),
-    ...[...surfs.flatMap(s => [s, s + '_n']), 'scuff'].map(s => step(surface(s, !/_n$|^scuff$/.test(s))).then(t => { surf.set(s, t); })),
+    ...sheets.map(s => step(surface(s, !/_n$|^scuff$/.test(s))).then(t => { surf.set(s, t); })),
   ] as const) as [Awaited<ReturnType<GLTFLoader['loadAsync']>>, THREE.DataTexture];
 
   // Mean brightness of the panorama drives exposure and every glowing thing.
@@ -104,13 +119,14 @@ async function build(i: number, renderer: THREE.WebGLRenderer, lite: boolean, pr
   const level = Math.max(1e-3, sum / wt);
   hdr.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer), target = pm.fromEquirectangular(hdr); pm.dispose(); hdr.dispose();
 
-  const sunColor = new THREE.Color(...meta.sun.color).multiplyScalar(meta.sun.strength), sun = new THREE.Vector3(...meta.sun.dir).normalize(), breeze = BREEZE[layout.id] ?? {}, air = wind(breeze, sun), uniforms = { uSun: { value: sunColor }, uLevel: { value: level * Math.PI }, ...air };
-  const pad = pads(level), made = new Map<string, THREE.Material>(), lamps: { m: THREE.MeshStandardMaterial; full: number }[] = [];
+  const sunColor = new THREE.Color(...meta.sun.color).multiplyScalar(meta.sun.strength), sun = new THREE.Vector3(...meta.sun.dir).normalize(), breeze: Breeze = BREEZE[layout.id] ?? (layout.open ? { leaves: [0, 0] } : {}), air = wind(breeze, sun), uniforms = { uSun: { value: sunColor }, uLevel: { value: level * Math.PI }, uTide: { value: 0 }, ...air };
+  const exposure = meta.exposure ?? .93 / Math.sqrt(level), pad = pads(level), made = new Map<string, THREE.Material>(), lamps: { m: THREE.MeshStandardMaterial; full: number }[] = [];
   const material = (name: string, page: string, moves = false): THREE.Material => {
     const key = page + '/' + name + (moves ? '~' : ''), old = made.get(key); if (old) return old;
     const f = meta.materials[name] ?? {}, art = name.startsWith('art_') ? artwork(name) : undefined, lm = light[page]; let m: THREE.Material;
     if (name === 'pad') m = pad;
-    else if (name === 'sky') { const s = m = new THREE.MeshBasicMaterial({ map: artwork('sky_' + layout.id) ?? artwork('sky'), color: new THREE.Color().setScalar(level * 5), fog: false }); if (breeze.sky) outside(s, breeze.sky, air); }
+    else if (name === 'sky') { const s = m = new THREE.MeshBasicMaterial({ map: (meta.sky ? surf.get(meta.sky) : undefined) ?? artwork('sky_' + layout.id) ?? artwork('sky'), color: new THREE.Color().setScalar(meta.sky ? 1 / exposure : level * 5), fog: false }); if (breeze.sky) outside(s, breeze.sky, air); }
+    else if (name === 'beam') m = ray(level);
     else {
       const map = art ?? (f.surf ? surf.get(f.surf) : undefined), normalMap = f.surf ? surf.get(f.surf + '_n') : undefined, scuff = SCUFFED.has(name) ? surf.get('scuff') : undefined, n = f.normal ?? 1;
       const s = new THREE.MeshStandardMaterial({ vertexColors: true, map: map ?? null, normalMap: normalMap ?? null, normalScale: new THREE.Vector2(n, -n), roughness: f.rough ?? .6, metalness: f.metal ?? 0, side: DOUBLE.has(name) ? THREE.DoubleSide : THREE.FrontSide });
@@ -118,8 +134,11 @@ async function build(i: number, renderer: THREE.WebGLRenderer, lite: boolean, pr
       if (name === 'glow') { s.emissive.set('#ffd9a0'); s.emissiveIntensity = level * 9; }
       const lit = name.startsWith('art_neon') ? 5 : name.startsWith('art_tv') ? 1.6 : 0; if (lit && art) { s.emissive.set('#ffffff'); s.emissiveMap = art; s.emissiveIntensity = level * lit; s.color.set('#111'); } // screens and neon
       if (name === 'linen') { s.emissive.set('#fff3e0'); if (map) s.emissiveMap = map; s.emissiveIntensity = level * .7; }
+      if (name === 'lit') { s.emissive.set('#ffffff'); s.emissiveMap = map ?? null; s.emissiveIntensity = level * 2.4; }
+      if (name === 'bulb') { s.emissive.set('#ffd08a'); s.emissiveIntensity = level * (layout.sun[1] < .3 ? 7 : .5); } // street lamps are lit at dusk
+      if (name === 'clear') { s.transparent = true; s.opacity = .2; s.depthWrite = false; }
       if (name === 'dash') { s.polygonOffset = true; s.polygonOffsetFactor = -1; s.color.setScalar(1.35); }
-      if (lm) { s.lightMap = lm; s.lightMapIntensity = Math.PI * meta.pages[page].scale; baked(s, uniforms, GRAINED.has(name) && !lite, !!scuff); if (moves) s.defines = { ...s.defines, AIR: '' }; }
+      if (lm) { s.lightMap = lm; s.lightMapIntensity = Math.PI * meta.pages[page].scale; baked(s, uniforms, GRAINED.has(name) && !lite, !!scuff, name === 'sea' && !!map && !!normalMap); if (moves) s.defines = { ...s.defines, AIR: '' }; }
       if (name === 'glow' || lit && art) lamps.push({ m: s, full: s.emissiveIntensity });
       m = s;
     }
@@ -141,16 +160,17 @@ async function build(i: number, renderer: THREE.WebGLRenderer, lite: boolean, pr
   const lay = () => { for (const { s, o, ball, y } of patches) { FWD.set(0, 0, -1).applyQuaternion(o.quaternion); s.rotation.y = ball ? 0 : Math.atan2(-FWD.x, -FWD.z); s.position.copy(o.position); if (ball) s.position.add(FWD.set(0, ball, 0).applyQuaternion(o.quaternion)).y -= ball; else s.position.y = y; s.position.y += ball ? .07 : .03; } };
   group.updateMatrixWorld(true); for (const [page, node] of nodes) for (const m of meshes.filter(m => !loose.has(m) && (m === node || m.parent === node))) { const name = (m.material as THREE.Material).name, o = loosen(breeze, `${page}/${name}`, m, () => material(name, page, true)); if (o) { o.userData.page = page; meshes.push(o); } }
   const mug = breeze.steam && steam(breeze.steam, level, air); if (mug) group.add(mug);
-  const paper = [layout.world, layout.next].find(w => w?.kind === 'paper'), dusty = paper && drafts(paper.winds, level); if (dusty) group.add(dusty.mesh); // dust in the warm air that lifts paper planes
+  const paper = [layout.world, layout.next].find(w => w?.kind === 'paper'), dusty = paper && drafts(paper.winds, level, layout.open ? 3 : 1); if (dusty) group.add(dusty.mesh); // dust in the warm air that lifts paper planes
+  const airy = layout.airs?.length ? airs(layout.airs, level, lite) : undefined; if (airy) group.add(airy.mesh); // smoke and petals out of doors
   const still = () => meshes.filter(m => !loose.has(m) && (m.material as THREE.Material).name !== 'sky'), works = [layout.world, layout.next].filter(w => w && !flies(w.kind)).map(w => new Works(w!, still(), material)); for (const w of works) group.add(w.group);
   for (const m of meshes) if (!loose.has(m)) m.matrixAutoUpdate = false;
   const owned = [...Object.values(light), ...[...surf.values()].filter(Boolean) as THREE.Texture[]];
   progress(1);
   return {
-    id: layout.id, group, solid: [...still(), ...works.flatMap(w => w.solid)], works, world: layout.world, next: layout.next, sun, sunColor, windows: meta.windows ?? layout.windows, env: target.texture, level, exposure: meta.exposure ?? .93 / Math.sqrt(level),
-    tick(t, clock) { pad.uniforms.t.value = t; dusty?.tick(clock); for (const { o, m } of moving) moverPose(m, clock, o.position, o.quaternion); lay(); },
+    id: layout.id, group, open: layout.open, solid: [...still(), ...works.flatMap(w => w.solid)], works, world: layout.world, next: layout.next, sun, sunColor, windows: meta.windows ?? layout.windows, env: target.texture, level, exposure,
+    tick(t, clock) { pad.uniforms.t.value = t; uniforms.uTide.value = t; dusty?.tick(clock); airy?.tick(clock); for (const { o, m } of moving) moverPose(m, clock, o.position, o.quaternion); lay(); },
     air(t, k) { air.uAir.value.set(t, k); if (mug) mug.visible = k > 0; if (dusty) dusty.mesh.visible = !k; lamps.forEach(({ m, full }, i) => { m.emissiveIntensity = full * (1 + .05 * k * flicker(t, i)); }); },
-    release() { dusty?.mesh.geometry.dispose(); for (const { s } of patches) s.geometry.dispose(); under?.dispose(); for (const w of works) w.release(); for (const m of meshes) m.geometry.dispose(); for (const t of owned) t.dispose(); },
+    release() { dusty?.mesh.geometry.dispose(); airy?.mesh.geometry.dispose(); for (const { s } of patches) s.geometry.dispose(); under?.dispose(); for (const w of works) w.release(); for (const m of meshes) m.geometry.dispose(); for (const t of owned) t.dispose(); },
   };
 }
 
@@ -162,6 +182,14 @@ export function loadRoom(i: number, renderer: THREE.WebGLRenderer, tier: number)
 export const roomProgress = (i: number) => status[i];
 /** On small devices only the room being raced stays on the GPU. */
 export function keepOnly(i: number) { ready.forEach((r, j) => { if (j !== i) r?.release(); }); }
+
+/** Air out of doors: how far one sees, and the haze that far things go into. Indoors there is none. Its colour is given as it looks on screen in the picture of the room, so it goes with how bright that is. */
+export function air(room: Room, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+  const far = room.open ? 9000 : 2400; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
+  scene.fog = room.open ? new THREE.Fog(new THREE.Color(room.open.haze).multiplyScalar(1 / room.exposure), room.open.clear, room.open.far) : null;
+}
+/** Where the race goes soft: far off, and out of doors much further. */
+export const softens = (room: Room, flying: boolean): [number, number] => room.open ? [room.open.clear * .8, room.open.far] : flying ? [80, 520] : [70, 430];
 
 /** How much direct sun reaches a point: 0 in shade, 1 in a sun patch. */
 export function sunAt(p: THREE.Vector3, sun: THREE.Vector3, windows: Window[], world: World) {

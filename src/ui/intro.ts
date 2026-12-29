@@ -19,7 +19,7 @@ export class Intro {
   static due(id: string) { const due = !seen.has(id) && !calm() && (!query.has('auto') || query.has('intro')); seen.add(id); return due; }
   constructor(race: RaceInfo, w: World, racers: Racer[]) {
     this.fly = new Flyover(race.id, w, racers); const rings = w.gates.filter(g => !g.gold).length;
-    this.root = overlay('intro', `<div class="in-card" data-kind="${race.kind}"><h1 class="word">${race.title}</h1><p class="in-facts">${icon(race.kind)}<span>${w.laps} laps</span>${race.then ? `<span class="in-then" data-kind="${race.then}">then ${icon(race.then)}</span>` : rings ? `<span>${rings} rings</span>` : ''}<span>${HOUSES[race.house].name}</span></p></div>
+    this.root = overlay('intro', `<div class="in-card" data-kind="${race.kind}"><h1 class="word">${race.title}</h1><p class="in-facts">${icon(race.kind)}<span>${w.laps > 1 ? `${w.laps} laps` : 'There and back'}</span>${race.then ? `<span class="in-then" data-kind="${race.then}">then ${icon(race.then)}</span>` : rings ? `<span>${rings} rings</span>` : ''}<span>${HOUSES[race.house].name}</span></p></div>
       <button class="btn alt small in-skip">Skip${icon('next')}</button>`);
     const on = { capture: true, signal: this.off.signal }, racing = () => document.body.dataset.screen === 'race', skip = () => { this.over = true; };
     this.root.querySelector('button')!.onclick = skip;

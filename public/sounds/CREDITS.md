@@ -1,13 +1,14 @@
 # Sound credits
 
-Every sound here is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so no credit is required. It is given gladly.
+Every recording here is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so no credit is required. It is given gladly.
 
 Sources with a freesound.org address are recordings from Freesound. They were downloaded from
 [FSD50K](https://zenodo.org/records/4060432) (Fonseca, Favory, Pons, Font and Serra, 2020), the research collection
 published by the Freesound team, through its [Hugging Face copy](https://huggingface.co/datasets/Fhrozen/FSD50k). The
 title, author and licence of each clip are as recorded in that collection's metadata. Those with a bigsoundbank.com
 address come from [BigSoundBank](https://bigsoundbank.com), whose page for each sound states CC0. The music is by Komiku,
-from two albums their archive.org pages mark CC0.
+from two albums their archive.org pages mark CC0, but for the tunes of the ice cream van
+and the sky, which are our own: `tools/sounds/van.py` makes those.
 
 Files were cut and mixed by `tools/sounds/build.py`. A file made from several recordings has one row for each.
 
@@ -159,3 +160,42 @@ Files were cut and mixed by `tools/sounds/build.py`. A file made from several re
 | music_garden.m4a | Together to play ! | Komiku | https://archive.org/details/komiku-animal-summer-music-camp | CC0 1.0 | 16 bars looped, mixed to mono |
 | music_seaside.m4a | Visiting the city with your kart | Komiku | https://archive.org/details/komiku-incredible-kart-game | CC0 1.0 | 16 bars looped, mixed to mono |
 | music_games.m4a | Boss Fight Circuit | Komiku | https://archive.org/details/komiku-incredible-kart-game | CC0 1.0 | 16 bars looped, mixed to mono |
+| van_chime.m4a | Made for this game | House Rush | tools/sounds/van.py | own work | a music-box chime of our own, worked out from scratch and played through a small horn |
+| van_far.m4a | Made for this game | House Rush | tools/sounds/van.py | own work | its first bars as they come through a wall |
+| hatch.m4a | wood stove latch.wav | adeluc4 | https://freesound.org/s/125343/ | CC0 1.0 | a catch, a drawer slowed to half speed and a worked-out creak, mixed into a hatch going up |
+| hatch.m4a | Wooden_Drawer_open_close_2 (of 2) | Rudmer_Rotteveel | https://freesound.org/s/364105/ | CC0 1.0 | a catch, a drawer slowed to half speed and a worked-out creak, mixed into a hatch going up |
+| hatch.m4a | Drawer_Wooden_Slow_Open_Close.wav | LamaMakesMusic | https://freesound.org/s/403541/ | CC0 1.0 | a catch, a drawer slowed to half speed and a worked-out creak, mixed into a hatch going up |
+| hatch.m4a | VSH-51-plastic-crack-bright-slam-short.wav | newagesoup | https://freesound.org/s/369103/ | CC0 1.0 | a catch, a drawer slowed to half speed and a worked-out creak, mixed into a hatch going up |
+| hatch.m4a | Tapping Plastic1.wav | 18hiltc | https://freesound.org/s/217390/ | CC0 1.0 | a catch, a drawer slowed to half speed and a worked-out creak, mixed into a hatch going up |
+| hatch.m4a | Wood_Knocks_2.aif | RutgerMuller | https://freesound.org/s/103999/ | CC0 1.0 | a catch, a drawer slowed to half speed and a worked-out creak, mixed into a hatch going up |
+| room_van.m4a | Buzzing old fridge | draftcraft | https://freesound.org/s/434344/ | CC0 1.0 | the hum of the fridge, with the sea outside the hatch and a glass or a lid now and then, filtered and mixed into one loop |
+| room_van.m4a | birds 01.wav | Anthousai | https://freesound.org/s/398736/ | CC0 1.0 | the hum of the fridge, with the sea outside the hatch and a glass or a lid now and then, filtered and mixed into one loop |
+| room_van.m4a | Clock Tick-Tock.wav | Lynx_5969 | https://freesound.org/s/418896/ | CC0 1.0 | the hum of the fridge, with the sea outside the hatch and a glass or a lid now and then, filtered and mixed into one loop |
+| room_van.m4a | Small waves and beach #1 | Joseph SARDIN | https://bigsoundbank.com/small-waves-and-beach-1-s1446.html | CC0 1.0 | the hum of the fridge, with the sea outside the hatch and a glass or a lid now and then, filtered and mixed into one loop |
+| room_van.m4a | Gulls on the Harbor | Joseph SARDIN | https://bigsoundbank.com/gulls-on-the-harbor-s2573.html | CC0 1.0 | the hum of the fridge, with the sea outside the hatch and a glass or a lid now and then, filtered and mixed into one loop |
+| room_van.m4a | Bell Ring | qubodup | https://freesound.org/s/168709/ | CC0 1.0 | the hum of the fridge, with the sea outside the hatch and a glass or a lid now and then, filtered and mixed into one loop |
+| room_van.m4a | Marimba - E#6 (Marimba_hit_Outrigger_F5_loud_01.wav) | Samulis | https://freesound.org/s/373584/ | CC0 1.0 | the hum of the fridge, with the sea outside the hatch and a glass or a lid now and then, filtered and mixed into one loop |
+| room_van.m4a | Marimba - F#5 (Marimba_hit_Outrigger_G4_loud_01.wav) | Samulis | https://freesound.org/s/373586/ | CC0 1.0 | the hum of the fridge, with the sea outside the hatch and a glass or a lid now and then, filtered and mixed into one loop |
+| room_sky.m4a | Soft Wind Blowing.mp3 | Aeonemi | https://freesound.org/s/180328/ | CC0 1.0 | wind in gusts, with gulls, the sea and the birds of the gardens far below, filtered and mixed into one loop |
+| room_sky.m4a | Small waves and beach #1 | Joseph SARDIN | https://bigsoundbank.com/small-waves-and-beach-1-s1446.html | CC0 1.0 | wind in gusts, with gulls, the sea and the birds of the gardens far below, filtered and mixed into one loop |
+| room_sky.m4a | Gulls on the Harbor | Joseph SARDIN | https://bigsoundbank.com/gulls-on-the-harbor-s2573.html | CC0 1.0 | wind in gusts, with gulls, the sea and the birds of the gardens far below, filtered and mixed into one loop |
+| room_sky.m4a | Blackbird in Spring | waxsocks | https://freesound.org/s/397061/ | CC0 1.0 | wind in gusts, with gulls, the sea and the birds of the gardens far below, filtered and mixed into one loop |
+| room_sky.m4a | Evening Chorus.m4a | zoefitzgerald | https://freesound.org/s/431895/ | CC0 1.0 | wind in gusts, with gulls, the sea and the birds of the gardens far below, filtered and mixed into one loop |
+| room_sky.m4a | Strong wind #2 | Joseph SARDIN | https://bigsoundbank.com/strong-wind-2-s0152.html | CC0 1.0 | wind in gusts, with gulls, the sea and the birds of the gardens far below, filtered and mixed into one loop |
+| music_van.m4a | Made for this game | House Rush | tools/sounds/van.py | own work | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
+| music_van.m4a | Marimba - E#4 (Marimba_hit_Outrigger_F3_loud_01.wav) | Samulis | https://freesound.org/s/373583/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
+| music_van.m4a | Marimba - C5 (Marimba_hit_Outrigger_C4_loud_01.wav) | Samulis | https://freesound.org/s/373580/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
+| music_van.m4a | Marimba - F#5 (Marimba_hit_Outrigger_G4_loud_01.wav) | Samulis | https://freesound.org/s/373586/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
+| music_van.m4a | Marimba - E#6 (Marimba_hit_Outrigger_F5_loud_01.wav) | Samulis | https://freesound.org/s/373584/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
+| music_van.m4a | Pitchy Plastic Woodblock.aif | Housed1J | https://freesound.org/s/175415/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
+| music_van.m4a | Drawer_Wooden_Slow_Open_Close.wav | LamaMakesMusic | https://freesound.org/s/403541/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
+| music_van.m4a | Wood_Knocks_Muffled_1.aif | RutgerMuller | https://freesound.org/s/104002/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
+| music_van.m4a | Wood_Knocks_2.aif | RutgerMuller | https://freesound.org/s/103999/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
+| music_sky.m4a | Made for this game | House Rush | tools/sounds/van.py | own work | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
+| music_sky.m4a | Marimba - E#4 (Marimba_hit_Outrigger_F3_loud_01.wav) | Samulis | https://freesound.org/s/373583/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
+| music_sky.m4a | Marimba - C5 (Marimba_hit_Outrigger_C4_loud_01.wav) | Samulis | https://freesound.org/s/373580/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
+| music_sky.m4a | Marimba - F#5 (Marimba_hit_Outrigger_G4_loud_01.wav) | Samulis | https://freesound.org/s/373586/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
+| music_sky.m4a | Marimba - E#6 (Marimba_hit_Outrigger_F5_loud_01.wav) | Samulis | https://freesound.org/s/373584/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
+| music_sky.m4a | Pitchy Plastic Woodblock.aif | Housed1J | https://freesound.org/s/175415/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
+| music_sky.m4a | Drawer_Wooden_Slow_Open_Close.wav | LamaMakesMusic | https://freesound.org/s/403541/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
+| music_sky.m4a | 38.wav | adcbicycle | https://freesound.org/s/14186/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |

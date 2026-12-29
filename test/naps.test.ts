@@ -51,8 +51,8 @@ function seen(n: Nap, w: World, second: boolean, hz = 10) {
   const p = makeField(vehiclesFor(w.kind)[0], [], w, second ? [0] : undefined, 30).player, cam = new THREE.PerspectiveCamera(60, 16 / 9, .3, 2400), state = chaseState(), dt = 1 / 60, len = w.path.length, q = V(), v = V(), out = { all: 0, beside: 0, px: 0 };
   const pts = [V(-.3, .25, 0), V(0, .35, 0), V(.3, .25, 0)].map(o => o.multiplyScalar(n.size).applyAxisAngle(V(0, 1, 0), n.ry * Math.PI / 180).add(V(...n.at))), walls = w.colliders.filter(c => pts.every(o => gapTo(o, c) > 0));
   const hidden = (o: THREE.Vector3) => { const d = o.distanceTo(cam.position); for (let s = 2; s < d - 2; s += 2) if (walls.some(c => gapTo(q.lerpVectors(cam.position, o, s / d), c) === 0)) return true; return false; };
-  state.fwd.set(0, 0, -1).applyQuaternion(p.quat); for (let i = 1, t = 0; i < 60 * 150 && p.progress < 2 * len; i++) {
-    t += dt; p.update(dt, t, (flies(w.kind) ? fly : drive as any)(p as any)); chase(cam, state, p, w, { dt, now: t, intro: 0, shake: 0, time: t }); if (p.progress < len || i % (60 / hz)) continue;
+  state.fwd.set(0, 0, -1).applyQuaternion(p.quat); for (let i = 1, t = 0; i < 60 * 150 && p.progress < Math.min(w.laps, 2) * len; i++) {
+    t += dt; p.update(dt, t, (flies(w.kind) ? fly : drive as any)(p as any)); chase(cam, state, p, w, { dt, now: t, intro: 0, shake: 0, time: t }); if (w.laps > 1 && p.progress < len || i % (60 / hz)) continue;
     cam.updateMatrixWorld(); v.copy(pts[1]).project(cam); const px = n.size * 360 / Math.tan(cam.fov * Math.PI / 360) / pts[1].distanceTo(cam.position); if (v.z > 1 || Math.abs(v.x) > .95 || Math.abs(v.y) > .95 || px < 35 || pts.filter(hidden).length > 1) continue;
     out.all += 1 / hz; if (Math.max(Math.abs(v.x), Math.abs(v.y)) > 1 / 3) { out.beside += 1 / hz; out.px = Math.max(out.px, px); }
   } return out;

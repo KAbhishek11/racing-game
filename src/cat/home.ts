@@ -20,4 +20,12 @@ export const HOME: Record<string, HomeNap> = {
   balcony: { /* the sun lounger, by the book */ at: [128, 15, 41], ry: -35, size: 13, view: { az: -41, el: .6, focus: 305 }, tall: { view: { az: -47.7, el: 15.6, focus: 305 } } },
   games: { /* on top of the arcade cabinet, where it is warm */ at: [-76, 69.8, -66], ry: 30, size: 18, tall: { ry: 50, view: { az: 60, el: 12 } } },
   final: { /* the kitchen worktop, by the tiles */ at: [-187, 46, 12], ry: 90, size: 22, view: { az: 17.5, el: 8, focus: 250 }, tall: { view: { az: 14.8, el: 2.8, focus: 270 } } },
+  /* Ice cream van */
+  counter: { /* on the carton between the tubs, a size too small for her */ at: [53.4, 10, -46], ry: 25, size: 24, view: { az: 32, el: 0, focus: 300 }, tall: { view: { az: 26, el: 2, focus: 300 } } },
+  freezer: { /* a flat carton on the counter in the evening sun, beyond the cold */ at: [62, 5.3, -29], ry: -35, size: 27, view: { az: 30, el: 8.5, focus: 900 }, tall: { /* from over the crest, or the rail stands before the lens */ view: { az: 31, el: 7, focus: 900 } } },
+  cab: { /* the carton of cones on the passenger seat, as in the race */ at: [-42.5, -5, -158], ry: -150, size: 24, view: { az: -44, el: 5, focus: 300 }, tall: { view: { az: -54, el: 8, focus: 300 } } },
+  /* Over the roofs */
+  rooftops: { /* on Grandma's chimney, by the warm pots */ at: [47.5, 334, -108.5], ry: 30, size: 22, view: { az: 26.5, el: -9, focus: 420 }, tall: { size: 18, view: { az: 22.5, el: -12.5, focus: 420 } } },
+  airmail: { /* on the clean linen in the washing basket */ at: [-455, 9.2, -2], ry: 75, size: 19, view: { az: 23, el: 1.5 }, tall: { view: { az: 20, el: 4 } } },
+  lighthouse: { /* the gallery, under the lit lamp */ at: [1340, 293, -216.5], ry: 30, size: 18, view: { az: -1, el: 8, focus: 420 }, tall: { view: { az: -11, el: 11, focus: 420 } } },
 };

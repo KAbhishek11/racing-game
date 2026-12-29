@@ -72,7 +72,7 @@ export class Path {
   constructor(public def: PathDef) {
     this.halfWidth = def.halfWidth;
     const curve = new THREE.CatmullRomCurve3(def.points.map(p => V(...p)), true, 'centripetal');
-    let raw = curve.getSpacedPoints(1600).slice(0, -1);
+    let raw = curve.getSpacedPoints(Math.max(1600, Math.ceil(curve.getLength() / 1.5))).slice(0, -1);
     let ups = raw.map(() => UP.clone());
     let isLoop = raw.map(() => 0);
 

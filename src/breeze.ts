@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import type { Air } from './layout';
 import type { Wind } from './racers';
 
 /**
  * The draught in a room while it is looked at: on the first page and in the garage. One wind for everything, coming in gusts. Each piece it moves is cut out of its mesh when the room is loaded and carries
- * how far and where its points go, so the graphics card does all of it. Without wind every point is exactly where it was modelled; in a race there is none, only the dust in the air that carries paper planes (`drafts`).
+ * how far and where its points go, so the graphics card does all of it. Without wind every point is exactly where it was modelled; in a race there is none, only the dust in the air that carries paper planes (`drafts`), and out of doors smoke and petals (`airs`).
  */
 type V3 = [number, number, number]; type Box = [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
 export interface Part {
@@ -134,6 +135,26 @@ export function steam(at: V3, level: number, u: ReturnType<typeof wind>) {
   m.position.set(...at); m.frustumCulled = false; m.renderOrder = 1; m.visible = false; m.name = 'steam'; return m;
 }
 
+/** Smoke over chimneys, steam, and petals on the wind (Layout.airs), all in one mesh that the race clock moves. `lite`: half as much of it. */
+export function airs(list: Air[], level: number, lite = false) {
+  const at: number[] = [], from: number[] = [], size: number[] = [], drift: number[] = [], tint: number[] = [], index: number[] = [], q = new THREE.Color(); let seed = 5, k = 0; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const { kind, at: a, size: [w, h, d = w], drift: go, color, much } of list) { const smoke = kind === 'smoke', n = Math.round((smoke ? 26 : Math.min(150, 40 + w * h * d / 12000)) * (lite ? .5 : 1)); q.set(color);
+    for (let i = 0; i < n; i++, k += 4) { const p = smoke ? [i / n, r(), r()] : [r(), r(), r()]; for (const c of [0, 1, 2, 3]) { at.push(...p); from.push(...a, c); size.push(w, h, d, smoke ? 0 : 1); drift.push(...go); tint.push(q.r, q.g, q.b, much * (smoke && lite ? 2 : 1)); } index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+  const g = new THREE.BufferGeometry(), put = (name: string, a: number[], n: number) => g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(a), n)); put('position', at, 3); put('from', from, 4); put('size', size, 4); put('drift', drift, 3); put('tint', tint, 4); g.setIndex(index);
+  const t = { value: 0 }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t, lit: { value: level * 4 } },
+    vertexShader: `uniform float t; attribute vec4 from, size, tint; attribute vec3 drift; varying vec2 q; varying vec4 tone; varying float petal;
+      void main() { q = vec2(mod(from.w, 2.), floor(from.w / 2.)) * 2. - 1.; petal = size.w; float s = dot(position, vec3(37., 61., 83.)), big, v, turn; vec3 p;
+        if (petal < .5) { float k = fract(position.x + t * drift.y / size.y), on = k * k * size.y / drift.y; p = from.xyz + vec3(drift.x * on, size.y * k, drift.z * on) + vec3(sin(s + k * 6.), 0., cos(s * 1.7 + k * 5.)) * size.x * .15 * k; big = size.x * (.08 + .42 * sqrt(k)); v = smoothstep(0., .06, k) * (1. - k) * (1. - k); turn = s + t * .12; }
+        else { vec3 k = fract(position + drift * (.75 + .5 * fract(s)) * t / size.xyz), e = min(k, 1. - k) * size.xyz; p = from.xyz + (k - .5) * size.xyz + vec3(sin(t * 1.3 + s), .5 * sin(t * 1.9 + s), cos(t * 1.1 + s)) * 2.4; big = .55; v = smoothstep(0., 9., min(e.x, min(e.y, e.z))); q.y *= .35 + .65 * abs(sin(t * 2.7 + s)); turn = s + t * 1.7; }
+        vec4 mid = modelViewMatrix * vec4(p, 1.); float far = -mid.z; big = max(big, far * .0012); v *= smoothstep(petal > .5 ? 9. : 6., petal > .5 ? 26. : 36., far) * (petal > .5 ? 1. - smoothstep(420., 700., far) : 1.); tone = vec4(tint.rgb * (petal > .5 ? 1. : .45 + .85 * fract(s * .37)), tint.a * v);
+        float c = cos(turn), n = sin(turn); mid.xy += vec2(c * q.x - n * q.y, n * q.x + c * q.y) * big; gl_Position = projectionMatrix * mid; }`,
+    fragmentShader: `uniform float lit; varying vec2 q; varying vec4 tone; varying float petal; void main() { float d = max(0., 1. - dot(q, q)), puff = .72 + .28 * sin(q.x * 4.3 + tone.a * 40.) * sin(q.y * 5.1 + 1.7); gl_FragColor = vec4(tone.rgb * lit * (petal > .5 ? 1. : 2.2 + .3 * q.y), tone.a * (petal > .5 ? smoothstep(0., .3, d) : d * d * puff));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` }));
+  m.frustumCulled = false; m.renderOrder = 1; m.name = 'airs'; return { mesh: m, tick(clock: number) { t.value = clock; } };
+}
+
 /** How fast the specks go for each unit of push: about as fast as the air carries a paper plane. */ const CARRY = .55;
 /** How far a wind has carried its specks by race time t: steadily, or in gusts, as `windAt` in plane.ts has it. */
 export const carried = (t: number, time?: number) => CARRY * (time ? t / 2 - Math.sin(t / time * TAU) * time / TAU / 2 : t);
@@ -141,7 +162,7 @@ export const carried = (t: number, time?: number) => CARRY * (time ? t / 2 - Mat
  * Moving air, seen by the dust it carries: faint specks that go with the push in every wind of a course for paper planes, each drawn out a little along its way. So one sees where the air rises before it lifts anything.
  * They leave a wind at one end and come back in at the other, faded out at the edges.
  */
-export function drafts(winds: Wind[], level: number) {
+export function drafts(winds: Wind[], level: number, /** Seen from this many times as far: out of doors. */ wide = 1) {
   if (!winds.length) return; const at: number[] = [], low: number[] = [], size: number[] = [], push: number[] = [], index: number[] = []; let seed = 11, k = 0; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   winds.forEach((w, id) => { const d = w.max.map((x, i) => x - w.min[i]), n = Math.round(Math.min(120, Math.max(30, d[0] * d[1] * d[2] / 2000))); for (let i = 0; i < n; i++, k += 4) { const p = [r(), r(), r()]; for (const c of [0, 1, 2, 3]) { at.push(...p, c + id * 4); low.push(...w.min); size.push(...d); push.push(...w.push); } index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } });
   const g = new THREE.BufferGeometry(), put = (name: string, a: number[], n: number) => g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(a), n)); put('position', at.filter((_, i) => i % 4 < 3), 3); put('of', at.filter((_, i) => i % 4 === 3), 1); put('low', low, 3); put('size', size, 3); put('push', push, 3); g.setIndex(index);
@@ -150,7 +171,7 @@ export function drafts(winds: Wind[], level: number) {
       void main() { int id = int(of / 4. + .01); float c = mod(of, 4.), far = gone[id], s = dot(position, vec3(37., 61., 83.));
         vec3 k = fract(position + push * far * (.75 + .5 * fract(s)) / size), e = min(k, 1. - k) * size; vec3 p = low + k * size + vec3(sin(far * .9 + s), 0., cos(far * .8 + s * 1.7)) * 1.2;
         vec4 mid = modelViewMatrix * vec4(p, 1.); vec3 way = normalize((modelViewMatrix * vec4(push, 0.)).xyz), side = normalize(cross(way, normalize(mid.xyz)) + 1e-4);
-        q = vec2(mod(c, 2.), floor(c / 2.)) * 2. - 1.; float wide = max(.1, -mid.z * .0015); v = blow[id] * smoothstep(0., 7., min(e.x, min(e.y, e.z))) * smoothstep(4., 14., -mid.z) * (1. - smoothstep(110., 190., -mid.z)) * min(1., .1 / wide + .3);
+        q = vec2(mod(c, 2.), floor(c / 2.)) * 2. - 1.; float wide = max(.1, -mid.z * .0015); v = blow[id] * smoothstep(0., 7., min(e.x, min(e.y, e.z))) * smoothstep(4., 14., -mid.z) * (1. - smoothstep(${(110 * wide).toFixed(1)}, ${(190 * wide).toFixed(1)}, -mid.z)) * min(1., .1 / wide + .3);
         mid.xyz += side * q.x * wide + way * q.y * wide * (1.5 + length(push) * .22); gl_Position = projectionMatrix * mid; }`,
     fragmentShader: `uniform vec3 col; varying vec2 q; varying float v; void main() { float a = max(0., 1. - dot(q, q)); gl_FragColor = vec4(col, a * v * .42);
       #include <tonemapping_fragment>

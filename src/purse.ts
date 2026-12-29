@@ -1,5 +1,5 @@
 /**
- * Stars: what the player collects and spends. They come from the track and from finishing in the top 3, and they unlock vehicles.
+ * Stars: what the player collects and spends. They come from the track and from finishing in the top 3, and they unlock vehicles, and paint, parts and stickers for them (custom/catalog.ts).
  * They have nothing to do with doors: rooms and houses open for cups (progress.ts), so spending can never shut anything.
  */
 import { place } from './progress';
@@ -20,13 +20,15 @@ export function purse() {
   const n = RACES.reduce((sum, r) => sum + prize(place(r)), 0); store.set('purse', String(n)); return n;
 }
 export const earn = (n: number) => { store.set('purse', String(purse() + (whole(n) ?? 0))); return purse(); };
+/** Takes stars out, if there are enough, and says whether it did. */
+export const spend = (n: number) => { const had = purse(); if (!(whole(n) === n) || had < n) return false; store.set('purse', String(had - n)); return true; };
 
 const mine = () => { const l = read<unknown>('own', []); return new Set(Array.isArray(l) ? l : []); };
 export const owns = (s: Spec) => !s.price || everything || mine().has(s.id);
 export const canBuy = (s: Spec) => !owns(s) && purse() >= s.price;
 /** Unlocks a vehicle if there are enough stars, and says whether it did. */
 export function buy(s: Spec) {
-  if (!canBuy(s)) return false; store.set('own', JSON.stringify([...mine().add(s.id)])); store.set('purse', String(purse() - s.price)); return true;
+  if (!canBuy(s) || !spend(s.price)) return false; store.set('own', JSON.stringify([...mine().add(s.id)])); return true;
 }
 /** The cheapest vehicle still locked: something to save up for. With a kind, only of that kind. */
 export const nextGoal = (k?: Kind): Spec | undefined => SPECS.filter(s => (!k || s.kind === k) && !owns(s)).sort((a, b) => a.price - b.price)[0];

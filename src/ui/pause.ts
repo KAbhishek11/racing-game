@@ -15,14 +15,14 @@ const row = (what: string, i: Icon, text: string, ask = false) => `<li${ask ? ` 
 const word = (t: string) => `<h2 class="word">${t}</h2>`;
 
 /** Shown over a stopped race. main.ts removes the returned element when the race goes on. */
-export function paused(p: { race: RaceInfo; kind?: Kind; lap: number; laps: number; place: number; time: number }, h: { resume: () => void; restart: () => void; quit: () => void }) {
+export function paused(p: { race: RaceInfo; kind?: Kind; /** How far it has come, in the words that fit this race: ['Lap', '2 of 3']. */ far: [what: string, much: string]; place: number; time: number }, h: { resume: () => void; restart: () => void; quit: () => void }) {
   const won = cupFor(p.place), record = best(p.race);
   const e = overlay('pause', `<div class="side"><div class="main">${word('Paused')}
       <button class="btn" data-do="resume" data-first data-back>${icon('play')}Resume${glyph('pause')}</button>
       <ul>${row('restart', 'restart', 'Restart race', true)}${row('controls', p.kind ?? p.race.kind, 'Controls')}${row('settings', 'gear', 'Settings')}${row('quit', 'map', 'Quit to map', true)}</ul></div>
       <div class="how" hidden>${word('Controls')}<button class="btn" data-do="list">${icon('back')}Back</button></div></div>
     <div class="stand glass"><b class="at">${p.place}<i>${ordinal(p.place).toLowerCase()}</i></b><div><h3>${p.race.title}</h3>
-      <dl><div><dt>Lap</dt><dd>${p.lap} of ${p.laps}</dd></div><div><dt>Time</dt><dd>${clock(p.time)}</dd></div><div><dt>Best</dt><dd>${record ? clock(record) : 'None yet'}</dd></div></dl></div>
+      <dl><div><dt>${p.far[0]}</dt><dd>${p.far[1]}</dd></div><div><dt>Time</dt><dd>${clock(p.time)}</dd></div><div><dt>Best</dt><dd>${record ? clock(record) : 'None yet'}</dd></div></dl></div>
       <p>${cupIcon(won)}<span>${won ? `${cupName(won)} <br>if you finish like this` : 'The top 3 win <br>a cup and stars'}</span></p></div>
     <div class="board glass" hidden>${controlsCard(p.kind ?? p.race.kind)}</div>`);
   e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', 'Paused');

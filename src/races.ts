@@ -7,11 +7,15 @@ export interface RaceModule { layout(): Layout; ART?: Record<string, Art> }
 export interface RaceInfo {
   id: string; house: number; title: string; sub: string; kind: Kind; /** Vehicle for the second leg, if there is one. */ then?: Kind;
   color: string; /** Changes when the course does, so old records do not stand against a different lap. */ rev?: number; /** Added to the rivals' skill, to even out easy and hard courses. */ harder?: number; /** The same for the second leg, where there is one. */ harderThen?: number;
-  /** Which music and room sound suit it. */ mood: 'kitchen' | 'cosy' | 'attic' | 'garden' | 'seaside' | 'games' | 'garage' | 'tower';
+  /** Which music and room sound suit it. */ mood: 'kitchen' | 'cosy' | 'attic' | 'garden' | 'seaside' | 'games' | 'garage' | 'tower' | 'van' | 'sky';
   /** Rooms whose keys open this one; all of them are needed. The first room of a house has none. */ after?: string[];
   load(): Promise<RaceModule>;
 }
-export const HOUSES = [{ name: 'Family Home', color: '#ffd21f' }, { name: 'Grandma\u2019s House', color: '#ff2f8e' }, { name: 'Beach House', color: '#58f0ff' }];
+export const HOUSES = [{ name: 'Family Home', color: '#ffd21f' }, { name: 'Grandma\u2019s House', color: '#ff2f8e' }, { name: 'Beach House', color: '#58f0ff' }, { name: 'Ice Cream Van', color: '#ff8fb8' }, { name: 'Over the Rooftops', color: '#7fd0ff' }];
+/** The places after the three houses: the van that stands in the street, a surprise for whoever has won every room, and the air between the houses, which opens with the last of them. */
+export const VAN = 3, SKY = 4;
+/** false takes these two out of the game again; then only ?all shows them. */
+export const BONUS = true;
 export const RACES: RaceInfo[] = [
   { id: 'dining', house: 0, title: 'Dining Table GP', sub: 'Three laps round breakfast', kind: 'car', color: '#ffd21f', rev: 5, mood: 'kitchen', load: () => import('./races/dining') },
   { id: 'living', house: 0, title: 'Living Room Air Race', sub: 'Three laps through every ring', kind: 'plane', color: '#58f0ff', rev: 4, harder: -0.08, mood: 'cosy', after: ['dining'], load: () => import('./races/living') },
@@ -27,6 +31,12 @@ export const RACES: RaceInfo[] = [
   { id: 'balcony', house: 2, title: 'Balcony Breeze', sub: 'Paper planes in a sea wind', kind: 'paper', color: '#5cc8ff', rev: 2, harder: -0.015, mood: 'seaside', after: ['pool'], load: () => import('./races/balcony') },
   { id: 'games', house: 2, title: 'Games Room Dogfight', sub: 'Planes through the arcade', kind: 'plane', color: '#d05cff', rev: 2, harder: -0.075, mood: 'games', after: ['pool'], load: () => import('./races/games') },
   { id: 'final', house: 2, title: 'The Big One', sub: 'Drive the long table, then take off', kind: 'car', then: 'plane', color: '#ffd21f', rev: 3, harder: 0.03, harderThen: -0.02, mood: 'seaside', after: ['balcony', 'games'], load: () => import('./races/final') },
+  { id: 'counter', house: 3, title: 'Sundae Speedway', sub: 'Round the scoops and through the sauce', kind: 'car', color: '#ff8fb8', harder: 0.045, mood: 'van', load: () => import('./races/counter') },
+  { id: 'freezer', house: 3, title: 'Deep Freeze', sub: 'Bikes, ice and lolly-stick ramps', kind: 'bike', color: '#8fe0ff', harder: 0.05, mood: 'van', after: ['counter'], load: () => import('./races/freezer') },
+  { id: 'cab', house: 3, title: 'The Last Scoop', sub: 'From the counter to the dashboard and back', kind: 'car', color: '#ffd21f', harder: 0.05, mood: 'van', after: ['freezer'], load: () => import('./races/cab') },
+  { id: 'rooftops', house: 4, title: 'Rooftop Run', sub: 'From the Family Home to the sea and back', kind: 'plane', color: '#ffb347', harder: 0.02, mood: 'sky', load: () => import('./races/rooftops') },
+  { id: 'airmail', house: 4, title: 'Airmail', sub: 'A letter to Grandma, and her answer', kind: 'paper', color: '#a4e83c', harder: 0.035, mood: 'sky', load: () => import('./races/airmail') },
+  { id: 'lighthouse', house: 4, title: 'Lighthouse Lift', sub: 'Helicopters from the clock tower to the lighthouse', kind: 'copter', color: '#58c8ff', harder: 0.015, mood: 'sky', load: () => import('./races/lighthouse') },
 ];
 const layouts = new Map<string, Promise<Layout>>();
 export const loadLayout = (r: RaceInfo, art: (extra: Record<string, Art>) => void) => { let p = layouts.get(r.id); if (!p) layouts.set(r.id, p = r.load().then(m => { if (m.ART) art(m.ART); return m.layout(); }, e => { layouts.delete(r.id); throw e; })); return p; };

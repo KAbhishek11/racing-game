@@ -2,6 +2,8 @@ import './garage.css';
 import { Kind, Spec } from '../specs';
 import { RaceInfo } from '../races';
 import { canBuy, owns, purse } from '../purse';
+import { type Slot, item, lookOf } from '../custom/catalog';
+import { ZONES } from '../custom/zones';
 import { thumb } from '../thumb';
 import { calm, mount, onDo, ui } from './dom';
 import { icon } from './icons';
@@ -9,22 +11,30 @@ import { countTo, purseChip } from './purse';
 import { bars, fill } from './stats';
 
 interface Choice { race: RaceInfo; list: Spec[]; at: number; leg: number; /** Only choosing, not on the way to a race: the heading and the word on the main button. */ only?: string; /** No race for this kind is open yet: what to do about it. */ waits?: string; /** Set when the page is drawn again just after trying to unlock the vehicle on show. */ news?: 'bought' | 'short' }
-interface Does { pick: (at: number) => void; go: () => void; back: () => void }
-const CALLED: Record<Kind, string> = { car: 'car', bike: 'bike', copter: 'helicopter', plane: 'plane', paper: 'paper plane' };
-const stars = (n: number) => `${n} star${n === 1 ? '' : 's'}`;
+interface Does { pick: (at: number) => void; go: () => void; back: () => void; /** To the workshop with the vehicle on show. */ custom?: () => void }
+export const CALLED: Record<Kind, string> = { car: 'car', bike: 'bike', copter: 'helicopter', plane: 'plane', paper: 'paper plane' };
+export const stars = (n: number) => `${n} star${n === 1 ? '' : 's'}`;
 
+const lid = (thing: string, from = 'thumbs') => `<img src="${import.meta.env.BASE_URL}custom/${from}/${thing}.webp" alt="" draggable="false" decoding="async">`;
+/** A tin of the paint in a place; without one, the vehicle's own colour, which is a tin of white, dyed. */
+export const tin = (s: Spec, slot: Slot, paint = item(lookOf(s)[slot])?.id) => paint ? lid(paint) : `<u class="tin" style="--c:${ZONES[s.id]?.[slot as 'body'] ?? s.color}">${lid('milk')}</u>`;
+/** What lies on the button to the workshop, one of each sort: its paint, and a part and a sticker that it wears or could. */
+const COULD: Record<Kind, [part: string, sticker: string]> = { car: ['duck', 'flames'], bike: ['teddy', 'bolt'], plane: ['radar', 'star'], copter: ['bucket', 'n7'], paper: ['crane', 'rainbow'] };
+const kit = (s: Spec) => { const l = lookOf(s), [part, stuck] = COULD[s.kind]; return [tin(s, 'body'), lid(l.top ?? l.tail ?? l.wheels ?? part), lid(l.side ?? l.deck ?? stuck, 'stickers')]; };
 // ---------------------------------------------------------------- the row of pictures
+/** The clear shell over something still locked, with its price stuck on. */
+export const sealed = (price: number) => `<span class="g-shell"><span class="g-price">${icon('lock')}<b>${price}</b>${icon('star')}</span></span>`;
 /** Every tile is a key, sealed under a clear shell until its vehicle is unlocked, and one yellow frame slides over them to the chosen one. */
-const strip = (list: Spec[]) => list.map((s, i) => `<button class="g-pick key" data-do="${i}"><span class="g-shell"><span class="g-price">${icon('lock')}<b>${s.price}</b>${icon('star')}</span></span></button>`).join('') + '<i class="g-mark" aria-hidden="true"></i>';
+const strip = (list: Spec[]) => list.map((s, i) => `<button class="g-pick key" data-do="${i}">${sealed(s.price)}</button>`).join('') + '<i class="g-mark" aria-hidden="true"></i>';
 /** Fades whichever end has more to come. */
 function fades(row: HTMLElement) { row.classList.toggle('l', row.scrollLeft > 3); row.classList.toggle('r', row.scrollLeft < row.scrollWidth - row.clientWidth - 3); }
 /** Brings a picture into view with a bit of its neighbour, and leaves the row alone if it already is. */
-function bring(row: HTMLElement, b: HTMLElement, now: boolean) {
+export function bring(row: HTMLElement, b: HTMLElement, now: boolean) {
   const more = b.offsetWidth * .75, a = b.offsetLeft - more, z = b.offsetLeft + b.offsetWidth + more - row.clientWidth, left = a < row.scrollLeft ? a : z > row.scrollLeft ? z : undefined;
   if (left !== undefined) row.scrollTo({ left, behavior: now || calm() ? 'instant' : 'smooth' }); fades(row);
 }
 /** Fingers scroll the row by themselves, except on a turned page (index.html); this adds the wheel, and dragging with a mouse or on such a page. */
-function slides(row: HTMLElement) {
+export function slides(row: HTMLElement) {
   let id = -1, x = 0, from = 0, far = false, v = 0, t = 0;
   /** Rolls on after a flick. */
   const glide = (then: number) => { if (id !== -1 || Math.abs(v) < .03 || !row.isConnected) return; requestAnimationFrame(now => { const dt = Math.min(40, now - then); if (id !== -1) return; row.scrollLeft += v * dt; v *= Math.exp(-dt / 260); glide(now); }); };
@@ -38,15 +48,15 @@ function slides(row: HTMLElement) {
 
 // ---------------------------------------------------------------- the controls
 let last: { spec: Spec; kind: Kind; at: number; leg: number } | undefined, now: Choice, does: Does, held = 0, busy = 0, swapped = 0, glad = 0;
-const SPRING = 'cubic-bezier(.2, 1.3, .4, 1)', OUT = 'cubic-bezier(.2, .8, .2, 1)';
+export const SPRING = 'cubic-bezier(.2, 1.3, .4, 1)'; const OUT = 'cubic-bezier(.2, .8, .2, 1)';
 /** One movement, over whatever the element is doing already. Frames that leave out the end finish where the element belongs. Nothing at all for people who want no movement. */
-const move = (e: Element, frames: Keyframe[], duration: number, delay = 0, easing = OUT) => calm() ? undefined : e.animate(frames, { duration, delay, easing, fill: 'backwards' });
+export const move = (e: Element, frames: Keyframe[], duration: number, delay = 0, easing = OUT) => calm() ? undefined : e.animate(frames, { duration, delay, easing, fill: 'backwards' });
 /** The same for something that is thrown away afterwards, and must not flash back for a moment before it is. */
-function off(e: Element, frames: Keyframe[], duration: number, delay = 0, easing = 'linear') { const a = e.animate(frames, { duration, delay, easing, fill: 'both' }); a.onfinish = () => e.remove(); }
+export function off(e: Element, frames: Keyframe[], duration: number, delay = 0, easing = 'linear') { const a = e.animate(frames, { duration, delay, easing, fill: 'both' }); a.onfinish = () => e.remove(); }
 
 const words = new WeakMap<Element, string>();
 /** Changes the words in `e`: the old ones leave to one side, the new ones come in from the other and settle. `x` and `y` say which side that is and how far, in letters. `hurry` is for somebody running through the list: every name is there at once, and only the last one is seen to settle. */
-function say(e: HTMLElement, html: string, x: number, y = 0, hurry = false, wait = 0) {
+export function say(e: HTMLElement, html: string, x: number, y = 0, hurry = false, wait = 0) {
   const old = words.get(e); if (old === html) return; words.set(e, html); e.querySelector('.g-old')?.remove();
   let to = e.querySelector<HTMLElement>('.g-new'); if (!to) { e.innerHTML = '<span class="g-new"></span>'; to = e.firstElementChild as HTMLElement; }
   to.innerHTML = html; if (old === undefined || calm()) return;
@@ -67,11 +77,11 @@ function shelf(root: HTMLElement) {
   root.querySelectorAll('.g-pick .thumb').forEach((e, i) => move(e, [{}, { transform: 'translateY(-8px) rotate(-4deg)', offset: .4 }, {}], 260, 150 + i * 18, 'ease-in-out'));
 }
 /** A toy that has just been picked up and put down again. */
-const hop = (e: Element, way: number, delay = 0) => move(e, [{}, { transform: `translateY(-9px) rotate(${way * 7}deg)`, offset: .36, easing: 'ease-in' }, { transform: 'translateY(1px) scale(1.07, .92)', offset: .68, easing: 'ease-out' }, {}], 360, delay, 'linear');
+export const hop = (e: Element, way: number, delay = 0) => move(e, [{}, { transform: `translateY(-9px) rotate(${way * 7}deg)`, offset: .36, easing: 'ease-in' }, { transform: 'translateY(1px) scale(1.07, .92)', offset: .68, easing: 'ease-out' }, {}], 360, delay, 'linear');
 const middle = (e: Element) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 
 /** Something is unlocked: its price flies from the counter into the button, and the clear shell snaps off the tile. `tile` is still sealed when this is called. */
-function unwrap(root: HTMLElement, tile: HTMLElement, price: number) {
+export function unwrap(root: HTMLElement, tile: HTMLElement, price: number) {
   root.classList.add('glad'); clearTimeout(glad); glad = window.setTimeout(() => root.classList.remove('glad'), 1350); if (calm()) return;
   const air = root.querySelector('.g-air')!, go = root.querySelector('.g-go')!, [ax, ay] = middle(root.querySelector('.purse .ico')!), [bx, by] = middle(go), n = Math.min(7, Math.max(3, Math.round(price / 8)));
   for (let i = 0; i < n; i++) {
@@ -83,7 +93,7 @@ function unwrap(root: HTMLElement, tile: HTMLElement, price: number) {
   off(shell, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(3px) scale(1.03, .95)', offset: .14 }, { transform: 'translateY(-14px) rotate(-13deg)', offset: .32 }, { transform: 'translate(26px, -104px) rotate(16deg) scale(1.14)', opacity: 1, offset: .66, easing: 'ease-in' }, { transform: 'translate(58px, -60px) rotate(52deg) scale(1.1)', opacity: 0 }], 760);
 }
 /** Not enough stars: the latch on the button and on the tile rattle, and the counter shows why. */
-function rattle(root: HTMLElement, tile: HTMLElement) {
+export function rattle(root: HTMLElement, tile: HTMLElement) {
   const shake = (e: Element, px: number, deg: number) => move(e, [0, -1, 1, -.7, .5, 0].map(k => ({ translate: `${k * px}px 0`, rotate: `${k * deg}deg` })), 340, 0, 'linear');
   shake(root.querySelector('.g-go')!, 5, .7); shake(tile.querySelector('.g-shell')!, 2, 3); root.querySelectorAll('.g-go .ico:first-child').forEach(e => shake(e, 1, 16)); shake(root.querySelector('.purse')!, 4, 0);
   const b = root.querySelector('.g-need b'); if (b) move(b, [{}, { scale: '1.12', color: '#ffd21f', offset: .3 }, { color: '#ffd21f', offset: .7 }, {}], 440, 60);
@@ -98,20 +108,20 @@ export function garage(p: Choice, h: Does) {
     root = mount(`<main class="screen garage" data-layer><header class="g-top"><button class="ib" data-do="back" data-back aria-label="Back">${icon('back')}</button><div class="g-race"><b>${p.only ?? p.race.title}</b><span></span></div>${purseChip(held = purse())}</header>
       <section class="g-card"><h1 class="word" aria-live="polite"></h1><p class="g-tag"></p>${bars()}</section>
       <footer class="g-bar"><div class="g-line"><button class="ib g-arrow" data-do="prev" aria-label="Previous">${icon('left')}</button><div class="g-tray"><div class="g-strip" data-bleed></div></div><button class="ib g-arrow" data-do="next" aria-label="Next">${icon('right')}</button></div>
-      <div class="g-do"><p class="g-need"></p><button class="btn g-go" data-do="go" data-first><span class="g-word"></span></button></div></footer>
+      <div class="g-do"><p class="g-need"></p><button class="btn alt g-own" data-do="custom">Customize<span class="g-kit" aria-hidden="true"><i></i><i></i><i></i></span></button><button class="btn g-go" data-do="go" data-first><span class="g-word"></span></button></div></footer>
       <div class="g-air" aria-hidden="true" data-bleed><p>${icon('unlock')}Unlocked</p></div><p class="g-say" role="status"></p></main>`);
     onDo(root, w => {
       const n = now.list.length;
-      if (w === 'go') { if (performance.now() > busy) does.go(); } else if (w === 'back') does.back(); else if (w === 'prev' || w === 'next') does.pick((now.at + (w === 'next' ? 1 : n - 1)) % n);
+      if (w === 'go') { if (performance.now() > busy) does.go(); } else if (w === 'back') does.back(); else if (w === 'custom') does.custom?.(); else if (w === 'prev' || w === 'next') does.pick((now.at + (w === 'next' ? 1 : n - 1)) % n);
       else { if (+w !== now.at) does.pick(+w); root!.querySelector<HTMLElement>('.g-go')!.focus({ preventScroll: true }); } // Enter then goes straight on
     });
   }
   if (fresh) {
     slides(root.querySelector<HTMLElement>('.g-strip')!);
-    // Left and right already choose the vehicle, so up and down only go between the main button and the way back. Tab and the pointer still reach everything.
+    // Left and right already choose the vehicle, so up and down only go between the main button, the workshop and the way back. Tab and the pointer still reach everything.
     let free = -1e4; const page = root, mark = () => { free = performance.now(); };
     page.addEventListener('pointerdown', mark); page.addEventListener('keydown', e => { if (e.key === 'Tab') mark(); });
-    page.addEventListener('focusin', e => { if (performance.now() - free > 400 && (e.target as Element).matches('.g-pick, .g-arrow')) page.querySelector<HTMLElement>((e.relatedTarget as Element | null)?.matches('.g-go') ? '[data-back]' : '.g-go')!.focus({ preventScroll: true }); });
+    page.addEventListener('focusin', e => { if (performance.now() - free > 400 && (e.target as Element).matches('.g-pick, .g-arrow')) page.querySelector<HTMLElement>((e.relatedTarget as Element | null)?.matches('.g-go') ? page.querySelector('.g-own:not([hidden])') ? '.g-own' : '[data-back]' : '.g-go')!.focus({ preventScroll: true }); else return; const row = page.querySelector<HTMLElement>('.g-strip')!; requestAnimationFrame(() => bring(row, row.children[now.at] as HTMLElement, true)); }); // the tile that had it for a moment moves the row, but only after this event
   }
   const q = <T extends HTMLElement>(x: string) => root!.querySelector<T>(x)!, row = q('.g-strip');
   const anew = row.dataset.kind !== kind, mine = owns(s), able = canBuy(s), had = held, stock = held = purse();
@@ -129,6 +139,9 @@ export function garage(p: Choice, h: Does) {
   const go = q('.g-go'), next = two && !p.leg ? `Next: your ${CALLED[two]}` : p.only ? 'Choose' : 'Race', price = `<span class="g-cost">${s.price}${icon('star')}</span>`;
   say(q('.g-word'), mine ? next : able ? `Unlock${price}` : `${icon('lock')}${price}`, 0, 1, hurry, p.news === 'bought' ? 360 : 0); go.classList.toggle('alt', !mine && !able);
   if (mine) go.removeAttribute('aria-label'); else go.setAttribute('aria-label', able ? `Unlock ${s.name} for ${stars(s.price)}` : `${s.name} is locked and costs ${stars(s.price)}. You need ${s.price - stock} more.`);
+  // only what is unlocked can be painted
+  const own = q('.g-own'), hid = !mine || !does.custom; if (hid && document.activeElement === own) go.focus({ preventScroll: true }); if (hid !== own.hidden) { own.hidden = hid; if (!hid && !fresh) move(own, [{ translate: '0 40px', opacity: 0 }, { opacity: 1, offset: .5 }, {}], 300, p.news === 'bought' ? 520 : 0, SPRING); }
+  if (!hid) kit(s).forEach((x, i) => { const e = own.querySelectorAll<HTMLElement>('.g-kit i')[i]; if (e.dataset.is === x) return; e.dataset.is = x; e.innerHTML = x; if (!hurry) move(e, [{ translate: '0 .5em', scale: '.6', opacity: 0 }, { opacity: 1, offset: .4 }, {}], 320, (fresh ? 420 : 40) + i * 60, SPRING); }); // dropped on one after the other
   const short = Math.max(0, s.price - stock); q('.g-need').innerHTML = mine && p.waits ? `<b>Yours, but no race is open yet.</b> ${p.waits}` : mine || able ? '' : `<b>${short} more star${short === 1 ? '' : 's'}.</b> Catch them on the track or finish in the top 3.`; root.classList.toggle('poor', mine ? !!p.waits : !able); root.classList.toggle('waits', mine && !!p.waits);
   const chip = q('.purse'); if (had !== stock) countTo(chip, had, stock);
   if (p.news === 'bought') { busy = performance.now() + 700; q('.g-say').textContent = `${s.name} is unlocked. ${stars(stock)} left.`; } // the pause keeps a double click from starting the race

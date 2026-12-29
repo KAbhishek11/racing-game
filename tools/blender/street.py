@@ -2,6 +2,7 @@
   tools/blend.sh tools/blender/street.py <wide|tall|wide,tall> [width] [samples] [lit|off|lit,off]   pictures and outlines to $TMPDIR/<view>_<lit|off>.png, <view>.npz
   python3 tools/blender/street.py pack [folder]                                                      those to public/map/street*.webp and src/ui/places/street.ts
   then cat_pictures.py                                                                               the sleeping cat goes in last, into the packed pictures
+  and van_street.py                                                                                  the ice cream van from close by, shut and open, and the hoops in the sky
 x runs to the right, y away from the viewer, z up, about a metre to the unit. The camera is held level and its picture shifted down, like a view camera, so walls stay upright."""
 import math, os, sys
 import numpy as np
@@ -9,11 +10,13 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..
 
 # Houses: where the plot's middle stands, how far it is turned, its scale. Road: points along its middle with a scale. Coast: land lies to the left of it as listed.
 VIEWS = {
-    'wide': dict(size=(2560, 1440), small=(1280, 720), focal=35, horizon=.125, cam=(-.9, -44, 12), focus=42,
+    'wide': dict(size=(2560, 1440), small=(1280, 720), focal=35, horizon=.125, cam=(-.9, -44, 12), focus=42, van=(11.3, -3.75, -9, .9), signs={0: (21, 76.1), 1: (45.5, 69), 2: (67.5, 67), 3: (82, 74.5), 4: (37, 25.5)},
+        hoops=[(34.6, 16.4, 118), (41.3, 15.2, 100), (49.0, 14.6, 86), (54.4, 15.2, 75), (59.2, 16.6, 65), (63.3, 18.5, 57)],   # middle, in hundredths, and how many pixels across
         houses=[(-11.6, -4.2, 28, 1.0), (-1.2, 1.0, 23, 1.0), (10.6, 5.2, 14, 1.12)],
         road=[(-46, -36, 1), (-26, -21.6, 1), (-8.1, -10.7, 1), (1.7, -5.8, 1.02), (12.4, -2.7, 1.08), (19.6, -2.2, 1.1)],
         coast=[(7, -40), (8.5, -26), (11.6, -16.5), (17, -10.5), (22.6, -5.5), (25, 2), (23, 11), (15, 17), (4, 22), (-9, 33), (-26, 60), (-52, 110), (-120, 190), (-400, 420)]),
-    'tall': dict(size=(1080, 1920), small=(540, 960), focal=46.8, horizon=.022, cam=(0, -40, 21.4), focus=52,
+    'tall': dict(size=(1080, 1920), small=(540, 960), focal=46.8, horizon=.022, cam=(0, -40, 21.4), focus=52, van=(4.15, -6.75, 18, .9), signs={3: (85, 67.7), 4: (70, 27.5)},
+        hoops=[(53, 18.6, 84), (62.5, 17.9, 72), (71, 17.2, 62), (78.5, 16.7, 54), (85, 16.3, 47), (90.5, 16, 41)],   # right of the Beach House, as an upright tablet shows nothing higher
         houses=[(-2.9, -1.5, 25, .93), (3.1, 13.6, -4, 1.07), (-9.0, 53, 22, 1.72)],
         road=[(-22, -24, 1), (-10, -15.5, 1), (-.2, -8.4, 1), (6.6, -4.0, 1.05), (7.7, 1.2, 1.1), (2.6, 4.7, 1.12), (-5.6, 7.4, 1.15), (-9.4, 14.5, 1.2), (-9.8, 24, 1.3), (-8.6, 33, 1.4), (-3.4, 40.4, 1.5), (7, 43.6, 1.55)],
         coast=[(40, -20), (24, 6), (16.5, 19), (13.2, 29), (14, 40), (14.5, 52), (10, 64), (0, 71), (-14, 75), (-40, 82), (-90, 100), (-300, 160)]),
@@ -21,11 +24,11 @@ VIEWS = {
 
 
 # ================================================================ the second step, outside Blender
-def grade(a):  # one hand for both pictures: a little lens falloff, warm lights, cool shadows
-    hh, ww = a.shape[:2]; y, x = np.mgrid[0:hh, 0:ww]; r = np.hypot((x / ww - .5) * 1.0, (y / hh - .5) * 1.0); a = a / 255 * (1 - .42 * np.clip(r - .34, 0, 1) ** 1.35 * 2.1)[..., None]; l = a.mean(-1, keepdims=True); a = a + (np.array([.018, .004, -.022]) * l + np.array([-.004, .0, .012]) * (1 - l)); l = a.mean(-1, keepdims=True); a = l + (a - l) * 1.12; a = np.clip(a, 0, 1); a = a * .72 + a * a * (3 - 2 * a) * .28; return np.clip(a, 0, 1) * 255
-def crisp(lit):
+def grade(a, at=(0, 0, 1, 1)):  # one hand for both pictures: a little lens falloff, warm lights, cool shadows. `at`: which part of the picture this is
+    hh, ww = a.shape[:2]; y, x = np.mgrid[0:hh, 0:ww]; r = np.hypot(x / ww * at[2] + at[0] - .5, y / hh * at[3] + at[1] - .5); a = a / 255 * (1 - .42 * np.clip(r - .34, 0, 1) ** 1.35 * 2.1)[..., None]; l = a.mean(-1, keepdims=True); a = a + (np.array([.018, .004, -.022]) * l + np.array([-.004, .0, .012]) * (1 - l)); l = a.mean(-1, keepdims=True); a = l + (a - l) * 1.12; a = np.clip(a, 0, 1); a = a * .72 + a * a * (3 - 2 * a) * .28; return np.clip(a, 0, 1) * 255
+def crisp(lit, at=(0, 0, 1, 1), s=1.):
     import cv2
-    lit = grade(lit); return lit + (lit - cv2.GaussianBlur(lit, (0, 0), 1.0)) * .25
+    lit = grade(lit, at); return lit + (lit - cv2.GaussianBlur(lit, (0, 0), s)) * .25
 def pack(src):
     import cv2
     from PIL import Image
@@ -37,9 +40,10 @@ def pack(src):
             if os.path.getsize(f'{out}/{name}.webp') < limit * 1000: break
         print(name, im.size, 'quality', q, os.path.getsize(f'{out}/{name}.webp') // 1000, 'KB')
     for view, V in VIEWS.items():
-        if not os.path.exists(f'{src}/{view}_lit.png'): continue
+        if not os.path.exists(f'{src}/{view}.npz'): continue
+        drawn = os.path.exists(f'{src}/{view}_lit.png')   # without pictures only the outlines are worked out
         load = lambda p, s: cv2.resize(np.asarray(Image.open(p).convert('RGB')), s, interpolation=cv2.INTER_AREA if Image.open(p).width >= s[0] else cv2.INTER_CUBIC).astype(np.float32)
-        W, H = V['size']; w, h = V['small']; lit = load(f'{src}/{view}_lit.png', (W, H)); f = f'{src}/{view}_off.png'; dark = load(f if os.path.exists(f) else f'{src}/{view}_lit.png', (w, h)); data = np.load(f'{src}/{view}.npz')
+        W, H = V['size']; w, h = V['small']; lit = load(f'{src}/{view}_lit.png', (W, H)) if drawn else None; f = f'{src}/{view}_off.png'; dark = load(f if os.path.exists(f) else f'{src}/{view}_lit.png', (w, h)) if drawn else None; data = np.load(f'{src}/{view}.npz')
         # the outline of each house: every one of its faces seen through the camera, then room round it for a little garden
         S = 1280 / max(w, h); mw, mh = round(w * S), round(h * S); masks = []
         for i in 'h0', 'h1', 'h2', 'e0', 'e1', 'e2':
@@ -48,10 +52,12 @@ def pack(src):
                 p = data[f'{i}_{k}']
                 for q in np.round(p * (mw, mh) * 16).astype(np.int32): cv2.fillConvexPoly(m, q, 255, shift=4)
             masks.append(m)
-        masks, rims = masks[:3], masks[3:]
+        masks, rims = masks[:3], masks[3:]; van = np.zeros((mh, mw), np.uint8)   # the van stands before the houses: it keeps its light when theirs go out, and their outlines go round it
+        for k in (3, 4): [cv2.fillConvexPoly(van, q, 255, shift=4) for q in np.round(data[f'van_{k}'] * (mw, mh) * 16).astype(np.int32)] if f'van_{k}' in data else 0
+        clear = cv2.dilate(van, np.ones((5, 5), np.uint8)); masks, rims = [cv2.bitwise_and(m, 255 - clear) for m in masks], [cv2.bitwise_and(m, 255 - clear) for m in rims]
         near = [cv2.distanceTransform(255 - m, cv2.DIST_L2, 5) for m in masks]; R = .030 * mw if view == 'wide' else .048 * mw; soft = np.zeros((mh, mw), np.float32); mine = []
         for i, d in enumerate(near):
-            rest = np.min([near[j] for j in range(3) if j != i], 0); zone = ((d < R) & (d < rest * .98 + (d < 1) * 9e3)).astype(np.uint8)
+            rest = np.min([near[j] for j in range(3) if j != i], 0); zone = ((d < R) & (d < rest * .98 + (d < 1) * 9e3) & (clear == 0)).astype(np.uint8)
             zone = cv2.morphologyEx(cv2.morphologyEx(zone, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)), cv2.MORPH_OPEN, np.ones((9, 9), np.uint8)); c = max(cv2.findContours(zone, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=cv2.contourArea)
             def line(c, e): c = cv2.approxPolyDP(c, e * max(mw, mh), True)[:, 0].astype(float); area = np.sum(c[:, 0] * np.roll(c[:, 1], -1) - np.roll(c[:, 0], -1) * c[:, 1]); return c if area > 0 else c[::-1]  # clockwise on a screen
             c = line(c, .0028); disc = lambda k: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)); body = cv2.morphologyEx(cv2.morphologyEx(np.pad(rims[i], 20), cv2.MORPH_CLOSE, disc(15)), cv2.MORPH_OPEN, disc(5))[20:-20, 20:-20]  # the silhouette itself, without rods and gaps
@@ -59,6 +65,11 @@ def pack(src):
             poly = np.zeros((mh, mw), np.uint8); cv2.fillPoly(poly, [np.round(c).astype(np.int32)], 1); inside = cv2.distanceTransform(np.pad(poly, 1), cv2.DIST_L2, 5)[1:-1, 1:-1]
             t = np.clip((inside - 2) / (R * .8), 0, 1); soft = np.maximum(soft, t * t * (3 - 2 * t)); ys, xs = np.nonzero(masks[i]); mid, foot = (xs.min() + xs.max()) / 2, np.percentile(ys, 99.7)
             spots.setdefault(view, []).append((c / (mw, mh) * 100, (mid / mw * 100, foot / mh * 100 + (8 if view == 'wide' else 4)), edge / (mw, mh) * 100)); print(view, i, len(c), 'corners; house', [round(float(v), 1) for v in (xs.min() / mw * 100, ys.min() / mh * 100, xs.max() / mw * 100, ys.max() / mh * 100)])
+        flat = lambda m, e: line(max(cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=cv2.contourArea), e) / (mw, mh) * 100
+        if van.any(): spots[view].append((flat(cv2.dilate(van, disc(25)), .004), V['signs'][3], flat(cv2.morphologyEx(np.pad(van, 20), cv2.MORPH_CLOSE, disc(9))[20:-20, 20:-20], .0012)))
+        sky = np.zeros((mh, mw), np.uint8); [cv2.circle(sky, (round(x / 100 * mw), round((y / 100 - .25 * d / H) * mh)), round(d * .72 * mw / W), 255, -1) for x, y, d in V['hoops']]; sky = cv2.fillPoly(np.zeros_like(sky), [cv2.convexHull(cv2.findNonZero(sky))], 255); spots[view].append((flat(cv2.dilate(sky, disc(15)), .004), V['signs'][4], flat(sky, .0025)))
+        for i, p in V['signs'].items(): spots[view][i] = (spots[view][i][0], p, spots[view][i][2])
+        if not drawn: continue
         # The off picture is the lit one, except inside the outlines: there the lights are out, it is dusk, and it goes soft. It meets the lit one at the outline exactly.
         base = cv2.resize(lit, (w, h), interpolation=cv2.INTER_AREA); big = w / 1280 if view == 'wide' else w / 640; near = lambda q, k: cv2.GaussianBlur(q, (0, 0), k * big)
         body = (cv2.resize(np.max(masks, 0), (w, h), interpolation=cv2.INTER_AREA) / 255).astype(np.float32)[..., None]; body = cv2.morphologyEx(body, cv2.MORPH_CLOSE, np.ones((5, 5)))[..., None]; m = near(body, 4.6)[..., None]; d = near(dark * body, 4.6) / np.maximum(m, .02)   # only the house's own colours run together, not the sky behind it
@@ -71,7 +82,8 @@ def pack(src):
     if len(spots) == 2:
         num = lambda v: f'{v:.1f}'.rstrip('0').rstrip('.'); pts = lambda q: '[' + ', '.join(f'[{num(x)}, {num(y)}]' for x, y in q) + ']'; one = lambda s: f'    {{ area: {pts(s[0])}, label: [{num(s[1][0])}, {num(s[1][1])}],\n      edge: {pts(s[2])} }}'
         view = lambda n: f"{{ w: {VIEWS[n]['size'][0]}, h: {VIEWS[n]['size'][1]}, spots: [\n" + ',\n'.join(one(s) for s in spots[n]) + '] }'
-        open(os.path.join(ROOT, 'src/ui/places/street.ts'), 'w').write("import type { Place } from './types';\n\n/** Worked out from the houses' 3D positions by tools/blender/street.py. */\nexport const street: Place = { id: 'street',\n  wide: " + view('wide') + ',\n  tall: ' + view('tall') + ' };\n'); print('street.ts written')
+        f = os.path.join(ROOT, 'src/ui/places/street.ts'); old = open(f).read(); rest = old[old.index('\ntype Box'):] if '\ntype Box' in old else ''   # what van_street.py wrote stays
+        open(f, 'w').write("import type { Place, Pt } from './types';\n\n/** Worked out from the houses' 3D positions by tools/blender/street.py. */\nexport const street: Place = { id: 'street',\n  wide: " + view('wide') + ',\n  tall: ' + view('tall') + ' };\n' + rest); print('street.ts written')
 
 
 if sys.argv[1:2] == ['pack']: pack(sys.argv[2] if len(sys.argv) > 2 else '/tmp/claude-502/me/places/street'); sys.exit()
@@ -79,7 +91,7 @@ if sys.argv[1:2] == ['pack']: pack(sys.argv[2] if len(sys.argv) > 2 else '/tmp/c
 # ================================================================ building, inside Blender
 import bpy, types, time
 from mathutils import Matrix, Vector
-H = types.ModuleType('houses'); H.__file__ = os.path.join(HERE, 'houses.py'); code = open(H.__file__).read().rstrip(); assert code.endswith('\nmain()'); exec(compile(code[:-len('main()')], H.__file__, 'exec'), H.__dict__)  # its last line would draw the old pictures
+sys.path.insert(0, HERE); H = types.ModuleType('houses'); H.__file__ = os.path.join(HERE, 'houses.py'); code = open(H.__file__).read().rstrip(); assert code.endswith('\nmain()'); exec(compile(code[:-len('main()')], H.__file__, 'exec'), H.__dict__)  # its last line would draw the old pictures
 pi, cos, sin = math.pi, math.cos, math.sin; box, cyl, ball, tube, beam, plate, lathe, put, at, G = H.box, H.cyl, H.ball, H.tube, H.beam, H.plate, H.lathe, H.put, H.at, H.G
 LAWN = H.lawn; R = np.random.default_rng(11); OUT = os.environ.get('TMPDIR', '/tmp'); HAZE = (1., .62, .36)
 CORE = [(-3.1, 5.95, -2.2, 4.8), (-3.6, 5.95, -2.6, 4.5), (-3.2, 4.15, -4.15, 4.4)]   # what counts as the house itself, in the plot's own measure
@@ -351,11 +363,12 @@ def build(V):
     x, y, a, k = road(*S['bike']); H.bicycle(x, y, a + .15, 'cyan', .1)
     with at(*road(*S['board'])[:3], 0): pass
     take(None)
-    for i, (n, w) in enumerate({'wide': [('sundae', (72.2, .95, 0, 4.2)), ('mudpup', (0, 0, 1, 2.9))], 'tall': [('mudpup', (0, 0, 1, 2.9))]}['tall' if tall else 'wide']):
+    for i, (n, w) in enumerate({'wide': [('mudpup', (0, 0, 1, 2.9))], 'tall': [('mudpup', (0, 0, 1, 2.9))]}['tall' if tall else 'wide']):
         before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, f'public/models/{n}.glb')); new = [o for o in bpy.data.objects if o not in before]; bpy.context.view_layer.update(); pts = np.array([o.matrix_world @ Vector(c) for o in new if o.type == 'MESH' for c in o.bound_box]); lo, hi = pts.min(0), pts.max(0); ext = hi - lo; k = w[3] / ext[:2].max(); long = 0 if ext[0] > ext[1] else 1
         if w[2]: x, y = W(0, 4.35, -1.15); a = math.radians(V['houses'][0][2]) - pi / 2
         else: x, y, a, _ = road(w[0], w[1] * road(w[0])[3])
         e = bpy.data.objects.new(n, None); bpy.context.scene.collection.objects.link(e); [setattr(o, 'parent', e) for o in new if o.parent is None]; m = (lo + hi) / 2; T = Matrix.Translation((x, y, .06)) @ Matrix.Rotation(a + (pi / 2 if long else 0), 4, 'Z') @ Matrix.Scale(k, 4) @ Matrix.Translation((-m[0], -m[1], -lo[2])); e.matrix_world = T; print(n, 'size', ext.round(2), [o.type for o in new][:6])
+    van(V)
     # at the water: a jetty, boats, a lighthouse on the headland
     jx, jy, ja, jl, jk = {'wide': (15.4, -9.6, -52, 9, 1.0), 'tall': (12, 30, -18, 10, 1.5)}['tall' if tall else 'wide']
     with at(jx, jy, 0, rz=math.radians(ja), k=jk): [box('deck', i * .24, R.uniform(-.02, .02), .1 + R.uniform(-.006, .006), .21, 1.5, .055, rz=R.uniform(-.015, .015), bev=.01) for i in range(int(jl / .24))]; [box('dkwood', jl / 2 - .1, s * .55, .0, jl, .12, .12) for s in (-1, 1)]; [cyl('bark', (q, s * .74, -1.6), (q, s * .74, .62 if j % 2 else .3), .085, .08, 10) for j, q in enumerate(np.linspace(1.2, jl - .3, 6)) for s in (-1, 1)]
@@ -374,6 +387,26 @@ def build(V):
     for x, y, r in {'wide': [(12.5, -13.6, .5), (13.4, -14.2, .32), (22.4, 5.5, .7), (21.6, 6.6, .45), (20.8, -7.6, .4)], 'tall': [(14, 22, .9), (15, 23.2, .6), (13.4, 44, .9), (12.8, 47, .6)]}['tall' if tall else 'wide']: ball('rock', x, y, -.1, r, .7, 10)
     take(None)
     print(f'all built {time.time() - t0:.0f}s, objects {len(bpy.data.objects)}'); return faces, rims
+
+
+def van(V):
+    """The ice cream van of van_outside.py by the kerb, shut and plain. Each part is its own objects: van_show() changes its state, van_street.py takes its close pictures."""
+    from van_outside import Outside
+    x, y, a, k = V['van']; o = Outside(H); o.palette(); T = Matrix.Translation((x, y, .05)) @ Matrix.Rotation(math.radians(a), 4, 'Z') @ Matrix.Scale(k, 4); VAN.clear(); VAN.update(o=o, T=T, k=k, lights=[])
+    def part(name, *fs): [f() for f in fs]; VAN[name] = take(None, T)
+    VAN['part'] = part; part('body', o.body); part('cone', o.cone); part('shut', o.lid); part('open', lambda: o.lid(1, 1), o.wares, lambda: VAN.update(bulbs=o.string()), lambda: o.board())
+    for n, p, e, size, tilt in (('SPOT', (-.35, -.1, 2.42), 520, .5, 0), ('AREA', (-.35, -1.75, 2.36), 90, 1.3, 0), ('POINT', (1.5, 0, 2.1), 14, .2, 0)):
+        l = bpy.data.lights.new('van', n); l.energy = e * k * k; l.color = (1, .68, .36); q = bpy.data.objects.new('van', l); bpy.context.scene.collection.objects.link(q); q.matrix_world = T @ Matrix.Translation(p); VAN['lights'].append((l, l.energy)); setattr(l, 'size' if n == 'AREA' else 'shadow_soft_size', size)
+        if n == 'SPOT': l.spot_size = 2.9
+    van_show('shut')
+def van_show(state, cone=True, lit=None):
+    lit = state == 'open' if lit is None else lit
+    for n in ('shut', 'open', 'hatch'): [setattr(q, 'hide_render', n != state) for q in VAN.get(n, ())]
+    for q in VAN['cone']: q.visible_camera = cone
+    for l, e in VAN['lights']: l.energy = e if lit else 0
+    for (_, n), m in MATS.items():
+        if n.startswith('v_lamp') and m: p = m.node_tree.nodes['Principled BSDF']; p.inputs['Emission Strength'].default_value = H.KINDS[n]['glow'] if lit else 0; p.inputs['Base Color'].default_value = (0, 0, 0, 1) if lit else (.62, .56, .45, 1)
+VAN = {}
 
 
 def light(V, spp):
@@ -396,12 +429,19 @@ def seen(V, p):
     W, Hh = V['size']; k = V['focal'] / 36 * max(W, Hh); x, y, z = V['cam']; d = p[..., 1] - y; return np.stack([.5 + (p[..., 0] - x) / d * k / W, V['horizon'] - (p[..., 2] - z) / d * k / Hh], -1)
 
 
+def outlines(V, groups):
+    """The faces of each house as the camera sees them, for the outlines pack() draws."""
+    data = {}
+    for i, f in enumerate(groups):
+        for k in (3, 4): q = [p[[0, 1, 2]] if k == 3 and len(p) == 3 else p for p in f if len(p) == k]; big = [np.array([p[0], p[j], p[j + 1]]) for p in f if len(p) > 4 for j in range(1, len(p) - 1)] if k == 3 else []; q = q + big; data[f"{'he'[i // 3]}{i % 3}_{k}"] = seen(V, np.array(q)).astype(np.float32) if q else np.zeros((0, k, 2), np.float32)
+    return data
+
+
 def main():
     a = sys.argv[sys.argv.index('--') + 1:]; width = int(a[1]) if len(a) > 1 else 640; spp = int(a[2]) if len(a) > 2 else 24; which = (a[3] if len(a) > 3 else 'lit').split(',')
     for view in a[0].split(','):
-        V = VIEWS[view]; bpy.ops.wm.read_factory_settings(use_empty=True); faces, rims = build(V); light(V, spp); sc = bpy.context.scene; W, Hh = V['size']; sc.render.resolution_x, sc.render.resolution_y = width, round(width * Hh / W); data = {}
-        for i, f in enumerate(faces + rims):
-            for k in (3, 4): q = [p[[0, 1, 2]] if k == 3 and len(p) == 3 else p for p in f if len(p) == k]; big = [np.array([p[0], p[j], p[j + 1]]) for p in f if len(p) > 4 for j in range(1, len(p) - 1)] if k == 3 else []; q = q + big; data[f"{'he'[i // 3]}{i % 3}_{k}"] = seen(V, np.array(q)).astype(np.float32) if q else np.zeros((0, k, 2), np.float32)
+        V = VIEWS[view]; bpy.ops.wm.read_factory_settings(use_empty=True); faces, rims = build(V); light(V, spp); sc = bpy.context.scene; W, Hh = V['size']; sc.render.resolution_x, sc.render.resolution_y = width, round(width * Hh / W)
+        data = outlines(V, faces + rims)
         np.savez(f'{OUT}/{view}.npz', **data); b = np.concatenate([data['h1_4'].reshape(-1, 2), data['h1_3'].reshape(-1, 2)]); print('grandma seen at', b.min(0).round(3), b.max(0).round(3))
         for mode in which:
             t = time.time()

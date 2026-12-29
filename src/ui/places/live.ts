@@ -3,7 +3,9 @@ import { calm } from '../dom';
 import { beachLive } from './beach_live';
 import { familyLive } from './family_live';
 import { grandmaLive } from './grandma_live';
+import { skyLive } from './sky_live';
 import { streetLive } from './street_live';
+import { vanLive } from './van_live';
 
 /** One moment of a movement. `at` 0..1 is when; x and y how far from its place, in hundredths of the picture; turn in degrees; the rest as in CSS. What is left out stays as it is at rest. */
 export interface Step { at: number; x?: number; y?: number; turn?: number; size?: number; sx?: number; sy?: number; skew?: number; op?: number; /** how it goes on from here, a CSS easing; 'ease-in-out' if nothing is said */ ease?: string }
@@ -29,7 +31,7 @@ export interface Glow { x: number; y: number; r: number; color: string; /** cand
  */
 export interface Live { /** how far the wind moves what is wholly red, in hundredths of the picture's height */ wind?: number; /** height of the horizon, hundredths from the top: ripples grow smaller towards it */ horizon?: number; /** size of the ripples nearest to us, 1 as standard */ ripple?: number; /** there is a sheet live_<id>.webp */ sheet?: boolean; bits?: Bit[]; glows?: Glow[]; /** chimneys: x, y in hundredths, and the size of a puff in hundredths of the width */ smoke?: [number, number, number][] }
 
-const LIVES: Record<string, Live> = { street: streetLive, family: familyLive, grandma: grandmaLive, beach: beachLive };
+const LIVES: Record<string, Live> = { street: streetLive, family: familyLive, grandma: grandmaLive, beach: beachLive, van: vanLive, sky: skyLive };
 const file = (id: string, what = '') => `${import.meta.env.BASE_URL}map/live_${id}${what}.webp`;
 
 const VERT = `#version 300 es

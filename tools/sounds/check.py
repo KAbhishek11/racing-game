@@ -39,4 +39,4 @@ for k, v in F.items():
         if not k.startswith(('room', 'music')): p, a = pulse(z, sr); seen[k].update(power=float(f'{p:.4g}'), swing=[float(f'{v:.3g}') for v in a]); line += f'  swing 4-30 Hz {100*np.sqrt(sum(a[3:30])):4.1f}%'
     else: seen[k] = dict(loud=round(lv, 1), centre=round(float(np.exp((np.abs(np.fft.rfft(y))**2 * np.log(np.maximum(f, 20))).sum() / (np.abs(np.fft.rfft(y))**2).sum()))), sec=round(len(x)/sr, 3))
     print(line)
-json.dump(seen, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'measured.json'), 'w'), separators=(',', ':'))
+M = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'measured.json'); json.dump({**json.load(open(M)), **seen}, open(M, 'w'), separators=(',', ':'))   # what was not measured now keeps its numbers

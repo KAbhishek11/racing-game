@@ -11,6 +11,8 @@
 .pv-cat { position: absolute; pointer-events: none; visibility: hidden; } .is-there .pv-cat.is-there { visibility: visible; } .pv-cat canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; }
 .pv-cat.is-there .pv-breath { animation: pv-breath 3.5s ease-in-out infinite; } .pv-cat.is-busy .pv-breath { visibility: hidden; } @keyframes pv-breath { 0%, 8%, 100% { opacity: 0; } 46%, 54% { opacity: 1; } }
 
+/* what a screen lays over the picture, street_open.ts */ .pv-over { position: absolute; inset: 0; container-type: size; pointer-events: none; visibility: hidden; } .is-there .pv-over, .is-bare .pv-over { visibility: visible; }
+
 .pv-spot { position: absolute; pointer-events: none; }
 /* no z-index: the shade has to lie over it too, or the patch shows */
 .pv-dark { position: absolute; overflow: hidden; -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat; mask: var(--cut) 0 0 / 100% 100% no-repeat; }

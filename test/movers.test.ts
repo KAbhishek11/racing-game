@@ -9,7 +9,7 @@ import { type Mover, moverPose, rolled, swingTime } from '../src/racers';
 
 const DT = 1 / 120, all: [string, Mover][] = []; for (const r of RACES) { const l = (await r.load()).layout(); for (const m of [...l.world.movers, ...l.next?.movers ?? []]) all.push([`${r.id} ${m.id}`, m]); }
 /** How far below the nail the weight of each one hangs, from its model: a sheet or a curtain counts as two thirds of its length. */
-const HANGS: Record<string, number> = { 'attic cage': 36, 'balcony towel_a': 20, 'balcony towel_b': 20, 'balcony towel_c': 20, 'balcony towel_d': 20, 'balcony chime': 13.5, 'bedroom biplane': 59.5, 'bedroom sheer': 47, 'garden basketA': 27, 'garden basketB': 29, 'garden seat': 68, 'kitchen ladle': 33, 'living balloon': 47, 'sewing pendulum': 30, 'stairs lantern': 80, 'stairs pendulum': 40, 'tower pendulum': 79 };
+const HANGS: Record<string, number> = { 'airmail sheet_a': 28, 'airmail sheet_b': 28, 'airmail sheet_c': 28, 'airmail sheet_d': 28, 'attic cage': 36, 'balcony towel_a': 20, 'balcony towel_b': 20, 'balcony towel_c': 20, 'balcony towel_d': 20, 'balcony chime': 13.5, 'bedroom biplane': 59.5, 'bedroom sheer': 47, 'cab charm': 71, 'cab nodder': 2.4, 'garden basketA': 27, 'garden basketB': 29, 'garden seat': 68, 'kitchen ladle': 33, 'lighthouse hook': 62, 'lighthouse buoy': 14, 'living balloon': 47, 'sewing pendulum': 30, 'stairs lantern': 80, 'stairs pendulum': 40, 'tower pendulum': 79 };
 const of = (by: string) => all.filter(([, m]) => m.move.k === 'slide' && m.move.by === by), at = (m: Mover, t: number) => { const pos = V(), quat = new Quaternion(), tip = V(); moverPose(m, t, pos, quat, tip); return { pos, quat, tip }; };
 const time = (m: Mover) => m.move.k === 'still' ? 1 : Math.abs(m.move.time);
 

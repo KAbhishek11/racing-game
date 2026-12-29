@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
 
 const root = new URL('..', import.meta.url).pathname, dir = decodeURIComponent(root), out = `${dir}tools/.cache/layout`; mkdirSync(out, { recursive: true });
-const ids = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(`${dir}src/races`).map(f => f.replace(/\.ts$/, ''));
+const ids = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(`${dir}src/races`).map(f => f.replace(/\.ts$/, '')).filter(f => !f.startsWith('_') && !f.endsWith('_art'));
 const server = await createServer({ root: dir, configFile: false, logLevel: 'error', server: { middlewareMode: true, watch: null, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: `${process.env.TMPDIR ?? '/tmp'}/vite-layout-${process.pid}` });
 const r = n => +n.toFixed(4), v = p => [r(p.x), r(p.y), r(p.z)];
 const { trackLayout } = await server.ssrLoadModule('/src/track.ts');
@@ -18,7 +18,7 @@ const world = w => {
 let bad = 0;
 for (const id of ids) try {
   const l = (await server.ssrLoadModule(`/src/races/${id}.ts`)).layout();
-  writeFileSync(`${out}/${id}.json`, JSON.stringify({ id, sun: l.sun, windows: l.windows, ...world(l.world), ...(l.next && { next: world(l.next) }) }));
+  writeFileSync(`${out}/${id}.json`, JSON.stringify({ id, sun: l.sun, windows: l.windows, open: l.open, ...world(l.world), ...(l.next && { next: world(l.next) }) }));
   console.log(id, `lap ${l.world.path.length.toFixed(0)}, tightest bend radius ${(1 / l.world.path.maxK).toFixed(1)}`);
 } catch (e) { bad++; console.error(id, e.message.split('\n')[0]); }
 await server.close(); process.exit(bad && ids.length === 1 ? 1 : 0);
