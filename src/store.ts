@@ -1,9 +1,12 @@
 /** What is kept between visits. With ?save=dining:1,living:2 in the address, progress is made up for a look at a screen and nothing real is touched. */
 const q = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search);
-const made = q.has('save') || q.has('purse') || q.has('own') ? new Map<string, string>() : undefined;
+const made = ['save', 'purse', 'own', 'gear', 'look'].some(k => q.has(k)) ? new Map<string, string>() : undefined;
 for (const s of q.get('save')?.split(',') ?? []) { const [id, at] = s.split(':'); if (id && at) { made!.set(`place:${id}`, at); made!.set(`best:${id}:0`, String(70 + id.length * 3.17)); } }
 // ?purse=80 and ?own=mudpup,puddle make up the stars to spend and the vehicles unlocked, also without touching anything real.
 if (q.has('purse')) made!.set('purse', String(Number(q.get('purse')) || 0)); if (q.has('own')) made!.set('own', JSON.stringify(q.get('own')!.split(',')));
+// ?gear=gold,crown unlocks items for vehicles, and ?look=tigertail:body=gold;top=duck,wasp:side=star says what they wear; what costs stars also needs gear= or all.
+if (q.has('gear')) made!.set('gear', JSON.stringify(q.get('gear')!.split(',')));
+if (q.has('look')) made!.set('looks', JSON.stringify(Object.fromEntries(q.get('look')!.split(',').map(v => { const [id, l = ''] = v.split(':'); return [id, Object.fromEntries(l.split(';').map(x => x.split('=')))]; }))));
 /** Everything open, for testing. */
 export const everything = q.has('all');
 /** The browser's own memory, or nothing where it is switched off: asking for it can already fail. */

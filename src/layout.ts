@@ -9,9 +9,19 @@ export interface Layout {
   id: string; world: World;
   /** A second leg in the same room, raced straight after the first in another kind of vehicle. */ next?: World;
   /** Direction towards the sun. */ sun: [number, number, number]; windows: Window[];
+  /** Out of doors: no walls, so sun everywhere (give `windows` OUTSIDE), and things fade into the haze from `clear` to `far` units away. */ open?: { haze: string; clear: number; far: number };
+  /** Smoke, steam and what drifts on the wind out of doors, seen in the race too. Only for show: put it where `winds` really carry. */ airs?: Air[];
 }
+/**
+ * smoke: a column up from `at`, size [across at its top, tall]. petals: specks all through a box with its middle at `at`, size [x, y, z].
+ * drift: units a second on x, y and z. Smoke rises with its y and is carried off by the other two; petals fall with a negative y and go up with the warm air with a positive one. much: how dense, 0..1.
+ */
+export interface Air { kind: 'smoke' | 'petals'; at: [number, number, number]; size: [number, number, number?]; drift: [number, number, number]; color: string; much: number }
 /** An opening in the wall at x = wall that lets sunlight in. The wall must be on the sun's side. */
 export interface Window { wall: number; y0: number; y1: number; z0: number; z1: number }
+
+/** The one window of a place out of doors: all of the sky on the sun's side. */
+export const OUTSIDE: Window = { wall: 1e5, y0: -1e9, y1: 1e9, z0: -1e9, z1: 1e9 };
 
 export const cyl = (x: number, z: number, r: number, y0: number, y1: number, support = false): Collider => ({ t: 'cyl', x, z, r, y0, y1, support });
 /** Block given by its centre-bottom. */

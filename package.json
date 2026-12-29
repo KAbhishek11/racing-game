@@ -13,7 +13,7 @@
     "covers": "node tools/cover.mjs",
     "thumbs": "node tools/thumbs.mjs",
     "surfaces": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/blender/surfaces.py -- public/surfaces",
-    "rooms": "for r in dining living bedroom garage kitchen sewing attic stairs tower garden pool balcony games final; do tools/blend.sh $r bake 2048 512 || exit 1; done"
+    "rooms": "for r in dining living bedroom garage kitchen sewing attic stairs tower garden pool balcony games final counter freezer cab rooftops airmail lighthouse; do tools/blend.sh $r bake 2048 512 || exit 1; done"
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^6.0.0",

@@ -56,6 +56,11 @@ Cars are steered along a smooth line, but the road that is modelled has books, s
 
 Check it with `node tools/clip_run.mjs garage kitchen` (every vehicle on its stand, all the way round), `covers` or `races`; no name does everything. It prints a table with the worst places and ends with code 1 if something is wrong; `BASE=http://localhost:<port>/` picks another server. Wheels pass from .06 in to .15 over the road, and nothing may touch a plane; `cuts` counts edges that pass through something, for cars only above the road. A few bad looks in a car race are normal: a wheel over the lip of a jump, or on a crumb. Look at a bad place yourself with `tools/screen.mjs` before changing anything. `npx vitest run test/ground.test.ts test/berth.test.ts` checks the rules themselves without a browser.
 
+## The van and the outdoors
+- **Van** (house 3: `counter`, `freezer`, `cab`): the shell, light and view outside come from `src/races/_van.ts`, `_van_art.ts` and `tools/blender/van.py`, `van_props.py`. Cars and bikes only.
+- **Between the houses** (house 4: `rooftops`, `airmail`, `lighthouse`): one town for all three, `src/races/_town.ts`, `tools/blender/town.py`, `town_houses.py`. Planes, paper planes and helicopters only. The layout is `open`: no walls or ceiling, one long lap.
+- Their tiling surfaces are written by `python3 tools/blender/van_surfaces.py` and `town_surfaces.py`; `dollhouse_van.py` and `dollhouse_sky.py` make their pictures for the map.
+
 ## Commands (from the worktree root)
 - `npx tsc --noEmit` and `npx vitest run test/races/<id>.test.ts` (never the whole suite in a loop; ten people share this Mac)
 - `node tools/layout.mjs <id>` checks the layout alone

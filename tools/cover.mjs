@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const ALL = ['dining', 'living', 'bedroom', 'garage', 'kitchen', 'sewing', 'attic', 'stairs', 'tower', 'garden', 'pool', 'balcony', 'games', 'final'], ids = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
+const ALL = ['dining', 'living', 'bedroom', 'garage', 'kitchen', 'sewing', 'attic', 'stairs', 'tower', 'garden', 'pool', 'balcony', 'games', 'final', 'counter', 'freezer', 'cab', 'rooftops', 'airmail', 'lighthouse'], ids = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 const work = mkdtempSync(join(tmpdir(), 'cover-')); mkdirSync('public/cover', { recursive: true });
 const kinds = (process.env.ONLY ?? 'full,home,room').split(','), jobs = ids.flatMap(id => [['', 1600, 900, 1600, 76], ['_tall', 720, 1400, 720, 74], ...['home', 'room'].flatMap(k => [[`_${k}`, 1280, 720, 960, 62], [`_${k}_tall`, 720, 1400, 480, 62]])] // the empty ones are only ever seen out of focus and for a moment, so they are small
   .filter(([k]) => kinds.includes(/home|room/.exec(k)?.[0] ?? 'full') && !(process.env.WIDE && k.endsWith('_tall')) && !(process.env.TALL && !k.endsWith('_tall'))).map(j => [id, ...j]));

@@ -5,7 +5,7 @@ const key = (x, y, z) => x + ',' + y + ',' + z;
 
 /** All faces of the room, in boxes of CELL units. `moving`: things that move by themselves are taken where they are at each look, not where they were at the first. */
 export function room(group, skip = /^(sky|glow|dust)/, moving = true) {
-  const grid = new Map(), names = [], movers = []; group.updateMatrixWorld(true);
+  const grid = new Map(), wide = [], names = [], movers = []; group.updateMatrixWorld(true);
   group.traverse(o => { if (!o.isMesh || !o.visible || skip.test(o.material?.name ?? '')) return;
     if (moving && o.matrixAutoUpdate) { o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); movers.push({ o, id: names.push((o.parent?.name || o.name) + '/' + (o.material?.name ?? '')) - 1 }); return; } // rooms.ts lets only the matrices of movers follow
     const g = o.geometry, p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, id = names.push((o.parent?.name || o.name) + '/' + (o.material?.name ?? '')) - 1, v = [V(), V(), V()];
@@ -13,9 +13,10 @@ export function room(group, skip = /^(sky|glow|dust)/, moving = true) {
       for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld);
       const t = { a: v[0].clone(), b: v[1].clone(), c: v[2].clone(), id }, lo = v[0].clone().min(v[1]).min(v[2]).divideScalar(CELL).floor(), hi = v[0].clone().max(v[1]).max(v[2]).divideScalar(CELL).floor();
       if ((hi.x - lo.x + 1) * (hi.y - lo.y + 1) * (hi.z - lo.z + 1) > 60000) continue;
+      if ((hi.x - lo.x + 1) * (hi.y - lo.y + 1) * (hi.z - lo.z + 1) > 4000) { wide.push([new T.Box3().setFromPoints(v), t]); continue; }
       for (let x = lo.x; x <= hi.x; x++) for (let y = lo.y; y <= hi.y; y++) for (let z = lo.z; z <= hi.z; z++) { const k = key(x, y, z), l = grid.get(k); if (l) l.push(t); else grid.set(k, [t]); }
     } });
-  return { names, near(box) { const s = new Set(), lo = box.min.clone().divideScalar(CELL).floor(), hi = box.max.clone().divideScalar(CELL).floor(); for (let x = lo.x; x <= hi.x; x++) for (let y = lo.y; y <= hi.y; y++) for (let z = lo.z; z <= hi.z; z++) for (const t of grid.get(key(x, y, z)) ?? []) s.add(t);
+  return { names, near(box) { const s = new Set(wide.filter(w => w[0].intersectsBox(box)).map(w => w[1])), lo = box.min.clone().divideScalar(CELL).floor(), hi = box.max.clone().divideScalar(CELL).floor(); for (let x = lo.x; x <= hi.x; x++) for (let y = lo.y; y <= hi.y; y++) for (let z = lo.z; z <= hi.z; z++) for (const t of grid.get(key(x, y, z)) ?? []) s.add(t);
     for (const { o, id } of movers) { o.updateWorldMatrix(true, false); if (!at.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).intersectsBox(box)) continue; const p = o.geometry.attributes.position, ix = o.geometry.index, pts = Array.from({ length: p.count }, (_, i) => V().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); for (let i = 0, n = ix ? ix.count : p.count; i < n; i += 3) { const [a, b, c] = [0, 1, 2].map(k => pts[ix ? ix.getX(i + k) : i + k]); s.add({ a, b, c, id }); } }
     return [...s]; } };
 }

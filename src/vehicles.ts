@@ -5,6 +5,10 @@ import { spec } from './specs';
 import { Feet, Ground, feet, lowest } from './ground';
 import { berth } from './berth';
 import { type Bands, Rotor, forget } from './rotors';
+import { type Look, type Slot, item } from './custom/catalog';
+import { type Fitted, fit } from './custom/parts';
+import { type Paint, rebands, skinned } from './custom/skin';
+import { softened, stick } from './custom/stickers';
 import type { World } from './racers';
 import { RIGS as CARS_A } from './rigs/cars_a';
 import { RIGS as CARS_B } from './rigs/cars_b';
@@ -27,9 +31,10 @@ const FLAMES: Record<string, Flame[]> = {
 /** Wingtips, where the thin air trails start; x mirrored. */
 export const TIPS: Record<string, [number, number, number]> = { dart: [1.04, .25, 1.56], glider: [1.87, .65, .57], looper: [1.74, .35, .25], mapwing: [1.3, .36, 1] };
 for (const [id, r] of Object.entries(RIGS)) { if (r.flame) FLAMES[id] = [r.flame, ...r.more ?? []]; if (r.tip) TIPS[id] = r.tip; }
+const bandsOf = (id: string, main: boolean): Bands => RIGS[id]?.blades?.[main ? 0 : 1] ?? [[1, '#2b2d33']];
 const cache = new Map<string, THREE.Group>(), live = new Set<Model>();
 /** Per vehicle: [plain, clearcoated] versions of the baked paint. */
-const paint = new Map<string, [THREE.MeshStandardMaterial, THREE.MeshPhysicalMaterial]>();
+const paint = new Map<string, Paint>();
 let coated = true;
 
 const glass = new THREE.MeshStandardMaterial({ color: '#0a1218', roughness: .04, metalness: 0, envMapIntensity: 1.4, transparent: true, opacity: .64, depthWrite: false });
@@ -43,21 +48,22 @@ function perspex(color: THREE.Color) {
   m.customProgramCacheKey = () => 'perspex'; return m;
 }
 
-function bodyMaterials(src: THREE.MeshStandardMaterial, paper: boolean): [THREE.MeshStandardMaterial, THREE.MeshPhysicalMaterial] {
+function bodyMaterials(src: THREE.MeshStandardMaterial, paper: boolean): Paint {
   // The packed texture holds clearcoat in red, roughness in green and metalness in blue.
   const pack = src.roughnessMap, maps = { map: src.map, normalMap: src.normalMap, roughnessMap: pack, metalnessMap: pack, roughness: 1, metalness: 1, ...(paper && { emissiveMap: src.map, emissive: new THREE.Color('#fff'), emissiveIntensity: .08 }) }; // paper lets a little light through
   if (src.map) src.map.anisotropy = 4;
   return [new THREE.MeshStandardMaterial(maps), new THREE.MeshPhysicalMaterial({ ...maps, clearcoat: 1, clearcoatMap: pack, clearcoatRoughness: .3, clearcoatRoughnessMap: pack })];
 }
 
-function applyPaint(root: THREE.Object3D) {
-  root.traverse(o => { const id = o.userData.paint as string | undefined; if (id) (o as THREE.Mesh).material = paint.get(id)![coated ? 1 : 0]; });
+/** `skin`: instead of the paint it came in. */
+function applyPaint(root: THREE.Object3D, skin?: Paint) {
+  root.traverse(o => { const id = o.userData.paint as string | undefined; if (id) { const p = (skin ?? paint.get(id)!)[coated ? 1 : 0]; (o as THREE.Mesh).material = o.userData.soft ? softened(p) : p; } });
 }
 
 /** Tier 0 drops the clearcoat layer. Safe to call before loading and mid-race. */
 export function setVehicleQuality(tier: number) {
   spare = [2, 3, 6][tier] ?? 6; if (coated === tier > 0) return;
-  coated = tier > 0; cache.forEach(applyPaint); live.forEach(m => m.repaint());
+  coated = tier > 0; cache.forEach(m => applyPaint(m)); live.forEach(m => m.repaint());
 }
 
 /** Stand-in for a model that would not load: a plain folded paper plane. */
@@ -133,6 +139,9 @@ function plumeMaterial(color: string) {
   return m;
 }
 
+/** Black light does not show, so a dark paint keeps the flame the vehicle came with. */
+const lit = (color?: string) => { if (!color) return; const { r, g, b } = new THREE.Color(color); return Math.max(r, g, b) > .15 ? color : undefined; };
+
 const spans = new Map<string, { half: THREE.Vector3; mid: number }>(), stance = new Map<string, Feet>(), up = new THREE.Vector3(), pt = new THREE.Vector3(), tip = new THREE.Quaternion(), tilt = new THREE.Euler();
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 /** How far a wheel can be pushed in, and how far it hangs down in the air. */
@@ -144,19 +153,42 @@ export class Model {
   private props: THREE.Object3D[] = []; private rotors: Rotor[] = []; private gears: { o: THREE.Object3D; axis: 'x' | 'y' | 'z'; rate: number }[] = []; /** On show: its rotors only idle. */ calm = false; private flames: THREE.Mesh[] = []; private spin = 0; private power = 0;
   private body: THREE.Object3D; private own: THREE.Material[] = []; private seen = 1;
   /** All that rides on the springs: everything but the wheels. */ private shell?: THREE.Group;
-  constructor(public id: string, color: string) {
+  /** Parts and stickers, on the springs with the rest. */ private gear = new THREE.Group(); private worn = new Map<Slot, { item: string; things: Fitted[]; off?: () => void }>(); private skin?: Paint; private coat = ',';
+  /** `look`: what it wears, as far as it is loaded: see `wear`. */
+  constructor(public id: string, private color: string, look?: Look) {
     const body = (cache.get(id) ?? plain(color)).clone(true); this.root.add(body); this.body = body; live.add(this);
     body.traverse(o => { const m = /^wheel_(f|r)/.exec(o.name); if (o.name.startsWith('prop')) this.props.push(o); const g = /^gear_(x|y|z)(_back)?_(\d+)/.exec(o.name); if (g) this.gears.push({ o, axis: g[1] as 'x', rate: (g[2] ? -1 : 1) * Number(g[3]) / 10 }); if (m) { o.rotation.order = 'YXZ'; this.wheels.push({ o, front: m[1] === 'f', r: Math.max(.25, o.position.y), y: o.position.y }); } });
-    const spun: THREE.Mesh[] = []; body.traverse(o => { if ((o as THREE.Mesh).isMesh && Rotor.is(o.name)) spun.push(o as THREE.Mesh); }); const [main, tail] = RIGS[id]?.blades ?? [[[1, '#2b2d33']], [[1, '#2b2d33']]];
-    this.rotors = spun.map(o => new Rotor(o, /^rotor_main/.test(o.name) ? main : tail)); this.dress();
+    const spun: THREE.Mesh[] = []; body.traverse(o => { if ((o as THREE.Mesh).isMesh && Rotor.is(o.name)) spun.push(o as THREE.Mesh); });
+    this.rotors = spun.map(o => new Rotor(o, bandsOf(id, /^rotor_main/.test(o.name)))); this.dress();
     if (this.wheels.length) { const rest = body.children.filter(o => !/^wheel_/.test(o.name)); this.shell = new THREE.Group(); this.shell.add(...rest); body.add(this.shell); }
     for (const [x, y, z, s] of FLAMES[id] ?? []) for (const sx of x ? [-1, 1] : [1]) {
       const f = new THREE.Mesh(plume, plumeMaterial(color)); f.position.set(x * sx, y, z); f.userData.s = s; f.visible = false; f.renderOrder = 2;
       this.flames.push(f); (this.shell ?? this.root).add(f);
     }
+    (this.shell ?? body).add(this.gear); if (look) this.wear(look);
   }
-  private dress() { const p = paint.get(this.id); if (p) this.rotors.forEach(r => r.wear(p[coated ? 1 : 0])); }
-  repaint() { applyPaint(this.body); this.dress(); if (this.own.length) this.fades(); }
+  /**
+   * Puts on this look and takes off what is not in it; only what is different is touched. What is not loaded yet stays off: load it with fetchLook() and call this again.
+   * Only for the eye. How it stands, how wide it is and how it drives come from the plain model.
+   */
+  wear(look: Look) {
+    if (!live.has(this)) return; const base = paint.get(this.id), coat = `${look.body ?? ''},${look.trim ?? ''}`, old = this.skin; let fresh = false;
+    if (base && (coat !== this.coat || coat !== ',' && !old)) { this.skin = coat === ',' ? undefined : skinned(this.id, base, look); this.coat = coat; fresh = old !== this.skin;
+      if (fresh) for (const r of this.rotors) { const b = bandsOf(this.id, r.level); r.band(this.skin ? rebands(this.id, look, b) : b); } }
+    for (const slot of ['top', 'tail', 'wheels', 'side', 'deck'] as const) {
+      const id = look[slot], was = this.worn.get(slot); if (was?.item === id) continue; if (was) this.strip(slot); if (!id) continue;
+      if (slot === 'wheels') { const things = this.wheels.map(w => fit(this.id, slot, id, w.o)); if (!things.length || !things.every(t => !!t)) { things.forEach(t => t?.free()); continue; }
+        // The node stays, as it steers, turns and is sprung; only what was drawn there goes.
+        const shed: THREE.Object3D[] = []; this.wheels.forEach(w => w.o.traverse(o => { shed.push(o); o.layers.disable(0); })); this.wheels.forEach((w, i) => w.o.add(things[i].root)); this.worn.set(slot, { item: id, things, off: () => shed.forEach(o => o.layers.enable(0)) }); }
+      else { const t: Fitted | undefined = slot === 'top' || slot === 'tail' ? fit(this.id, slot, id) : stick(this.id, cache.get(this.id) ?? this.body, slot, id); if (!t) continue; this.gear.add(t.root); this.worn.set(slot, { item: id, things: [t] }); }
+      fresh = true;
+    }
+    const flame = plumeMaterial(lit(item(look.body)?.color) ?? this.color); for (const f of this.flames) f.material = flame;
+    if (fresh) this.repaint(); if (old && old !== this.skin) old.forEach(m => m.dispose());
+  }
+  private strip(slot: Slot) { const w = this.worn.get(slot); if (!w) return; for (const t of w.things) { t.root.removeFromParent(); t.free(); } w.off?.(); this.worn.delete(slot); }
+  private dress() { const p = this.skin ?? paint.get(this.id); if (p) this.rotors.forEach(r => r.wear(p[coated ? 1 : 0])); }
+  repaint() { applyPaint(this.body, this.skin); this.dress(); if (this.own.length) this.fades(); }
   /** Gives this one paint of its own, so that it can fade while others of its kind stay solid. Call it before the race is compiled. */
   fades() {
     const old = this.own, mine = new Map<THREE.Material, THREE.Material>();
@@ -231,9 +263,10 @@ export class Model {
     for (const p of this.props) p.rotation.z -= dt * (boosting ? 46 : 14 + v * .4); // propellers, in nodes called prop…
     for (const r of this.rotors) r.tick(dt, this.calm ? 2.4 : (boosting ? 26 : 21) * work, this.calm ? 1.5 : 5);
     for (const g of this.gears) g.o.rotation[g.axis] += g.rate * dt * (this.calm ? .5 : boosting ? 2.6 : 1);
+    for (const w of this.worn.values()) for (const t of w.things) t.tick?.({ dt, v, steer, boosting, calm: this.calm });
     this.power += ((boosting ? 1.5 : idle * Math.min(1, v / 20)) - this.power) * Math.min(1, dt * 12);
     const p = this.power * (.86 + Math.random() * .28) * this.seen;
     for (const f of this.flames) { f.visible = p > .03; const s = f.userData.s as number; f.scale.set(s * (.65 + p * .45), s * (.65 + p * .45), s * p); }
   }
-  dispose() { live.delete(this); this.rotors.forEach(r => r.dispose()); this.own.forEach(m => m.dispose()); this.root.removeFromParent(); setTimeout(tidy); }
+  dispose() { live.delete(this); [...this.worn.keys()].forEach(s => this.strip(s)); this.skin?.forEach(m => m.dispose()); this.rotors.forEach(r => r.dispose()); this.own.forEach(m => m.dispose()); this.root.removeFromParent(); setTimeout(tidy); }
 }

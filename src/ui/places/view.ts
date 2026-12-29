@@ -12,7 +12,7 @@ const file = (id: string, tall: boolean, off = false) => `${import.meta.env.BASE
 export const warm = (p: Place) => { for (const off of [true, false]) new Image().src = file(p.id, upright(), off); };
 
 /** One thing to choose: `act` is its data-do, `say` its name for a screen reader, `sign` what stands on its sign, `kind` the kind of vehicle that gives the sign its colour. */
-export interface Thing { act: string; say: string; sign: string; kind?: Kind; shut: boolean; first?: boolean }
+export interface Thing { act: string; say: string; sign: string; kind?: Kind; shut: boolean; first?: boolean; /** Lies above or below the row of the others (`level`), so keys reach it by going up or down. */ apart?: boolean }
 export interface PlaceView {
   /** Everything of one thing: is-shut, is-sel and other states are classes here. */ spot(k: number): HTMLElement;
   /** Brings one thing up to date. */ dress(k: number, t: Thing): void;
@@ -20,6 +20,7 @@ export interface PlaceView {
   /** Its sign jumps once, after `wait` ms, to be noticed. */ hop(k: number, wait?: number): void;
   /** Plays a passing state from its start. */ again(k: number, state: string): void;
   /** The camera goes towards one thing; `then` is called while it is still on its way. */ push(k: number, then: () => void): void;
+  /** The picture and all that lies on it, for a camera of one's own. */ fit: HTMLElement;
   /** Moves the signs off whatever they would cover; needed when something round the picture has changed its size. */ tidy(): void;
 }
 
@@ -35,8 +36,9 @@ const SOFT = 1;
  * So the surroundings always come from the sharp picture, and only small pieces have to be masked. `level`: things stand side by side (or one above the other), so keys go straight from one to the next however high each of them is.
  * The name of each stands on a moulded sign (.key), which goes down whether the sign or the picture is pressed. On arrival the signs pop up one after the other.
  * Things marked data-keep in `root` are never covered by a sign.
+ * `over` fills a layer between the picture and the cat, again whenever the picture changes between wide and upright. The layer is as big as the picture, and a container.
  */
-export function placeView(root: HTMLElement, place: Place, things: Thing[], level = false): PlaceView {
+export function placeView(root: HTMLElement, place: Place, things: Thing[], level = false, over?: (layer: HTMLElement, tall: boolean) => void): PlaceView {
   const el = document.createElement('div'); el.className = `pv pv-${place.id}`; el.dataset.bleed = '';
   el.innerHTML = `<div class="pv-fit"><img class="pv-off" alt="" draggable="false"><img class="pv-lit" alt="" draggable="false">${things.map((t, k) => `<div class="pv-spot" data-spot="${k}">
     <div class="pv-dark" aria-hidden="true"><img alt="" draggable="false"><i class="pv-dim"></i><i class="pv-warm"></i></div><svg class="pv-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon class="glow"/><polygon class="halo"/><polygon class="edge"/></svg>
@@ -44,13 +46,13 @@ export function placeView(root: HTMLElement, place: Place, things: Thing[], leve
   root.querySelector('[data-place]')!.replaceWith(el);
   const q = <T extends Element>(e: Element, s: string) => e.querySelector<T>(s)!, fit = q<HTMLElement>(el, '.pv-fit'), lit = q<HTMLImageElement>(el, '.pv-lit'), spots = [...el.querySelectorAll<HTMLElement>('.pv-spot')], signs = [...el.querySelectorAll<HTMLElement>('.pv-sign')];
   lit.onload = () => { el.classList.add('is-there'); el.classList.remove('is-bare'); }; lit.onerror = () => el.classList.add('is-bare'); // without a picture the outlines are simply filled
-  const cat = sleeper(lit), live = living(lit); let tall: boolean | undefined;
+  const cat = sleeper(lit), extra = document.createElement('div'); extra.className = 'pv-over'; extra.setAttribute('aria-hidden', 'true'); lit.after(extra); const live = living(lit); let tall: boolean | undefined;
 
   function lay() {
     const now = upright(); if (now === tall) return tidy(); tall = now;
     const v = tall ? place.tall : place.wide, dark = file(place.id, tall, true); el.classList.toggle('is-tall', tall); el.classList.remove('is-there'); el.style.setProperty('--r', String(v.w / v.h));
-    q<HTMLImageElement>(el, '.pv-off').src = dark; lit.src = file(place.id, tall); cat.lay(place.id, tall); void live.start(place.id, tall);
-    const all = v.spots.map(s => box(s.area)), x0 = Math.min(...all.map(b => b.x)), x1 = Math.max(...all.map(b => b.x + b.w)), y0 = Math.min(...all.map(b => b.y)), y1 = Math.max(...all.map(b => b.y + b.h));
+    q<HTMLImageElement>(el, '.pv-off').src = dark; lit.src = file(place.id, tall); cat.lay(place.id, tall); void live.start(place.id, tall); extra.innerHTML = ''; over?.(extra, tall);
+    const all = v.spots.map(s => box(s.area)), row = all.filter((_, k) => !things[k].apart), x0 = Math.min(...row.map(b => b.x)), x1 = Math.max(...row.map(b => b.x + b.w)), y0 = Math.min(...row.map(b => b.y)), y1 = Math.max(...row.map(b => b.y + b.h));
     spots.forEach((e, k) => {
       const { area, label, edge } = v.spots[k], b = all[k], line = (edge ?? area).map(([x, y]) => `${((x - b.x) / b.w * 100).toFixed(2)},${((y - b.y) / b.h * 100).toFixed(2)}`).join(' ');
       Object.assign(e.style, { left: pc(b.x), top: pc(b.y), width: pc(b.w), height: pc(b.h) }); e.querySelectorAll('polygon').forEach(p => p.setAttribute('points', line));
@@ -61,7 +63,7 @@ export function placeView(root: HTMLElement, place: Place, things: Thing[], leve
       patch.style.setProperty('--cut', `url("data:image/svg+xml,${encodeURIComponent(cut)}")`);
       Object.assign(pic.style, { width: pc(1e4 / pw), height: pc(1e4 / ph), left: pc(-px / pw * 100), top: pc(-py / ph * 100) }); pic.src = dark;
       // The button lies exactly over the outline: its box may be bigger, but only the outline can be pressed.
-      const h = level ? tall ? { ...b, x: x0, w: x1 - x0 } : { ...b, y: y0, h: y1 - y0 } : b, hit = q<HTMLElement>(e, '.pv-hit');
+      const h = level && !things[k].apart ? tall ? { ...b, x: x0, w: x1 - x0 } : { ...b, y: y0, h: y1 - y0 } : b, hit = q<HTMLElement>(e, '.pv-hit');
       Object.assign(hit.style, { left: pc((h.x - b.x) / b.w * 100), top: pc((h.y - b.y) / b.h * 100), width: pc(h.w / b.w * 100), height: pc(h.h / b.h * 100), clipPath: `polygon(${area.map(([x, y]) => `${pc((x - h.x) / h.w * 100)} ${pc((y - h.y) / h.h * 100)}`).join(',')})` });
       Object.assign(q<HTMLElement>(e, '.pv-plate').style, { left: pc((label[0] - b.x) / b.w * 100), top: pc((label[1] - b.y) / b.h * 100) });
       q<HTMLElement>(e, '.pv-lock').style.top = pc(Math.min(42, (label[1] - b.y) / b.h * 100 - 47)); // clear of the sign, in a low room too
@@ -71,6 +73,7 @@ export function placeView(root: HTMLElement, place: Place, things: Thing[], leve
   /** Everything is measured as it will lie once the camera and the signs have come to rest. */
   function tidy() {
     const keep = [...root.querySelectorAll('[data-keep]')].map(e => e.getBoundingClientRect()).filter(r => r.width), gap = innerHeight < 460 ? 4 : 10, all = fit.getBoundingClientRect(), zoom = all.width / fit.offsetWidth || 1, cx = all.x + all.width / 2, cy = all.y + all.height / 2;
+    const laid: DOMRect[] = [];
     for (const e of spots) {
       const p = q<HTMLElement>(e, '.pv-plate'), sign = signs[+e.dataset.spot!], size = sign.getBoundingClientRect().width / sign.offsetWidth || 1; p.style.translate = '';
       // A name on two lines takes only the width of the longer one.
@@ -80,6 +83,8 @@ export function placeView(root: HTMLElement, place: Place, things: Thing[], leve
       for (const o of keep) if (r.left + dx < o.right + gap && r.right + dx > o.left - gap && r.bottom + dy > o.top - gap && r.top + dy < o.bottom) { // a little to the side, if that is enough; otherwise up
         const l = o.left - gap - r.right, s = o.right + gap - r.left, side = -l < s ? l : s, up = o.top - gap - r.bottom; if (Math.abs(side) < Math.min(-up, r.width * .3) && r.left + side > gap && r.right + side < innerWidth - gap) dx = side; else dy = up;
       }
+      for (const o of laid) if (r.left + dx < o.right && r.right + dx > o.left && r.top + dy < o.bottom && r.bottom + dy > o.top) { const l = o.left - r.right - 2, s = o.right - r.left + 2, side = Math.abs(l - dx) < Math.abs(s - dx) ? l : s; if (r.left + side > gap && r.right + side < innerWidth - gap) dx = side; else dy = o.top - 2 - r.bottom; } // two signs never lie on each other
+      laid.push(new DOMRect(r.x + dx, r.y + dy, r.width, r.height));
       if (dx || dy) p.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`;
     }
   }
@@ -89,7 +94,7 @@ export function placeView(root: HTMLElement, place: Place, things: Thing[], leve
   el.addEventListener('click', e => { const s = (e.target as Element).closest('.pv-spot'); if (s && !e.detail) { s.classList.add('down'); setTimeout(() => s.classList.remove('down'), 110); } }); // keys and gamepad: feel.ts knows only the sign itself
   const resized = () => { if (el.isConnected) { lay(); cat.fit(); } else removeEventListener('resize', resized); }; addEventListener('resize', resized);
   return {
-    spot: k => spots[k], dress, tidy,
+    spot: k => spots[k], dress, tidy, fit,
     select(k) {
       const was = spots.findIndex(e => e.classList.contains('is-sel')); if (was === k) return 0; spots.forEach((e, j) => e.classList.toggle('is-sel', j === k)); if (was < 0) return 0;
       if (!calm() && !spots[k].matches('.is-shut, .wake')) q(spots[k], '.glow').animate([{ opacity: 0 }, { opacity: .24, offset: .2 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });

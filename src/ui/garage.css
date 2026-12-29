@@ -38,6 +38,14 @@ body[data-screen="garage"] .backdrop img { filter: blur(9px) brightness(.8); tra
 .g-go.alt { font-size: clamp(19px, 1.75vw, 27px); } .g-cost { display: inline-flex; align-items: center; gap: .28em; } .g-go.alt .g-cost .ico { color: var(--yellow); } .g-go.alt > .ico { font-size: .82em; opacity: .8; } @media (hover: hover) { .g-go.alt:hover .g-cost .ico { color: inherit; } }
 .g-need { position: absolute; right: 0; bottom: calc(100% + 12px); width: max-content; max-width: min(25em, 32vw); font-size: clamp(15px, 1.3vw, 19px); line-height: 1.3; color: #fffdf5d9; text-shadow: 0 1px 6px #120a14cc; text-align: right; text-wrap: balance; } .g-need b { color: var(--white); }
 
+/* the way to the workshop: a cream key as wide as the main one, with a tin of paint, a part and a sticker lying on it, too big for it */
+.g-own { position: absolute; inset-inline: 0; bottom: calc(100% + 16px); justify-content: space-between; min-height: 52px; padding: .3em .6em .3em 1.05em; gap: .2em; } .g-own.btn { --face: #f1ead9; --lip: #a3957a; color: var(--ink); font-size: clamp(17px, 1.5vw, 23px); } @media (hover: hover) { .g-own.btn:hover { --face: #fffaf0; --lip: #a3957a; } }
+.g-kit { display: flex; align-items: center; margin-block: -1em -.8em; } .g-kit i { flex: none; width: 2.45em; height: 2.45em; rotate: var(--lean); transition: rotate .3s var(--spring), translate .3s var(--spring); } .g-kit img { filter: drop-shadow(0 2px 2px #0007); object-fit: contain; }
+.g-kit i:nth-child(1) { --lean: -7deg; } .g-kit i:nth-child(2) { --lean: 5deg; z-index: 1; width: 2.75em; height: 2.75em; margin-left: -.62em; } .g-kit i:nth-child(3) { --lean: 13deg; width: 2.2em; height: 2.2em; margin-left: -.42em; }
+@media (hover: hover) { .g-own:hover .g-kit i { translate: 0 -.22em; rotate: calc(var(--lean) * -1); } .g-own:hover .g-kit i:nth-child(2) { transition-delay: .04s; } .g-own:hover .g-kit i:nth-child(3) { transition-delay: .08s; } }
+.g-kit img, .tin img { display: block; width: 100%; height: 100%; } .tin { display: block; position: relative; isolation: isolate; width: 100%; height: 100%; } .tin::after { content: ""; position: absolute; inset: 9% 8% 19%; border-radius: 50%; background: var(--c); filter: brightness(1.18); mix-blend-mode: multiply; } /* a little brighter, as the lamps make the vehicle */
+.waits .g-need { bottom: calc(100% + 78px); color: var(--white); text-shadow: 0 0 3px #120a14, 0 1px 8px #120a14, 0 0 18px #120a14b3; } /* may stand before a bright window */
+
 /* a vehicle has just been unlocked: what flies through the air, and a sticker slapped on the picture */
 .g-air { position: fixed; inset: 0; overflow: hidden; } .g-air i { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px; font-size: 26px; color: var(--yellow); filter: drop-shadow(0 2px 2px #0008); } .g-air .g-shell { inset: auto; }
 .g-air p { position: absolute; left: 66%; top: 14.500%; display: none; align-items: center; gap: .4em; padding: .5em .8em .46em .65em; font: 900 clamp(26px, 3vw, 42px)/1 var(--display); color: var(--ink); isolation: isolate; translate: -50% -50%; rotate: -5deg; }
@@ -49,7 +57,7 @@ body[data-screen="garage"] .backdrop img { filter: blur(9px) brightness(.8); tra
 /* eight of a kind fit side by side; the ninth child is the frame */ @media (min-width: 1001px) and (min-height: 461px) and (min-aspect-ratio: 4/5) { .g-strip:not(:has(> :nth-child(10))) > * { width: clamp(66px, 9vw - 23.500px, 132px); } }
 /* a phone on its side */
 @media (max-height: 460px) { .g-bar { --do: 176px; } .g-card { margin-top: 10px; width: 38vw; } .g-card .word { font-size: 11.500vh; } .g-tag { font-size: 14px; margin-top: 5px; } 
-  .g-arrow { display: none; } .g-pick, .g-mark { width: 84px; } .g-pick { padding: 3px; } .g-price { font-size: 12px; bottom: 4px; } .g-go, .g-go.alt { font-size: 17px; } .g-need { font-size: 13px; max-width: 190px; bottom: calc(100% + 8px); } }
+  .g-arrow { display: none; } .g-pick, .g-mark { width: 84px; } .g-pick { padding: 3px; } .g-price { font-size: 12px; bottom: 4px; } .g-go, .g-go.alt { font-size: 17px; } .g-need { font-size: 13px; max-width: 190px; bottom: calc(100% + 8px); } .g-own { min-height: 38px; bottom: calc(100% + 11px); padding-inline: .8em .5em; } .g-own.btn { font-size: 14px; } .g-kit { font-size: 13px; } .waits .g-need { bottom: calc(100% + 58px); } }
 /* a phone upright, or a tablet: the vehicle under its name, then everything for the thumb */
 @media (max-aspect-ratio: 4/5) {
   .garage::before { background: linear-gradient(180deg, #120a14cc 0, #120a1400 40%), linear-gradient(0deg, #120a14f2 0, #120a14cc 34%, #120a1400 56%); }

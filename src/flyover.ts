@@ -12,6 +12,12 @@ interface Shot { /** Where on the lap it sets off, 0 to 1. */ s: number; /** Hei
 /** The best stretch of each lap to show, and the free side of the grid. test/flyover.test.ts makes sure that nothing is in the way. */
 export const SHOTS: Record<string, Shot> = {
   kitchen: { s: .276, up: .8 }, dining: { s: .285, up: .7 }, living: { s: .165 }, bedroom: { s: .33 }, garage: { s: .8015, high: [10, 3.2], side: 1 }, stairs: { s: .138 }, sewing: { s: .147, high: [10, 3.2] }, attic: { s: .822, wide: 1.7 }, tower: { s: .717 }, garden: { s: .694 }, pool: { s: .551, high: [10, 3.2] }, balcony: { s: .637 }, games: { s: .583 }, final: { s: .447, high: [10, 3.2] },
+  counter: { s: .87 },
+  freezer: { s: .5 },
+  cab: { s: .74 },
+  rooftops: { s: .5 },
+  airmail: { s: .76 },
+  lighthouse: { s: .44 },
 };
 
 const f = newFrame(), q = V(), Y = V(0, 1), roll = new THREE.Quaternion(), was = V(), turn = new THREE.Quaternion(), m = new THREE.Matrix4();

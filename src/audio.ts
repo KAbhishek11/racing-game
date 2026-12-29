@@ -7,7 +7,7 @@ import { onSettings, settings } from './settings';
 import { read, store } from './store';
 
 /** Everything but music runs through `effects`: sounds by way of `sfx`, which has the room's echo, or `dry`, which has none. `ride`, `air` and `score` are what a pause turns down. */
-let ctx: AudioContext | undefined, master: GainNode, effects: GainNode, sfx: GainNode, dry: GainNode, music: GainNode, ride: GainNode, air: GainNode, score: GainNode, noise: AudioBuffer, muted = read<number>('mute', 0) === 1;
+let ctx: AudioContext | undefined, master: GainNode, effects: GainNode, sfx: GainNode, dry: GainNode, music: GainNode, ride: GainNode, air: GainNode, score: GainNode, wet: GainNode, noise: AudioBuffer, muted = read<number>('mute', 0) === 1;
 /** ?mute keeps the page silent for testing: nothing can turn it up, and the player's saved setting is left alone. */
 const silent = new URLSearchParams(location.search).has('mute');
 
@@ -30,14 +30,14 @@ export interface Ride {
 export const LOOPS = {
   motor_low: 1.22408, motor_high: 5.1966, wheels_spin: 2.24048, buzz: 2.153832, rotor: 3.272721, prop: 4.2749, whir: 3.1032, rush: 4.59814, flutter: 3.4766, rustle: 3.5881, wind: 5.32027, skid: 1.19884, scrape: 2.1334,
   roll_track: 2.15646, roll_table: 2.15646, roll_wood: 2.69619, roll_metal: 2.69619, roll_card: 2.69619, roll_soft: 2.4, roll_paper: 2.4, roll_stone: 2.1, roll_felt: 2.4,
-  room_kitchen: 14, room_cosy: 9.36157, room_attic: 14, room_garden: 14, room_seaside: 14, room_games: 14, room_garage: 11,
-  music_kitchen: 51.2, music_cosy: 46.08, music_attic: 44.30769, music_garden: 32, music_seaside: 32, music_games: 31.135125,
+  room_kitchen: 14, room_cosy: 9.36157, room_attic: 14, room_garden: 14, room_seaside: 14, room_games: 14, room_garage: 11, room_van: 14, room_sky: 14,
+  music_kitchen: 51.2, music_cosy: 46.08, music_attic: 44.30769, music_garden: 32, music_seaside: 32, music_games: 31.135125, music_van: 27.826077, music_sky: 34.285714,
 };
 export const SHOTS = [
   'knock1', 'knock2', 'knock3', 'knock4', 'slam1', 'slam2', 'wood1', 'wood2', 'wood3', 'table', 'tray', 'card1', 'card2', 'paper', 'cloth', 'joint1', 'joint2', 'clatter',
   'boost1', 'boost2', 'pad1', 'pad2', 'jump1', 'jump2', 'fall', 'chirp1', 'chirp2', 'chirp3',
   'spring1', 'spring2', 'slip1', 'slip2', 'stick1', 'stick2', 'crumbs1', 'crumbs2', 'gust1', 'gust2', 'glock_low', 'bell', 'bar_f4', 'bar_c5', 'bar_g5', 'bar_f6',
-  'tap1', 'tap2', 'tap3', 'tick1', 'tick2', 'tick3', 'press1', 'press2', 'let_go', 'step', 'toy1', 'toy2', 'drawer_out', 'drawer_in', 'thump', 'latch1', 'latch2', 'dull1', 'dull2', 'bead1', 'bead2',
+  'tap1', 'tap2', 'tap3', 'tick1', 'tick2', 'tick3', 'press1', 'press2', 'let_go', 'step', 'toy1', 'toy2', 'drawer_out', 'drawer_in', 'thump', 'latch1', 'latch2', 'dull1', 'dull2', 'bead1', 'bead2', 'van_chime', 'van_far', 'hatch',
 ] as const;
 type LoopName = keyof typeof LOOPS; type ShotName = typeof SHOTS[number]; type Name = LoopName | ShotName;
 
@@ -78,9 +78,9 @@ export function unlock() {
     const bus = (v: number, to: AudioNode) => { const g = ctx!.createGain(); g.gain.value = v; g.connect(to); return g; };
     effects = bus(curve(settings.effects), master); sfx = bus(.9, effects); dry = bus(.9, effects); ride = bus(1, sfx); air = bus(1, effects); music = bus(curve(settings.music, MUSIC), master); score = bus(1, music);
     // A short furnished-room echo, so everything sounds like it is happening indoors.
-    const len = Math.floor(ctx.sampleRate * .38), ir = ctx.createBuffer(2, len, ctx.sampleRate), wet = ctx.createGain(), conv = ctx.createConvolver();
+    const len = Math.floor(ctx.sampleRate * .38), ir = ctx.createBuffer(2, len, ctx.sampleRate), conv = ctx.createConvolver();
     for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); let low = 0; for (let i = 0; i < len; i++) { low += ((Math.random() * 2 - 1) - low) * (.55 - .4 * i / len); x[i] = low * Math.exp(-i / len * 6.5) * (i < 90 ? 0 : 1); } }
-    conv.buffer = ir; wet.gain.value = .5; sfx.connect(conv).connect(wet).connect(effects);
+    conv.buffer = ir; wet = ctx.createGain(); wet.gain.value = INDOORS; sfx.connect(conv).connect(wet).connect(effects);
     // Buttons first, as those are heard first. Rooms and music wait for a race.
     void Promise.all([...PRESS, ...TICK, ...TAP].map(load)).then(() => { for (const n of [...MENU, 'rush', 'roll_track', ...SHOTS] as const) void load(n); for (const n in LOOPS) if (!/^(room|music)/.test(n)) void load(n as LoopName); });
   }
@@ -122,7 +122,7 @@ const last: Record<string, number> = {};
 /** Heard in the menus, so fetched first. */
 const MENU = ['let_go', 'step', 'toy1', 'toy2', 'drawer_out', 'drawer_in', 'dull1', 'dull2', 'latch1', 'latch2', 'bar_f4', 'bar_c5', 'bar_g5', 'bar_f6', 'glock_low', 'paper', 'card1', 'card2', 'thump', 'bead1', 'bead2', 'slam1', 'bell'] as const;
 /** Optional tailoring of a take: no echo, filters in Hz, a slower start, an early end (seconds heard, faded out), how far in to begin. */
-interface Cut { dry?: boolean; lp?: number; hp?: number; rise?: number; end?: number; from?: number }
+interface Cut { dry?: boolean; lp?: number; hp?: number; rise?: number; end?: number; from?: number; /** Where it goes instead of the usual way out. */ to?: AudioNode }
 /** Plays one of several takes, never the same take twice running, each a touch different in pitch. */
 function hit(names: readonly ShotName[], vol: number, when = 0, rate = 1, wander = .05, cut?: Cut) {
   if (!ctx) return; const key = names[0]; let i = Math.floor(Math.random() * names.length); if (names.length > 1 && i === last[key]) i = (i + 1) % names.length; last[key] = i;
@@ -135,7 +135,7 @@ function shot(clip: Clip, vol: number, at: number, rate: number, cut?: Cut) {
   const c = ctx!, s = c.createBufferSource(), g = c.createGain(); s.buffer = clip.buf; s.playbackRate.value = rate; let n: AudioNode = s;
   if (cut?.hp) { const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = cut.hp; n = n.connect(f); } if (cut?.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut.lp; n = n.connect(f); }
   if (cut?.rise) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + cut.rise); } else g.gain.value = vol;
-  n.connect(g).connect(cut?.dry ? dry : sfx); s.start(at, clip.at + (cut?.from ?? 0));
+  n.connect(g).connect(cut?.to ?? (cut?.dry ? dry : sfx)); s.start(at, clip.at + (cut?.from ?? 0));
   if (cut?.end) { g.gain.setTargetAtTime(0, at + cut.end, .025); s.stop(at + cut.end + .2); }
 }
 /** A few moments of one of the loops, as something passes: it swells to `vol` at `peak` seconds and is gone by `sec`, sliding from one speed to another. It begins anywhere in the loop, so no two are alike. */
@@ -188,6 +188,16 @@ export const play = {
   short: () => { hit(DULL, .3); note(392, .42, .01, .12); note(330, .42, .13, .22); },
   /** Another vehicle comes on show: a wooden toy set down on the table, one end and then the other. */
   swap: () => { hit(TOY, .5, 0, 1, .04); hit(TAP, .22, .05, .9); },
+
+  // ---- The workshop
+  /** Paint goes on: the brush is laid down, one soft sweep, and a drop falls back into the tin. */
+  paint: () => { if (!since('paint', .06)) return; hit(['cloth'], .5, 0, 1.15, .06, { lp: 3600 }); hit(['paper'], .2, .03, .75, .06, { lp: 2400, rise: .05, end: .16 }); note(587, .2, .1, .09); note(880, .2, .16, .14); },
+  /** A part clicks on: it touches, then snaps home. */
+  part: () => { if (!since('part', .06)) return; hit(TICK, .24, 0, .9); hit(TOY, .42, .05, 1.08); hit(PRESS, .3, .052, .92); note(659, .18, .06, .12); },
+  /** A sticker is pressed on with a thumb and smoothed flat. */
+  sticker: () => { if (!since('sticker', .06)) return; hit(TAP, .34, 0, .85); hit(['paper'], .3, .045, 1.05, .05, { lp: 3800, rise: .03, end: .2 }); hit(TAP, .16, .2, 1); },
+  /** Something comes off again and is laid on the table. */
+  takeOff: () => { if (!since('takeOff', .06)) return; hit(['let_go'], .24, 0, 1.05); hit(TAP, .26, .07, .85); },
 
   // ---- Buttons
   click: () => hit(PRESS, .5), pick: () => { hit(PRESS, .5); hit(TAP, .3, .004, .85); note(784, .34, .015, .08); note(1047, .4, .085, .16); },
@@ -243,6 +253,26 @@ export const play = {
   house: () => { quieten(2.2); play.unlock(); run([392, 523, 659, 784, 1047, 1319], .08, .46, .42); hit(['thump'], .4, 1, 1.1); [392, 523, 784, 1047, 1319].forEach((f, i) => note(f, .42 - i * .03, 1 + i * .012)); chime(1047, .16, 1.01); chime(1568, .15, 1.1); },
   /** 3, 2, 1 after a pause, stepping up; 0 is go. */
   tick: (n: number) => { const f = n > 2 ? 523 : n > 1 ? 587 : n > 0 ? 659 : 1047; hit(TAP, .25, 0, .9, .01); note(f, .55, 0, n > 0 ? .3 : .6); if (n < 1) { note(523, .35, .003, .5); note(1568, .22, .02, .4); chime(1047, .14, .003); } },
+
+  // ---- The ice cream van and the sky over the street
+  /** Something rings outside: the van's chime, heard from inside a house. */
+  far: () => { if (!since('far', 2)) return; quieten(3); hit(['van_far'], .7, 0, 1, .001, { dry: true }); },
+  /**
+   * The van opens, from the moment the street appears. What comes back stops it. Its motor runs up to speed far off and it comes nearer until 2.3 s;
+   * at 2.5 the hatch creaks up and holds; the lights flicker at 3.7 and stay on; the last chord comes at 4.2 and has rung out by 7.
+   */
+  van: (): (() => void) => {
+    if (!ctx) return () => {}; quieten(6); const c = ctx, t = c.currentTime, out = c.createGain(), near = c.createGain(), lp = c.createBiquadFilter(); let over = false; out.gain.value = 1; out.connect(sfx); near.connect(lp).connect(out);
+    lp.type = 'lowpass'; lp.Q.value = .3; lp.frequency.setValueAtTime(650, t); lp.frequency.setValueAtTime(650, t + .5); lp.frequency.exponentialRampToValueAtTime(7000, t + 2.3); near.gain.setValueAtTime(.2, t); near.gain.setValueAtTime(.2, t + .5); near.gain.linearRampToValueAtTime(.8, t + 2.3);
+    void load('van_chime').then(() => { const clip = bank.get('van_chime'), late = c.currentTime - t; if (!clip || over || late > 2) return; const s = c.createBufferSource(); s.buffer = clip.buf; s.playbackRate.setValueAtTime(late > .7 ? 1 : .84, t + late); s.playbackRate.linearRampToValueAtTime(1, t + Math.max(late, .7)); s.connect(near); s.start(t + late, clip.at + late); });
+    hit(['hatch'], .8, 2.5, 1, .01, { to: out }); for (const [at, v] of [[3.7, .3], [3.8, .2], [3.96, .42]]) hit(['latch1'], v, at, 1.3, .03, { to: out }); hit(TOY, .3, 4.2, .9, .03, { to: out }); hit(['thump'], .28, 4.2, 1.1, .02, { to: out });
+    return () => { if (over) return; over = true; glide(out, 0, .08); quieten(0); };
+  },
+  /** The hoops come up in the sky one after another, each with a soft pop, and three notes of the van's tune go up after them. */
+  sky: () => {
+    if (!since('sky', 1)) return; quieten(2.6); pass('wind', .3, 0, 2.4, .9, .9, 1.2, { hp: 200, lp: 2400 }); [523, 587, 659, 784, 880, 1047].forEach((f, i) => { const at = .5 + i * .13; hit(DULL, .34, at, 1.3 + i * .06, .02); hit(BEAD, .2, at + .004, .9 + i * .04, .02); note(f, .24, at + .01, .3); });
+    [784, 880, 1319].forEach((f, i) => { const at = 1.42 + i * .15; note(f, .42, at, i < 2 ? .3 : .8); chime(f < 1000 ? f * 2 : f, .1, at); });
+  },
 
   // ---- Openings and the way between screens
   /** The player goes in: a toy is set down, and the bars run up from a deep, warm C. */
@@ -370,16 +400,19 @@ function fade(b: Bed | undefined, tc: number) { if (!b || !ctx) return; const t 
 const endTune = (b: Bed | undefined, tc: number) => { if (b?.src) clear = Math.max(clear, ctx!.currentTime + tc * 4); fade(b, tc); };
 
 /** The house itself. Kitchen: old fridge, wall clock, faint birds. Cosy: an old clock. Attic: rain on the roof, a creak. Garden: blackbird. Seaside: waves and gulls. Games: a humming light, a far-off bell. Each has its own tune.
+ * Van: the fridge's hum, a glass, the sea outside. Sky: wind, gulls, the sea and the gardens far below.
  * Garage: a strip light, birds beyond the door, a tick of metal, and the rock'n'roll tune. Tower: the old clock slowed until it is a big one, and the driving tune. */
-export type Mood = 'kitchen' | 'cosy' | 'attic' | 'garden' | 'seaside' | 'games' | 'garage' | 'tower';
+export type Mood = 'kitchen' | 'cosy' | 'attic' | 'garden' | 'seaside' | 'games' | 'garage' | 'tower' | 'van' | 'sky';
 const PLACES: Partial<Record<Mood, { room: LoopName; rate?: number; tune: LoopName }>> = { garage: { room: 'room_garage', tune: 'music_cosy' }, tower: { room: 'room_cosy', rate: .72, tune: 'music_games' } };
-export function startRoom(which: Mood) { stopRoom(); const p = PLACES[which]; if (ctx) room = bed(p?.room ?? `room_${which}` as LoopName, 1, .8, air, b => b === room, undefined, p?.rate); }
+/** How much of the room comes back from its walls. Under the open sky, next to nothing. */
+const INDOORS = .5, OUTSIDE = .06;
+export function startRoom(which: Mood) { stopRoom(); const p = PLACES[which]; if (!ctx) return; glide(wet, which === 'sky' ? OUTSIDE : INDOORS, .1); room = bed(p?.room ?? `room_${which}` as LoopName, 1, .8, air, b => b === room, undefined, p?.rate); }
 export function stopRoom() { fade(room, .15); room = undefined; }
 
 /** The menus' own tune: the seaside one played softly, as if in the next room. Slowed from D to C, the key of the menu sounds, with the deep bass and the bright top taken off. */
 const MENU_TUNE = { name: 'music_seaside', vol: .12, hp: 130, lp: 1300, rate: 2 ** (-2 / 12) } as const; let wanted = false, theme: Bed | undefined;
 /** Say true on every menu screen: it plays on without a break from one to the next, waits for the first press if need be, and stops by itself when a race's music starts. */
-export function menuMusic(on: boolean) { wanted = on; if (on) { if (ctx) glide(score, 1, .12); menu(); } else { endTune(theme, .12); theme = undefined; } }
+export function menuMusic(on: boolean) { wanted = on; if (on) { if (ctx) { glide(score, 1, .12); glide(wet, INDOORS, .1); } menu(); } else { endTune(theme, .12); theme = undefined; } }
 function menu() {
   if (!ctx || !wanted || theme) return; stopMusic(); const c = ctx, [hp, lp] = (['highpass', 'lowpass'] as const).map(type => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = MENU_TUNE[type === 'highpass' ? 'hp' : 'lp']; f.Q.value = .3; return f; }); lp.connect(music);
   theme = bed(MENU_TUNE.name, MENU_TUNE.vol, .7, lp, b => b === theme, hp, MENU_TUNE.rate);

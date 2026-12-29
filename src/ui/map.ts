@@ -1,31 +1,29 @@
 import './map.css';
 import { play } from '../audio';
 import { HOUSES, RACES, type RaceInfo } from '../races';
-import { best, cup, finalOf, houseCups, houseOpen, type Need, raceNeeds, raceOpen, racesIn, toWin } from '../progress';
+import { best, cup, finalOf, houseCups, houseOpen, type Need, nextHouse, raceNeeds, raceOpen, racesIn, toWin } from '../progress';
 import { purse } from '../purse';
 import type { Kind } from '../specs';
 import { calm, clock, mount, onDo } from './dom';
 import { cupIcon, cupName, cupRow } from './cup';
 import { type Icon, icon } from './icons';
 import { purseChip } from './purse';
-import { beach } from './places/beach';
-import { family } from './places/family';
-import { grandma } from './places/grandma';
+import { about, PLACES } from './places';
 import { placeView, retell, type Thing } from './places/view';
 
-const PLACES = [family, grandma, beach];
 const KIND: Record<Kind, { icon: Icon; name: string }> = { car: { icon: 'car', name: 'Toy car' }, bike: { icon: 'bike', name: 'Toy bike' }, copter: { icon: 'copter', name: 'Toy helicopter' }, plane: { icon: 'plane', name: 'Toy plane' }, paper: { icon: 'paper', name: 'Paper plane' } };
 const vehicle = (k: Kind) => `<span class="hm-kind" data-kind="${k}">${icon(KIND[k].icon)}${KIND[k].name}</span>`, kinds = (r: RaceInfo) => `<span class="hm-kinds">${vehicle(r.kind)}${r.then ? `<i class="hm-then">then</i>${vehicle(r.then)}` : ''}</span>`;
 const list = (names: string[]) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`;
 /** What to do, in one sentence. */
-const sentence = (needs: Need[]) => `Win a cup in ${list(needs.map(n => `<b>${RACES[n.race].title}</b>`))} to open this room.`;
+const sentence = (needs: Need[], one: string) => `Win a cup in ${list(needs.map(n => `<b>${RACES[n.race].title}</b>`))} to open this ${one}.`;
 /** The race that brings the player closest to opening a locked room: it may be two doors away. */
 const wayTo = (i: number): number | undefined => raceOpen(i) ? i : raceNeeds(i).flatMap(n => wayTo(n.race) ?? []).at(0);
 
 /** Inside a house: the front wall is gone and its rooms are the buttons. Rooms in `fresh` have just been opened, and their light goes on here. `focus` is the room to have selected. */
 export function houseMap(p: { house: number; focus: number; fresh: number[] }, h: { play: (race: number) => void; back: () => void; settings: () => void; saw: (race: number) => void }) {
-  const mine = racesIn(p.house), house = HOUSES[p.house], final = finalOf(p.house), all = houseCups(p.house), still = calm();
+  const mine = racesIn(p.house), house = HOUSES[p.house], /** none in the sky, where every race is open from the start */ final = RACES[finalOf(p.house)].after ? finalOf(p.house) : undefined, all = houseCups(p.house), still = calm(), { one } = about(p.house), One = one === 'race' ? 'Race' : 'Room';
+  if (final === undefined) { p.fresh.forEach(h.saw); p = { ...p, fresh: [] }; } // nothing was ever locked in the sky, so there is nothing to unveil
   /** Rooms still to be unveiled: open in truth, but shown shut until their moment. */
   const waiting = new Set(still ? [] : p.fresh), shows = (i: number) => raceOpen(i) && !waiting.has(i), next = toWin(mine), at = (i: number) => mine.indexOf(i);
   let sel = p.focus, touched = false;
@@ -33,7 +31,7 @@ export function houseMap(p: { house: number; focus: number; fresh: number[] }, h
   /** What a room looks like and says just now. */
   function room(i: number): Thing {
     const r = RACES[i], open = shows(i), n = cup(i), t = best(r), no = `<b class="hm-no">${at(i) + 1}</b>`;
-    return { act: `room:${i}`, shut: !open, kind: r.kind, say: open ? `${r.title}. ${n ? `${cupName(n)}, best time ${t ? clock(t) : 'none'}` : i === next ? 'Next race' : 'Not won yet'}` : `Room ${at(i) + 1}${i === final ? ', the final' : ''}, locked`,
+    return { act: `room:${i}`, shut: !open, kind: r.kind, say: open ? `${r.title}. ${n ? `${cupName(n)}, best time ${t ? clock(t) : 'none'}` : i === next ? 'Next race' : 'Not won yet'}` : `${One} ${at(i) + 1}${i === final ? ', the final' : ''}, locked`,
       sign: open ? `${no}<span class="hm-name"><b data-wrap>${r.title}</b>${i === next ? '<small class="hm-next">Next race</small>' : ''}</span>${n ? cupIcon(n) : ''}` : `${no}${i === final ? '<span class="hm-name"><b>The final</b></span>' : ''}` };
   }
   const root = mount(`<main class="screen housemap" data-layer>
@@ -47,7 +45,7 @@ export function houseMap(p: { house: number; focus: number; fresh: number[] }, h
   function tell() {
     const r = RACES[sel], open = raceOpen(sel), t = best(r), to = wayTo(sel), needs = raceNeeds(sel), side = view.select(at(sel));
     retell(info, open ? `<h2>${r.title}</h2><p class="hm-sub">${r.sub}</p><p class="hm-row">${kinds(r)}<span class="hm-score">${cupIcon(cup(sel))}${cupName(cup(sel))}${t ? `<span>best ${clock(t)}</span>` : ''}</span></p>`
-      : `<h2>${icon('lock')}${sel === final ? 'The final' : `Room ${at(sel) + 1}`}</h2><p class="hm-need">${sentence(needs)}</p><p class="hm-row">${kinds(r)}</p>`, side);
+      : `<h2>${icon('lock')}${sel === final ? 'The final' : `${One} ${at(sel) + 1}`}</h2><p class="hm-need">${sentence(needs, one)}</p><p class="hm-row">${kinds(r)}</p>`, side);
     go.dataset.do = open ? `play:${sel}` : to === undefined ? 'back' : `play:${to}`; go.innerHTML = open ? `Race${icon('flag')}` : to === undefined ? 'To the street' : `<span><small>Race first</small>${RACES[to].title}</span>`; go.classList.toggle('long', !open);
     facts.classList.toggle('is-shut', !open);
     const light = new Set(open ? [] : needs.map(x => x.race)); mine.forEach(i => view.spot(at(i)).classList.toggle('is-key', light.has(i))); view.tidy();
@@ -92,8 +90,8 @@ export function houseMap(p: { house: number; focus: number; fresh: number[] }, h
 
 /** The prize being worked towards, in one line: the next house, then a golden one. */
 function goal(h: number) {
-  const { gold, of } = houseCups(h), left = of - gold, to = HOUSES[h + 1], line = (text: string) => `<p class="hm-goal">${text}</p>`;
-  if (!left) return line('Golden house: every cup is gold.');
-  if (to && !houseOpen(h + 1)) return line(`Win a cup in the final to open <b>${to.name}</b>.`);
-  return line(`${count(left, 'more gold cup')} to make this house golden.`);
+  const { gold, of } = houseCups(h), left = of - gold, n = nextHouse(h), line = (text: string) => `<p class="hm-goal">${text}</p>`;
+  if (!left) return line(`${about(h).one === 'room' ? 'Golden house' : about(h).done}: every cup is gold.`);
+  if (n && !houseOpen(n)) return line(`Win a cup in the final to open <b>${HOUSES[n].name}</b>.`);
+  return line(`${count(left, 'more gold cup')} to make ${about(h).here}.`);
 }

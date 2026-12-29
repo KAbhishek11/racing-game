@@ -15,4 +15,10 @@ export const RACE: Record<string, Nap> = {
   balcony: { /* the towel at the foot of the lounger */ at: [143, 15.5, 40], ry: -130, size: 14 },
   games: { /* the folded blanket on the window seat */ at: [137, 21.9, 8], ry: -65, size: 18 },
   final: { /* the kitchen worktop, between the lemons and the jars: clear of the car leg and the plane leg */ at: [-182, 46, -54], ry: 90, size: 22 },
+  counter: { /* the carton in the corner by the freezer, in the last of the sun */ at: [-96, 23, 181], ry: 60, size: 30 },
+  freezer: { /* the crate in the corner of the bench, on a towel, where the warm evening light still comes: from down in the cold one looks up at her */ at: [-96, 24.6, 181], ry: 100, size: 27 },
+  cab: { /* the carton of cones on the passenger seat, beside the road over it */ at: [-42.5, -5, -158], ry: -150, size: 24 },
+  rooftops: { /* on the clipped hedge behind the Family Home */ at: [-694, 37, -160], ry: 110, size: 17 },
+  airmail: { /* On a cushion on the roof of Grandma's back kitchen, by the warm flue. */ at: [-15, 88.7, -174], ry: 160, size: 24 },
+  lighthouse: { /* the warm skylight on the roof of the Beach House */ at: [790, 287, -96], ry: 90, size: 20 },
 };

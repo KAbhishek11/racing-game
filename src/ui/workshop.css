@@ -1,0 +1,55 @@
+/* workshop: the vehicle stands on the left, all its places are on a board on the right, and what can be put there lies in a drawer along the bottom. What flies, the shell, the price and the main button are the garage's (garage.css). */
+.workshop::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(270deg, #120a14d9 0, #120a1499 24%, #120a1400 46%), linear-gradient(0deg, #120a14d9 0, #120a1480 24%, #120a1400 44%), linear-gradient(180deg, #120a1499, #120a1400 22%); }
+.workshop { --do: clamp(190px, 21vw, 300px); --bit: clamp(74px, 7.6vw, 116px); --spot: clamp(58px, 5.7vw, 84px); --gap: clamp(8px, .9vw, 14px); --drawer: calc(var(--bit) + 26px); }
+.w-top { display: flex; align-items: center; gap: 16px; } .w-top h1 { font: 900 clamp(17px, 1.6vw, 24px)/1.1 var(--display); } .w-top .purse { margin-left: auto; }
+/* what is left for the vehicle: hero.ts fits it in here */
+.w-stage { position: absolute; left: var(--edge-x); right: calc(var(--edge-x) + var(--do) + 90px); top: calc(var(--edge-y) + 20px); bottom: calc(var(--edge-y) + var(--drawer) + 56px); pointer-events: none; }
+
+/* the board */
+.w-board { position: absolute; right: var(--edge-x); top: calc(var(--edge-y) + 74px); bottom: calc(var(--edge-y) + var(--drawer) + 34px); display: grid; align-content: center; justify-items: start; gap: clamp(10px, 2.6vh, 28px); }
+.w-group { display: grid; grid-auto-flow: column; justify-content: start; align-items: start; gap: var(--gap); } .w-group > b { width: 5em; line-height: var(--spot); text-align: right; padding-right: .45em; font: 900 clamp(15px, 1.25vw, 20px)/var(--spot) var(--display); color: var(--white); text-shadow: 0 1px 6px #120a14cc; }
+.w-spot { width: var(--spot); display: grid; justify-items: center; gap: 9px; } .w-spot span { font-size: clamp(13px, 1.02vw, 16px); line-height: 1; white-space: nowrap; color: var(--dim); text-shadow: 0 1px 4px #120a14; } .w-spot.on span { color: var(--yellow); }
+.w-place { width: var(--spot); height: var(--spot); padding: 0; } .w-place i { position: absolute; inset: 9%; display: block; } .w-place img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 2px #0007); }
+/* a paint is a round lid screwed on, with the paint in it */ [data-sort="paint"] .w-place::before { transform: none; border-radius: 50%; } .w-place .tin { position: absolute; inset: 0; }
+/* a part stands on plastic, in a hollow */ [data-sort="part"] .w-place::after { content: ""; position: absolute; z-index: -1; inset: 6px; border-radius: 6px; transform: skewX(-8deg); background: radial-gradient(70% 70% at 50% 45%, #5d4b70, #281c31); box-shadow: inset 0 2px 4px #0009, inset 0 -1px 0 #ffffff1f; }
+/* empty: no hollow and nothing in it, only the print of what goes there */ [data-sort="part"] .w-place.bare::after { content: none; } .w-place.bare:has(> i > img) i > img { position: absolute; inset: -6%; width: 112%; height: 112%; filter: none; } [data-sort="sticker"] .w-place.bare i > img { inset: -11.2%; width: 122.4%; height: 122.4%; border-radius: 4px; }
+/* a sticker has its square of waxed paper */ [data-sort="sticker"] .w-place { --face: #f1ead9; --lip: #a99c80; --r: 4px; --up: 3px; } [data-sort="sticker"] .w-place::before { transform: none; } [data-sort="sticker"] .w-place img { filter: drop-shadow(0 1px 1px #0005); }
+@media (hover: hover) { [data-sort="sticker"] .w-place:hover { --face: #fffaf0; --lip: #a99c80; } .w-place:hover i { scale: 1.07; } } .w-place i { transition: scale .3s var(--spring); }
+/* the one being worked on is pushed in and framed; what is only tried on has a frame that is not closed */
+.w-spot.on .w-place, .w-spot.on .w-place:hover { --deep: 1px; } .w-spot::before { content: none; }
+.w-place { outline: 0 solid #0000; } .w-spot.on .w-place > i::after { content: ""; position: absolute; inset: -14%; border: 4px solid var(--yellow); border-radius: 12px; transform: skewX(-8deg); box-shadow: 0 2px 5px #0009, inset 0 1px 3px #0009; } [data-sort="paint"] .w-spot.on .w-place > i::after { border-radius: 50%; transform: none; } [data-sort="sticker"] .w-spot.on .w-place > i::after { border-radius: 7px; transform: none; }
+.w-spot .w-place.trying > i::after { content: ""; position: absolute; inset: -14%; border: 3px dashed var(--white); border-radius: 12px; transform: skewX(-8deg); } [data-sort="paint"] .w-place.trying > i::after { border-radius: 50%; transform: none; } .w-spot.on .w-place.trying > i::after { border: 4px dashed var(--yellow); }
+
+/* what it is, large, over the drawer */
+.w-now { position: absolute; left: var(--edge-x); bottom: calc(var(--edge-y) + var(--drawer) + 12px); display: flex; align-items: baseline; gap: .9em; pointer-events: none; text-shadow: 0 2px 12px #120a1499; } .w-name { font: 900 clamp(26px, 3.3vw, 52px)/1 var(--display); transform: skewX(-7deg); transform-origin: 0 100%; white-space: nowrap; }
+.w-state { font-size: clamp(15px, 1.35vw, 20px); transform-origin: 0 80%; color: var(--dim); white-space: nowrap; } .w-now.trying .w-state { color: var(--yellow); } :is(.w-name, .w-state) { position: relative; }
+
+/* the drawer. It scrolls inside, and keeps room for what stands out of the wells. */
+.w-bar { position: absolute; left: var(--edge-x); right: var(--edge-x); bottom: var(--edge-y); display: grid; grid-template-columns: minmax(0, 1fr) var(--do); align-items: end; gap: clamp(10px, 1.6vw, 24px); }
+.w-tray { position: relative; isolation: isolate; min-width: 0; justify-self: start; max-width: 100%; margin: 0 0 -8px; } .w-tray::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 12px; background: linear-gradient(180deg, #ffffff24, #fff0 40%) var(--plum); box-shadow: inset 0 2px 0 #ffffff47, inset 0 -2px 0 #0000003d, 0 5px 0 var(--plum-lip), 0 10px 18px #0a060c80; }
+.w-tray[data-sort="sticker"]::before { border-radius: 4px; background: linear-gradient(180deg, #fff6, #fff0 30%) #e9e1cf; box-shadow: inset 0 1px 0 #fff, 0 2px 0 #c4b899, 0 4px 0 #8f8367, 0 10px 18px #0a060c80; }
+.w-strip { --fl: 0px; --fr: 0px; --sep: 8px; position: relative; display: flex; gap: var(--sep); overflow: auto hidden; padding: 13px; scrollbar-width: none; pointer-events: auto; touch-action: pan-x; overscroll-behavior: contain; mask-image: linear-gradient(90deg, #0000, #000 var(--fl), #000 calc(100% - var(--fr)), #0000); }
+.w-strip::-webkit-scrollbar { display: none; } .w-strip.l { --fl: 56px; } .w-strip.r { --fr: 56px; } [data-turned] .w-strip { touch-action: none; }
+.w-bit, .w-mark { flex: none; width: var(--bit); height: var(--bit); } .w-bit { position: relative; isolation: isolate; padding: 0; color: var(--white); outline: 0; }
+.w-bit::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 9px; background: #0f0912a6; box-shadow: inset 0 3px 6px #000000a6, inset 0 -1px 0 #ffffff2e; transition: background-color .14s; } /* light enough at the back for a black tyre */ [data-sort="part"] .w-bit::before { background: radial-gradient(70% 70% at 50% 45%, #7d6991, #35273f); } [data-sort="paint"] .w-bit::before { border-radius: 50%; } [data-sort="sticker"] .w-bit::before { inset: 3px; border-radius: 5px; background: #fffdf7; box-shadow: inset 0 0 0 1px #d8ceb8; }
+.w-thing { position: absolute; inset: 7%; display: block; transition: translate .3s var(--spring), scale .3s var(--spring), rotate .3s var(--spring); pointer-events: none; } .w-thing img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 3px #0008); } [data-sort="sticker"] .w-thing { inset: 11%; } [data-sort="sticker"] .w-thing img { filter: drop-shadow(0 1px 1px #0004); } [data-sort="paint"] .w-thing { inset: 4%; }
+.w-bit:first-child .w-thing { inset: 9% 3%; }
+@media (hover: hover) { .w-bit:not(.on):hover .w-thing { translate: 0 -5px; rotate: -4deg; scale: 1.06; } .w-bit:not(.on):hover::before { filter: brightness(1.2); } [data-sort="sticker"] .w-bit:not(.on):hover::before { filter: none; } } .w-bit:active .w-thing { translate: 0 1px; scale: .94; transition-duration: .05s; }
+.w-bit:focus-visible::after { content: ""; position: absolute; inset: -3px; z-index: 4; border-radius: 12px; border: 4px solid var(--cyan); } [data-sort="paint"] .w-bit:focus-visible::after { border-radius: 50%; }
+/* the frame slides to the chosen one: closed round what is worn, open round what is only tried on. What is worn meanwhile keeps a thin one. */
+.w-mark { position: absolute; left: 13px; top: 13px; z-index: 2; pointer-events: none; translate: calc(var(--at) * (100% + var(--sep))) 0; transition: translate .34s cubic-bezier(.25, var(--over), .45, 1); }
+.w-mark::before { content: ""; position: absolute; inset: -5px; border: 5px solid var(--yellow); border-radius: 13px; filter: drop-shadow(0 2px 0 #b96a00) drop-shadow(0 3px 4px #0008); } [data-sort="paint"] .w-mark::before { border-radius: 50%; } [data-sort="sticker"] .w-mark::before { border-radius: 8px; } .w-mark.trying::before { border-style: dashed; } [data-sort="sticker"] .w-mark.trying::before { border-color: #eea800; }
+.w-bit.kept::after { content: ""; position: absolute; inset: -2px; border: 3px solid var(--yellow); border-radius: 11px; } [data-sort="paint"] .w-bit.kept::after { border-radius: 50%; } [data-sort="sticker"] .w-bit.kept::after { border-color: #c98a00; border-radius: 7px; }
+/* sealed: the garage's shell, in the shape of the well */
+.w-bit:not(.shut) .g-shell { display: none; } .w-tray .g-shell::before { inset: 0; transform: none; border-radius: 9px; } .w-tray[data-sort="paint"] .g-shell::before { border-radius: 50%; } .w-tray[data-sort="sticker"] .g-shell::before { inset: 3px; border-radius: 5px; --tint: #2a1c3840; } .w-tray .g-price { bottom: 3px; font-size: 13px; }
+
+.workshop .g-need { max-width: var(--do); } .workshop .able .g-shell::before, .workshop .g-shell::before { --tint: #2a1c3826; } .workshop .g-air p { left: 38%; top: 20%; }
+.w-toss { position: absolute; object-fit: contain; filter: drop-shadow(0 6px 5px #0007); z-index: 3; }
+
+/* a phone on its side */
+@media (max-height: 460px) {
+  .workshop { --do: 172px; --bit: 66px; --spot: 44px; --gap: 9px; --drawer: calc(var(--bit) + 18px); } .w-strip { padding: 9px 11px; --sep: 6px; } .w-mark { left: 11px; top: 9px; }
+  .w-board { top: calc(var(--edge-y) + 42px); bottom: calc(var(--edge-y) + var(--drawer) + 12px); gap: 6px; align-content: start; } .w-group > b { font-size: 13px; } .w-spot { gap: 5px; } .w-spot span { font-size: 12px; }
+  .workshop .g-need span { display: none; } .w-now { bottom: calc(var(--edge-y) + var(--drawer) + 4px); } .w-name { font-size: 23px; } .w-state { font-size: 13px; } .w-stage { top: 8px; right: calc(var(--edge-x) + var(--do) + 66px); bottom: calc(var(--edge-y) + var(--drawer) + 26px); } .w-tray .g-price { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .workshop * { transition: none !important; animation: none !important; } }

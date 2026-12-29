@@ -8,21 +8,22 @@ import { noControls, RaceEvent, Racer, World } from './racers';
 import { Car, PlayerCar } from './car';
 import { PlayerPlane } from './plane';
 import { PlayerCopter } from './copter';
-import { Player, bumpRacers, makeField, rivalsFor } from './field';
+import { Player, bumpRacers, makeField, painted, rivalsFor, visible } from './field';
 import { HOUSES, RACES } from './races';
-import { best, finalOf, freshHouse, freshRaces, houseOpen, nextRace, raceNeeds, raceOpen, racesIn, record, sawHouse, sawRace, toWin, cup, cupFor, won } from './progress';
+import { best, finalOf, freshHouses, freshRaces, nextRace, offered, openHouses, raceNeeds, raceOpen, racesIn, record, sawHouse, sawRace, secret, toWin, cup, cupFor, won } from './progress';
 import { TRACK_STARS, buy, driven, drove, earn, nextGoal, owns, prize, purse } from './purse';
 import { Stars } from './stars';
 import { settings } from './settings';
 import { chase, chaseState } from './camera';
 import { Marker } from './ui/marker';
 import { Ground, drape, shadowAt, shadowSheet, shadowWidth } from './ground';
-import { Dust, Room, contactShadow, keepOnly, loadRoom, roomProgress, sunAt } from './rooms';
+import { Dust, Room, air as breathe, contactShadow, keepOnly, loadRoom, roomProgress, softens, sunAt } from './rooms';
 import { Post } from './post';
 import { Model, TIPS, need, setVehicleQuality } from './vehicles';
 import { ComicHit, Debris, DriftStreak, Ribbon, Rings, Sparks, SpeedLines, TyreMarks } from './fx';
-import { KINDS, Kind, PATCHES, Spec, flies, vehiclesFor } from './specs';
+import { KINDS, Kind, PATCHES, Spec, flies, spec, vehiclesFor } from './specs';
 import { Hero } from './hero';
+import { Bench, type Slot, fetchLook, item, lookOf, sameLook } from './custom';
 import { Cat, early as fetchCat, source as catFile } from './cat/cat';
 import { RACE } from './cat/race';
 import * as audio from './audio';
@@ -33,7 +34,8 @@ import { FLEET, bare, title } from './ui/title';
 import { street } from './ui/street';
 import { houseMap } from './ui/map';
 import { garage } from './ui/garage';
-import { Hud } from './ui/hud';
+import { steer, workshop } from './ui/workshop';
+import { Hud, ringOf, turning } from './ui/hud';
 import { Coach } from './ui/coach';
 import { corners } from './ui/corners';
 import { Intro } from './ui/intro';
@@ -42,7 +44,7 @@ import { settingsSheet } from './ui/options';
 import { results } from './ui/results';
 import { loading } from './ui/loading';
 import { opening } from './ui/opening';
-import { thumb } from './thumb';
+import { develop, stale, thumb } from './thumb';
 import { type Way, cut } from './ui/wipe';
 import { feel } from './ui/feel';
 import { initInput, pollPad, readControls, setAction, touch } from './input';
@@ -73,7 +75,8 @@ function applyQuality() {
 }
 /** Has everything about the cat on the graphics card before she is shown, so that no frame waits for her. It must be drawn to the same kind of picture as later. */
 const small = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); let quiet = false;
-catFile.warm = o => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(TIERS[tier].taps ? small : null); o.traverse(x => { const u = ((x as THREE.Mesh).material as THREE.ShaderMaterial | undefined)?.uniforms; if (u) for (const k of ['map', 'hair']) renderer.initTexture(u[k].value); }); const p = renderer.compileAsync(o, camera, (race ?? show)?.scene); /* shaders depend on the lights around her */ renderer.setRenderTarget(was); return p; };
+const prepare = (o: THREE.Object3D) => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(TIERS[tier].taps ? small : null); const p = renderer.compileAsync(o, camera, (race ?? show)?.scene); /* shaders depend on the lights around it */ renderer.setRenderTarget(was); return p; };
+catFile.warm = o => { o.traverse(x => { const u = ((x as THREE.Mesh).material as THREE.ShaderMaterial | undefined)?.uniforms; if (u) for (const k of ['map', 'hair']) renderer.initTexture(u[k].value); }); return prepare(o); };
 /** Watches real frame times and trades resolution, then features, for smoothness. */
 const perf = { sum: 0, n: 0, fps: 60 };
 function watch(ms: number) {
@@ -85,7 +88,7 @@ function watch(ms: number) {
 }
 
 // ---------------------------------------------------------------- race
-interface Race { /** The planes, hoops and stars of a second leg, made and drawn once before the start. */ later?: Later; cat?: Cat; ground?: Ground; ev: number; leg: number; world: World; dust?: Dust; lit: number; room: Room; scene: THREE.Scene; player: Player; racers: Racer[]; models: Model[]; trails: { r: Ribbon; of: number; at: THREE.Vector3; always: boolean }[]; blobs: THREE.Mesh[]; sparks: Sparks; comic: ComicHit; streak: DriftStreak; marks: TyreMarks; debris: Debris; lines: SpeedLines; rings?: Rings; stars: Stars; /** Stars caught so far, and how many in quick succession. */ got: number; chain: number; caught: number; sun: THREE.DirectionalLight; hud: Hud; coach: Coach; marker?: Marker; time: number; /** What is shown before the countdown, the first time. */ intro?: Intro; count: number; done: number; shake: number; /** Nothing has been drawn yet, or the player was just put somewhere else: everything goes to its place at once. */ fresh: boolean }
+interface Race { /** The planes, hoops and stars of a second leg, made and drawn once before the start. */ later?: Later; cat?: Cat; ground?: Ground; ev: number; leg: number; world: World; dust?: Dust; lit: number; room: Room; scene: THREE.Scene; player: Player; racers: Racer[]; models: Model[]; trails: { r: Ribbon; of: number; at: THREE.Vector3; always: boolean }[]; blobs: THREE.Mesh[]; sparks: Sparks; comic: ComicHit; streak: DriftStreak; marks: TyreMarks; debris: Debris; lines: SpeedLines; rings?: Rings; stars: Stars; /** Stars caught so far, and how many in quick succession. */ got: number; chain: number; caught: number; sun: THREE.DirectionalLight; hud: Hud; coach: Coach; marker?: Marker; time: number; /** What is shown before the countdown, the first time. */ intro?: Intro; count: number; done: number; shake: number; /** Where a race of one lap turns for home, until it has. */ home: number; /** Nothing has been drawn yet, or the player was just put somewhere else: everything goes to its place at once. */ fresh: boolean }
 interface Later { models: Model[]; rings?: Rings; stars: Stars }
 let race: Race | undefined, show: Hero | undefined;
 type Mode = 'load' | 'title' | 'street' | 'house' | 'garage' | 'race' | 'pause';
@@ -96,7 +99,7 @@ const pick: Record<Kind, number> = { car: lastOf('car', 1), bike: lastOf('bike',
 /** Who races, for each leg: the player's vehicle first. Drawn afresh each time the garage is left, and kept for another go. */
 let cast: Spec[][] = [];
 const shown = (k: Kind) => vehiclesFor(k)[pick[k]];
-function lineUp() { const r = RACES[evi]; cast = [r.kind, ...r.then ? [r.then] : []].map(k => { const mine = shown(k); drove(mine); return [mine, ...rivalsFor(mine)]; }); }
+function lineUp() { const r = RACES[evi]; cast = [r.kind, ...r.then ? [r.then] : []].map(k => { const mine = shown(k), now = painted(mine); drove(mine); return [visible(now), ...rivalsFor(now)]; }); }
 const cam = chaseState();
 
 /** Sunlight for the vehicles. Everything else in a room already has its light baked in. */
@@ -113,7 +116,7 @@ function clear() { show?.dispose(); show = undefined; }
 function endRace() { race?.coach.dispose(); audio.stopEngine(); audio.stopMusic(); race?.models.forEach(m => m.dispose()); race?.stars.dispose(); race?.cat?.dispose(); if (race) scrap(race); race = undefined; document.getElementById('touch')!.hidden = true; }
 
 /** The vehicles of a race, the player's first. Planes in front of the lens fade, for which each needs paint of its own. */
-const park = (specs: Spec[], plane: boolean) => specs.map((s, i) => { const m = new Model(s.id, s.color); if (plane && i) m.fades(); return m; });
+const park = (specs: Spec[], plane: boolean) => specs.map((s, i) => { const m = i ? new Model(s.id, s.color) : new Model(s.id, spec(s.id).color, lookOf(s)); if (plane && i) m.fades(); return m; });
 const hoops = (w: World) => w.gates.length ? new Rings(w.gates, w.path) : undefined;
 const strew = (room: Room, w: World) => { const half = Math.ceil(TRACK_STARS / 2); return new Stars(w, !room.next ? TRACK_STARS : w === room.next ? TRACK_STARS - half : half, Math.floor(Math.random() * 1e9)); };
 /** Draws everything once while the screen is still dark, also what is hidden or behind the camera, and what a second leg brings. The graphics card prepares each thing when it first draws it, and that would stop the race for a moment. */
@@ -134,7 +137,7 @@ let ticket = 0;
 /** Loads the room if it is not ready yet, behind a photograph of it, then starts. */
 async function startRace() {
   const mine = ++ticket, i = evi; audio.unlock(); offer = undefined; let room: Room; if (!cast.length) lineUp();
-  const wait = Promise.all([loadRoom(i, renderer, tier), need(...cast.flat().map(s => s.id))]).then(([r]) => r); if (race?.ev !== i && roomProgress(i) < 1) { enter('load'); clear(); backdrop(RACES[i].id); loading(roomProgress(i), RACES[i], cast[0]); }
+  const wait = Promise.all([loadRoom(i, renderer, tier), need(...cast.flat().map(s => s.id)), ...cast.map(([s]) => fetchLook(s.id, lookOf(s)))]).then(([r]) => r); if (race?.ev !== i && roomProgress(i) < 1) { enter('load'); clear(); backdrop(RACES[i].id); loading(roomProgress(i), RACES[i], cast[0]); }
   const beat = setInterval(() => { if (mine === ticket && mode === 'load') loading(roomProgress(i), RACES[i], cast[0]); }, 120);
   try { room = await wait; } catch (e) { console.error('Room failed to load', e); if (mine === ticket) openTitle(); return; } finally { clearInterval(beat); }
   if (mine === ticket) cut(() => begin(room), 'race', cast[0][0]);
@@ -148,7 +151,7 @@ const tries = new Map<string, number>();
 function begin(room: Room, carry?: { time: number; behind: number[]; v: number; got: number; later?: Later }) {
   endRace(); clear(); backdrop(); enter('race'); if (tier < 2) keepOnly(evi);
   const ev = RACES[evi], w = carry ? room.next! : room.world, [mine, ...rivals] = cast[carry ? 1 : 0], plane = flies(w.kind);
-  const scene = new THREE.Scene(); scene.environment = room.env; scene.add(room.group); renderer.toneMappingExposure = room.exposure;
+  const scene = new THREE.Scene(); scene.environment = room.env; scene.add(room.group); renderer.toneMappingExposure = room.exposure; breathe(room, scene, camera);
   const sun = sunlight(room), { player, racers } = makeField(mine, rivals, w, carry?.behind, carry?.v, ((carry ? ev.harderThen : undefined) ?? ev.harder ?? 0) - .02 * Math.min(4, tries.get(ev.id) ?? 0)); scene.add(sun, sun.target);
   if (carry) for (const r of racers) r.start = carry.time;
   const models = carry?.later?.models ?? park(cast[carry ? 1 : 0], plane); scene.add(...models.map(m => m.root));
@@ -156,14 +159,14 @@ function begin(room: Room, carry?: { time: number; behind: number[]; v: number; 
   racers.forEach((r, i) => { const add = (c: string, wd: number, at: THREE.Vector3, always: boolean) => { const t = new Ribbon(c, wd, always ? 14 : 20); scene.add(t.mesh); trails.push({ r: t, of: i, at, always }); }; add(r.spec.color, .5, V(0, .35, 1.5), false); const [x, y, z] = TIPS[r.spec.id] ?? [1.9, .05, .9]; if (plane && w.kind !== 'copter') for (const s of [-1, 1]) add('#fffdf5', .07, V(s * x, y, z), true); });
   const blobMat = contactShadow(); blobMat.vertexColors = true; const ground = plane ? undefined : groundOf(room, w);
   const blobs = !plane ? racers.map((_, i) => { const b = new THREE.Mesh(shadowSheet(2.5 * shadowWidth(models[i].feet), 4), blobMat); b.frustumCulled = false; scene.add(b); return b; }) : [];
-  const dust = TIERS[tier].dust ? new Dust(room, TIERS[tier].dust) : undefined; if (dust) scene.add(dust.mesh);
+  const dust = TIERS[tier].dust && !room.open ? new Dust(room, TIERS[tier].dust) : undefined; if (dust) scene.add(dust.mesh);
   const sparks = new Sparks(), lines = new SpeedLines(); scene.add(sparks.mesh, lines.mesh);
   const comic = new ComicHit().warm(), streak = new DriftStreak(), marks = new TyreMarks(), debris = new Debris(); scene.add(comic.group, streak.mesh, marks.mesh, debris.mesh);
   const rings = carry?.later ? carry.later.rings : hoops(w); if (rings) scene.add(rings.group);
   const stars = carry?.later?.stars ?? strew(room, w); scene.add(stars.group);
   const nap = RACE[ev.id], cat = nap && new Cat(room, nap, tier); if (cat) scene.add(cat.root); quiet = calm();
   const hud = new Hud(w.path, w.laps, racers.length, { ...ev, kind: w.kind }, { pause: togglePause, reset }), coach = new Coach(w.kind, document.querySelector<HTMLElement>('#ui .hud')!, corners(w.path)), marker = rings && new Marker(document.querySelector<HTMLElement>('#ui .hud')!, touch);
-  race = { cat, ground, ev: evi, leg: carry ? 1 : 0, world: w, dust, lit: 0, room, scene, player, racers, models, trails, blobs, sparks, comic, streak, marks, debris, lines, rings, stars, got: carry?.got ?? 0, chain: 0, caught: -9, sun, hud, coach, marker, time: carry?.time ?? 0, intro: !carry && Intro.due(ev.id) ? new Intro(ev, w, racers) : undefined, count: carry ? 0 : 3.6, done: 0, shake: 0, fresh: true };
+  race = { cat, ground, ev: evi, leg: carry ? 1 : 0, world: w, dust, lit: 0, room, scene, player, racers, models, trails, blobs, sparks, comic, streak, marks, debris, lines, rings, stars, got: carry?.got ?? 0, chain: 0, caught: -9, sun, hud, coach, marker, time: carry?.time ?? 0, intro: !carry && Intro.due(ev.id) ? new Intro(ev, w, racers) : undefined, count: carry ? 0 : 3.6, done: 0, shake: 0, home: w.laps === 1 ? turning(w.path) : 0, fresh: true };
   player.onEvent = onEvent; awards = 0; hud.stars(race.got);
   const g = document.getElementById('touch')!; g.hidden = !touch; document.getElementById('t-drift')!.textContent = plane ? 'Turn' : 'Drift'; document.getElementById('t-brake')!.lastChild!.textContent = w.kind === 'copter' ? 'Hover' : 'Brake';
   cam.fwd.set(0, 0, -1).applyQuaternion(player.quat); cam.up.set(0, 1, 0);
@@ -215,31 +218,32 @@ function finish() {
   r.hud.pop(place === 1 ? 'Winner!' : 'Finish!', '#ffd21f', true); if (place < 4) { audio.play.win(); audio.play.cheer(); } else audio.play.lose(); audio.stopMusic();
 }
 function showResults() {
-  const r = race!, L = r.world.path.length * r.world.laps, t = r.player.finish, info = RACES[r.ev], old = best(info), before = cup(r.ev), h = info.house, wasOpen = RACES.map((_, i) => raceOpen(i)), wasNext = houseOpen(h + 1), wasDone = racesIn(h).every(won);
+  const r = race!, L = r.world.path.length * r.world.laps, t = r.player.finish, info = RACES[r.ev], old = best(info), before = cup(r.ev), h = info.house, wasOpen = RACES.map((_, i) => raceOpen(i)), wasIn = openHouses(), wasDone = racesIn(h).every(won);
   const board = order(r).map(x => ({ name: x.spec.name, color: x.spec.color, me: x.isPlayer, time: x.finish || r.time + (L - x.progress) / Math.max(30, x.v) })).sort((a, b) => a.time - b.time);
   document.getElementById('touch')!.hidden = true;
   const at = board.findIndex(b => b.me) + 1, isRecord = record(info, t, at);
   tries.set(info.id, at < 4 ? 0 : (tries.get(info.id) ?? 0) + 1);
-  const had = purse(), pay = { track: r.got, place: prize(at), before: had, total: earn(r.got + prize(at)), goal: nextGoal(r.world.kind) ?? nextGoal() };
-  results({ race: r.ev, place: at, time: t, board, cup: cupFor(at), before, pay, best: old, isRecord, opened: racesIn(h).filter(i => !wasOpen[i] && raceOpen(i)), house: !wasNext && houseOpen(h + 1) ? h + 1 : undefined, houseDone: !wasDone && racesIn(h).every(won) },
-    { again: () => void startRace(), change: see => go(() => { if (see) pick[see.kind] = vehiclesFor(see.kind).indexOf(see); openGarage(evi); }, 'back'), map: () => go(() => !wasNext && houseOpen(h + 1) ? openStreet() : openHouse(h, freshRaces(h)[0] ?? (at < 4 ? undefined : r.ev)), 'back') });
+  const houses = openHouses().filter(x => !wasIn.includes(x)), had = purse(), pay = { track: r.got, place: prize(at), before: had, total: earn(r.got + prize(at)), goal: nextGoal(r.world.kind) ?? nextGoal() };
+  results({ race: r.ev, place: at, time: t, board, cup: cupFor(at), before, pay, best: old, isRecord, opened: racesIn(h).filter(i => !wasOpen[i] && raceOpen(i)), houses, houseDone: !wasDone && racesIn(h).every(won) },
+    { again: () => void startRace(), change: see => go(() => { if (see) pick[see.kind] = vehiclesFor(see.kind).indexOf(see); openGarage(evi); }, 'back'), map: () => go(() => houses.length || secret() ? openStreet() : openHouse(h, freshRaces(h)[0] ?? (at < 4 ? undefined : r.ev)), 'back') });
   nav.settle();
 }
 
+/** How far the player has come, for the pause: laps, or the rings of a race that has only one. */
+const farOf = ({ world: w, player: p, home }: Race): [string, string] => { const ring = w.laps === 1 && ringOf(p); return ring ? ['Ring', `${ring.at} of ${ring.of}`] : w.laps === 1 ? ['Now', home ? 'On the way out' : 'On the way back'] : ['Lap', `${Math.min(w.laps, p.lap + 1)} of ${w.laps}`]; };
 let sheet: HTMLElement | undefined;
 function togglePause() {
   if (mode === 'pause') { sheet?.remove(); enter('race'); audio.suspend(false); return; }
   if (mode !== 'race' || !race || race.done) return;
   enter('pause'); audio.suspend(true); const r = race;
-  sheet = paused({ race: RACES[evi], kind: r.world.kind, lap: Math.min(r.world.laps, r.player.lap + 1), laps: r.world.laps, place: order(r).indexOf(r.player) + 1, time: r.time }, { resume: togglePause, restart: () => void startRace(), quit: () => go(() => openHouse(RACES[evi].house, evi), 'back') }); nav.settle();
+  sheet = paused({ race: RACES[evi], kind: r.world.kind, far: farOf(r), place: order(r).indexOf(r.player) + 1, time: r.time }, { resume: togglePause, restart: () => void startRace(), quit: () => go(() => openHouse(RACES[evi].house, evi), 'back') }); nav.settle();
 }
 function reset() { if (mode === 'race' && race && race.count <= 0 && !race.done) race.player.respawn(); }
 
 // ---------------------------------------------------------------- menus
 /** Leaves whatever is running for another screen, over the photograph of a race, its empty room, or nothing. */
-function leave(m: Mode, race?: number, empty?: 'home' | 'room') { ticket++; endRace(); clear(); void need(); audio.menuMusic(true); backdrop(race === undefined ? undefined : RACES[race].id, empty); enter(m); applyQuality(); renderer.setRenderTarget(null); renderer.clear(); }
+function leave(m: Mode, race?: number, empty?: 'home' | 'room') { ticket++; bench = undefined; sample?.dispose(); sample = undefined; endRace(); clear(); void need(); audio.menuMusic(true); backdrop(race === undefined ? undefined : RACES[race].id, empty); enter(m); applyQuality(); renderer.setRenderTarget(null); renderer.clear(); }
 const go = (open: () => void, way?: Way) => cut(() => { open(); nav.settle(); }, way);
-const HOUSES_OPEN = () => [1, 2].filter(freshHouse);
 const options = () => { audio.play.open(); settingsSheet(nav.settle); nav.settle(); };
 /** The opening, while it lies over the first page. */
 let door: ReturnType<typeof opening> | undefined;
@@ -251,14 +255,14 @@ function openTitle(first?: HTMLElement | null) {
   for (const k of KINDS) if (!owns(shown(k))) pick[k] = lastOf(k, 0); // looking at a locked one does not put you in it
   only = undefined; leg = 0; const next = evi = homeRace(), to = (f: () => void) => () => { audio.unlock(); audio.play.click(); go(f); }; leave('title', next, 'home');
   title({ race: next, mine: shown(RACES[next].kind), fleet: shown }, {
-    play: () => { audio.unlock(); audio.play.pick(); evi = next; lineUp(); void startRace(); }, map: to(() => openHouse(RACES[next].house, next)), houses: to(openStreet), settings: () => { audio.unlock(); options(); },
+    play: () => { audio.unlock(); audio.play.pick(); evi = next; lineUp(); void startRace(); }, map: to(() => openHouse(RACES[next].house, next)), houses: to(() => openStreet()), settings: () => { audio.unlock(); options(); },
     change: to(() => openFleet(RACES[next].kind)), fleet: k => to(() => openFleet(k))(), goal: s => to(() => { pick[s.kind] = vehiclesFor(s.kind).indexOf(s); openFleet(s.kind); })(),
   });
   thumb(shown(RACES[next].kind)); /* pulls the way to the race on (wipe.ts), so it is asked for early */ const there = shoot(next, 'title', true); if (!first) return;
   document.getElementById('ui')!.append(first); door = opening(first, { there, lens: s => show?.open(s), gone: () => { door = undefined; } });
 }
 /** Open races for a kind of vehicle, the next one worth racing first. */
-const raceFor = (k: Kind) => { const all = RACES.map((_, i) => i).filter(i => RACES[i].kind === k && raceOpen(i)), next = homeRace(); return all.includes(next) ? next : all.find(i => !won(i)) ?? all.at(-1); };
+const raceFor = (k: Kind) => { const all = RACES.map((_, i) => i).filter(i => RACES[i].kind === k && offered(i)), next = homeRace(); return all.includes(next) ? next : all.find(i => !won(i)) ?? all.at(-1); };
 /** Every race of a kind may still be locked. Its vehicles can be looked at and chosen all the same; this says what opens the first of them. */
 const waitsFor = (k: Kind) => {
   if (raceFor(k) !== undefined) return; const i = RACES.findIndex(r => r.kind === k), h = RACES[i].house, need = RACES[raceNeeds(i)[0].race], many = FLEET[k];
@@ -269,11 +273,11 @@ function openFleet(k: Kind) { openGarage(raceFor(k) ?? RACES.findIndex(r => r.ki
 /** Puts the living picture of a race over the still one as soon as its room is there. On the first page and in the garage only the player's vehicle stands in it. */
 async function shoot(i: number, m: Mode, solo: boolean) {
   const mine = ticket, t = TIERS[tier], room = await loadRoom(i, renderer, tier).catch(() => undefined); if (!room || mine !== ticket || mode !== m) return;
-  const who = () => solo ? pick[choosing()] : undefined, on = solo ? leg : 0; await need(...Hero.needs(i, who(), on)); if (mine !== ticket || mode !== m) return;
-  clear(); show = new Hero(room, i, t.shadow, t.dust, who(), on, solo && m === 'title' && query.get('empty') !== 'room', tier); if (query.has('empty')) show.empty(); alive();
+  const who = () => solo ? pick[choosing()] : undefined, on = solo ? leg : 0; const ids = Hero.needs(i, who(), on); await Promise.all([need(...ids), solo && fetchLook(ids[0], bench?.look ?? lookOf(spec(ids[0])))]); if (mine !== ticket || mode !== m) return;
+  clear(); show = new Hero(room, i, t.shadow, t.dust, who(), on, solo && m === 'title' && query.get('empty') !== 'room', tier); if (bench) { show.wear(bench.look); show.work(bench.slot, stage()); mix(bench); } if (query.has('empty')) show.empty(); alive();
 }
 /** The street, with the house one has just come out of selected. */
-function openStreet(at?: number) { leave('street'); street({ fresh: HOUSES_OPEN(), at }, { open: h => go(() => openHouse(h)), back: () => { audio.play.menuBack(); go(openTitle, 'back'); }, settings: options, saw: sawHouse }); }
+function openStreet(at?: number) { leave('street'); street({ fresh: freshHouses(), at }, { open: h => go(() => openHouse(h)), back: () => { audio.play.menuBack(); go(openTitle, 'back'); }, settings: options, saw: sawHouse }); }
 /** The map of a house, with the most useful room selected. */
 function openHouse(h: number, at?: number) {
   leave('house'); const mine = racesIn(h), next = nextRace();
@@ -289,7 +293,30 @@ function garageGo() { audio.unlock(); if (!owns(shown(choosing()))) { unlock(); 
 /** Spends stars on the vehicle on show, if there are enough. */
 function unlock() { const s = shown(choosing()), ok = buy(s); if (ok) audio.play.bought(); else audio.play.short(); drawGarage(ok ? 'bought' : 'short'); }
 function garageBack() { audio.play.menuBack(); if (only) go(openTitle, 'back'); else if (leg) onLeg(0); else go(() => openHouse(RACES[evi].house, evi), 'back'); }
-function drawGarage(news?: 'bought' | 'short') { const k = choosing(); garage({ race: RACES[evi], list: vehiclesFor(k), at: pick[k], leg, only: only && FLEET[only], waits: only && waitsFor(only), news }, { pick: choose, go: garageGo, back: garageBack }); }
+function drawGarage(news?: 'bought' | 'short') { const k = choosing(); garage({ race: RACES[evi], list: vehiclesFor(k), at: pick[k], leg, only: only && FLEET[only], waits: only && waitsFor(only), news }, { pick: choose, go: garageGo, back: garageBack, custom: () => openWorkshop() }); }
+
+/** The workshop is the garage with other things on the table: the room and the vehicle stay where they are. */
+let bench: Bench | undefined;
+const stage = () => document.querySelector<HTMLElement>('#ui [data-stage]');
+function openWorkshop(at?: Slot) {
+  const s = shown(choosing()); if (!owns(s)) return; audio.unlock(); audio.play.open(); bench = new Bench(s, at); drawWorkshop(); nav.settle(); if (show) mix(bench);
+}
+/** A second one, never seen, in paint and with a sticker: it holds the shaders those need, so that the first tap does not stop the page to make them. */
+let sample: Model | undefined;
+function mix(b: Bench) {
+  const { id, color } = b.spec, look = { body: 'cherry', trim: 'milk', side: 'star' }; void fetchLook(id, look).then(() => { if (bench !== b || sample || !show) return; sample = new Model(id, color, look); void prepare(sample.root); });
+}
+function drawWorkshop(news?: 'on' | 'off' | 'bought' | 'short') {
+  const b = bench!; workshop({ spec: b.spec, look: b.look, slot: b.slot, news }, {
+    place: s => { if (s === b.slot) return; audio.play.click(); b.slot = s; drawWorkshop(); }, put: id => { const did = b.put(id); if (!did) return; audio.unlock(); audio.play[did === 'off' ? 'takeOff' : PUT[item(id)!.sort]](); show?.wear(b.look); drawWorkshop(did); },
+    get: () => { const did = b.get(); if (!did) return; if (did === 'bought') audio.play.bought(); else audio.play.short(); drawWorkshop(did); }, back: closeWorkshop,
+  }); show?.work(b.slot, stage());
+}
+const PUT = { paint: 'paint', part: 'part', sticker: 'sticker' } as const;
+/** Whatever was only tried on comes off again. */
+function closeWorkshop() {
+  const b = bench!, kept = lookOf(b.spec); bench = undefined; sample?.dispose(); sample = undefined; audio.play.menuBack(); if (!sameLook(kept, b.look)) show?.wear(kept); show?.work(); stale(b.spec); drawGarage(); nav.settle();
+}
 function choose(at: number) { audio.unlock(); audio.play.swap(); pick[choosing()] = at; show?.swap(at); drawGarage(); }
 const step = (d: number) => { const k = choosing(), n = vehiclesFor(k).length; choose((pick[k] + d + n) % n); };
 
@@ -324,6 +351,7 @@ function tickRace(r: Race, dt: number, now: number) {
     // Fixed small steps keep handling identical at 30, 60 or 120 fps.
     const steps = Math.max(1, Math.ceil(dt / (1 / 90))), h = dt / steps;
     for (let s = 0; s < steps; s++) { const t = r.time - dt + h * (s + 1); for (const x of r.racers) x.update(h, t, c, p.progress); bumpRacers(r.racers, (power = .7) => { if (r.shake < .05) { r.shake = .06 + power * .1; audio.play.hit(.3 + power * .6); r.comic.hit(tmp.copy(p.pos).add(V(0, .6, 0)), .3 + power * .6, p.pos); } }); }
+    if (r.home && !p.finish && p.progress > r.home) { r.home = 0; audio.play.lap(); r.hud.pop('Now back!', '#fffdf5'); audio.mood.lead = true; } // what the last lap is elsewhere
     if (switching) { switching = 0; nextLeg(r); tickRace(race!, dt, now); return; } // at once, or one frame would be empty
     if (r.done) { const was = r.done; r.done += dt; if (was < 2.6 && r.done >= 2.6) showResults(); }
   }
@@ -367,7 +395,7 @@ function tickRace(r: Race, dt: number, now: number) {
   draw(r);
 }
 function draw(r: Race) {
-  if (post && TIERS[tier].taps) post.render(r.scene, camera, { speed: settings.shake ? fast : 0, level: r.room.level, focus: flies(r.world.kind) ? [80, 520] : [70, 430] }); else renderer.render(r.scene, camera);
+  if (post && TIERS[tier].taps) post.render(r.scene, camera, { speed: settings.shake ? fast : 0, level: r.room.level, focus: softens(r.room, flies(r.world.kind)) }); else renderer.render(r.scene, camera);
 }
 function tickMenu(s: Hero, dt: number) {
   s.tick(dt, innerWidth / innerHeight); renderer.toneMappingExposure = s.exposure;
@@ -377,7 +405,7 @@ let last = 0;
 function loop(ms: number) {
   requestAnimationFrame(loop); const raw = ms - last; if (door?.tick(raw)) return; last = ms; const dt = clamp(raw / 1000, .001, .05); frame++;
   pollPad(mode !== 'race' || !!race?.done);
-  if (mode === 'race' && race) { tickRace(race, dt, ms / 1000); watch(raw); } else if (mode === 'garage' || mode === 'title') { if (show) tickMenu(show, dt); }
+  if (mode === 'race' && race) { tickRace(race, dt, ms / 1000); watch(raw); } else if (mode === 'garage' || mode === 'title') { if (show) { tickMenu(show, dt); develop(renderer); } }
 }
 
 async function boot() {
@@ -388,15 +416,15 @@ async function boot() {
     if (mode === 'race' && !race?.done && (a === 'mute' || a === 'pause' || a === 'reset')) press(a === 'mute' ? 'sound' : a);
     if (a === 'mute') { audio.toggleMute(); return; }
     if (mode === 'race' && !race?.done) { if (a === 'pause') togglePause(); else if (a === 'reset') reset(); return; }
-    if (a === 'pause') nav.back(); else if (a === 'confirm') nav.confirm(); else if (a === 'left' || a === 'right') { if (mode === 'garage' && !document.querySelector('.options')) step(a === 'left' ? -1 : 1); else nav.move(a); } else if (a === 'up' || a === 'down') nav.move(a);
+    if (a === 'pause') nav.back(); else if (a === 'confirm') nav.confirm(); else if (a === 'left' || a === 'right') { if (bench) steer(a); else if (mode === 'garage' && !document.querySelector('.options')) step(a === 'left' ? -1 : 1); else nav.move(a); } else if (a === 'up' || a === 'down') { if (bench) steer(a); else nav.move(a); }
   });
   addEventListener('resize', () => { /* a new size empties the canvas */ applyQuality(); if (mode === 'pause' && race) draw(race); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race' && !query.has('auto')) togglePause(); });
   // Room murals are drawn with the display font, so it has to be ready first.
   await Promise.all([document.fonts.load('900 40px Tektur').catch(() => {}), document.fonts.load('900 40px "House Rush Display"').catch(() => {}), document.fonts.load('700 20px "Chakra Petch"').catch(() => {})]);
   requestAnimationFrame(loop); const [to, n] = (query.get('screen') ?? 'title').split(':'), i = RACES.findIndex(r => r.id === n);
-  // ?screen=street, house:1 or garage:kitchen goes straight to a screen, for testing.
-  if (query.has('race')) {} else if (to === 'street') openStreet(); else if (to === 'house') openHouse(Number(n) || 0); else if (to === 'garage') openGarage(Math.max(0, i)); else openTitle(query.has('opening') || !query.has('screen') ? document.querySelector<HTMLElement>('.opening') : undefined); nav.settle();
+  // ?screen=street, house:1, garage:kitchen or workshop:tigertail (&place=top) goes straight to a screen, for testing.
+  if (query.has('race')) {} else if (to === 'street') openStreet(); else if (to === 'house') openHouse(Number(n) || 0); else if (to === 'garage') openGarage(Math.max(0, i)); else if (to === 'workshop' && spec(n)) { const s = spec(n); pick[s.kind] = vehiclesFor(s.kind).indexOf(s); openFleet(s.kind); openWorkshop((query.get('place') ?? undefined) as Slot | undefined); } else openTitle(query.has('opening') || !query.has('screen') ? document.querySelector<HTMLElement>('.opening') : undefined); nav.settle();
   if (query.has('race')) { const q = query.get('race')!, i = RACES.findIndex(r => r.id === q); evi = i < 0 ? Number(q) || 0 : i; if (query.has('v')) pick[RACES[evi].kind] = Number(query.get('v')); void startRace(); }
 }
 if (import.meta.env.DEV) Object.assign(window, { __game: { get show() { return show; }, get race() { return race; }, THREE, renderer, camera, perf, get tier() { return [tier, scale]; }, step: (n: number) => { for (let i = 0; i < n && race; i++) tickRace(race, 1 / 60, performance.now() / 1000 + i / 60); } } });

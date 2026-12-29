@@ -24,12 +24,17 @@ const FEEL = ['', 'Hairpin', 'Sharp', 'Medium', 'Medium', 'Easy', 'Easy'];
 const PAYS = [0, .1, .2, .34];
 const CHUNKS = 60;
 
+/** A race of a single lap goes somewhere and comes back: how far along the course it turns for home, which is where it is furthest from the start. */
+export function turning(p: Path) { let far = 0, at = 0; p.pos.forEach((q, i) => { const d = q.distanceToSquared(p.pos[0]); if (d > far) { far = d; at = i; } }); return at * p.ds; }
+/** Which ring comes next, of how many. Golden ones are extra and do not count. Nothing where there are none. */
+export function ringOf(p: Racer) { const g = p.world.gates, all = g.filter(x => !x.gold).length, next = (p as { nextGate?: number }).nextGate ?? 0; return all && !p.finish ? { at: Math.min(all, g.slice(0, next).filter(x => !x.gold).length + 1), of: all } : undefined; }
+
 /** In-race display: small, clean and out of the way. Nothing in the page is touched unless its value changed. */
 export class Hud {
   private last = new Map<string, string>(); private el: Record<string, HTMLElement> = {}; private leaning: HTMLElement[]; private lean = 0;
   private turns: Corner[]; private corner?: Corner; private plane: boolean; private rises: boolean; private flash = 0; private t = 0;
   private place = 0; private rival = { place: 0, for: 0 }; private trouble = 0; private mark = { at: 0, t: 0 };
-  private key: string; private best: Splits; private third = -1; private since = 0;
+  /** Where a single lap turns for home. */ private home: number; private key: string; private best: Splits; private third = -1; private since = 0;
   private chart: { c: CanvasRenderingContext2D; road: CanvasRenderingContext2D; dpr: number; at: (x: number, z: number) => [number, number]; turned: boolean; order: number[]; done: string };
   constructor(private path: Path, private laps: number, private count: number, ev: RaceInfo, h: { pause: () => void; reset: () => void }) {
     this.plane = flies(ev.kind); this.rises = ev.kind === 'copter';
@@ -51,7 +56,7 @@ export class Hud {
     // On a phone the meters live round the thumb buttons instead.
     Object.assign(this.el, { call: q('.call'), warn: q('.warn'), reset: q('#reset'), sound: q('#sound'), digit: q('.place b'), suffix: q('.place i'), tank: touch ? q('.tbw.boost', pads) : q('.tank'), stages: touch ? q('.tbw.drift', pads) : q('.stages') });
     this.el.fill = touch ? q('.arc', this.el.tank) : q('.meter .full'); this.el.soon = q('.meter .soon'); this.el.press = q('.tank .glyph'); pads.classList.toggle('flying', this.plane); pads.classList.toggle('riding', ev.kind === 'bike');
-    this.leaning = ['.info', '.map', '.dash', '.call'].map(s => q(s)); this.turns = corners(path);
+    this.leaning = ['.info', '.map', '.dash', '.call'].map(s => q(s)); this.turns = corners(path); this.home = turning(path);
     // A button that keeps the focus would be pressed again by the drift key.
     for (const [b, f] of [['reset', h.reset], ['pause', h.pause], ['sound', () => { toggleMute(); this.hear(); }]] as const) { const e = q('#' + b); e.onclick = () => { e.blur(); if (b === 'reset') this.trouble = 0; f(); }; }
     this.key = `splits:${ev.id}:${ev.rev ?? 0}:${ev.kind}`; const kept = read<Splits>(this.key, [0, 0, 0]); this.best = Array.isArray(kept) && kept.length === 3 ? kept : [0, 0, 0];
@@ -84,6 +89,10 @@ export class Hud {
     if (place !== was && (!was || r.for > .22 || p.finish)) {
       this.place = place; this.el.digit.textContent = String(place); this.el.suffix.textContent = ordinal(place).toLowerCase(); this.el.place.classList.toggle('first', place === 1);
       if (was) this.flip(this.el.place, place < was, place < was ? '#4be36f' : '#ff6a4d');
+    }
+    if (this.laps === 1) { // one long way there and back: which ring comes next says more than a lap would
+      const back = p.progress > this.home, ring = ringOf(p); if (p.finish) return; if (this.set('lap', `${back ? 'Way back' : 'Way out'}${ring ? `, ring ${ring.at}/${ring.of}` : ''}`) && this.fresh('back', String(back)) && back) { this.el.lap.classList.add('final'); this.flip(this.el.lap, true); }
+      return;
     }
     const lap = Math.min(this.laps, p.lap + 1), final = lap === this.laps && this.laps > 1;
     if (this.set('lap', final ? 'Final lap' : `Lap ${lap}/${this.laps}`)) { this.el.lap.classList.toggle('final', final); if (lap > 1) this.flip(this.el.lap, true); }

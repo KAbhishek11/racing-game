@@ -1,4 +1,4 @@
-import { Color } from 'three';
+import { Color, SRGBColorSpace } from 'three';
 import { AiCar, CAR_GRID, PlayerCar, bumpCars } from './car';
 import { AiBike, PlayerBike } from './bike';
 import { AiCopter, PlayerCopter } from './copter';
@@ -6,6 +6,7 @@ import { AiPlane, PLANE_GRID, PlayerPlane, bumpPlanes } from './plane';
 import { clamp } from './path';
 import { Racer, World, noControls } from './racers';
 import { type Kind, Spec, flies, vehiclesFor } from './specs';
+import { colorOf } from './custom/catalog';
 
 export type Player = PlayerCar | PlayerPlane;
 /** A bike is a kind of car and a helicopter a kind of plane, so `instanceof` still tells road from air. */
@@ -35,9 +36,15 @@ export function unlike(a: Spec, b: Spec) {
   const [p, q] = [a, b].map(s => { const { r, g, b } = new Color(s.color), l = Math.cbrt(.4122 * r + .5363 * g + .0515 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), n = Math.cbrt(.0883 * r + .2817 * g + .63 * b); return [.6 * (.2105 * l + .7936 * m - .0041 * n), 1.978 * l - 2.4286 * m + .4506 * n, .0259 * l + .7828 * m - .8087 * n]; });
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
+/** The player's vehicle as it goes by in a race: in the colour it wears now. It stays the same object when it wears its own. */
+export const painted = (s: Spec): Spec => { const color = colorOf(s); return color === s.color ? s : { ...s, color }; };
+/** Black paint would leave no trail and no dot on the dark map, so there it goes by a grey that can be seen. */
+export function visible(s: Spec): Spec {
+  const c = new Color(s.color), { h, s: sat, l } = c.getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace); return .2126 * c.r + .7152 * c.g + .0722 * c.b > .04 ? s : { ...s, color: `#${c.setHSL(h, sat, Math.max(l, .5), SRGBColorSpace).getHexString()}` };
+}
 /** Three others of the same kind to race against, any of them, locked ones too: a look at what there is to save up for. No two in the race wear nearly the same colour. */
 export function rivalsFor(mine: Spec, random = Math.random): Spec[] {
-  const left = vehiclesFor(mine.kind).filter(s => s !== mine), all = [mine];
+  const left = vehiclesFor(mine.kind).filter(s => s.id !== mine.id), all = [mine];
   while (all.length < 4) { const ok = left.filter(s => all.every(o => unlike(s, o) > .12)), from = ok.length ? ok : left, s = from[Math.floor(random() * from.length)]; all.push(s); left.splice(left.indexOf(s), 1); }
   return all.slice(1);
 }
