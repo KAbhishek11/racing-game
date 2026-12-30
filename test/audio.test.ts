@@ -48,7 +48,7 @@ const MENUS = ['move', 'click', 'pick', 'menuBack', 'open', 'close', 'swap', 'sh
 function menus() { const p = audio.play; for (const n of MENUS) p[n](); for (const on of [true, false]) p.toggle(on); for (const n of [-1, 0, 1, 2, 5, 40, NaN]) { p.pickup(n); p.pay(n); } for (const n of [1, 2, 3] as const) p.star(n); for (const n of [3, 2, 1, 0]) p.tick(n); for (const n of [-1, 0, 2, 9, 40, NaN]) { page && (page.currentTime += .2); p.lamp(n); p.peg(n); page && (page.currentTime += .2); p.peg(n, false); } for (const way of WAYS) { page && (page.currentTime += .2); p.whoosh(way); } p.sweep(); p.van()(); }
 function everything() {
   const p = audio.play; for (const f of [p.count, p.go, p.boost, p.pad, p.drift, p.gate, p.miss, p.jump, p.fall, p.back, p.lap, p.win, p.lose, p.spring, p.slip, p.stick, p.rattle, p.gust]) f(); for (const k of ['flour', 'milk', 'butter', 'ice']) p.slip(k); menus();
-  for (const what of ['toy', 'wood', 'wall'] as const) for (const power of [0, .3, 1, 4]) p.hit(power, what); p.land(); for (const s of SURFACES) p.land(s);
+  for (const what of ['toy', 'wood', 'wall'] as const) for (const power of [0, .3, 1, 4]) p.hit(power, what); for (const power of [0, .5, 1, 9]) { p.bump(power); p.fall(power); } p.land(); for (const s of SURFACES) p.land(s);
 }
 /** A two-minute race over every surface, 60 frames a second. */
 function race(kind: Parameters<Audio['startEngine']>[0], seconds = 120) {
@@ -123,6 +123,16 @@ describe('motors', () => {
     // 26 flicks a second in the file: slow enough to count at a walk, a purr flat out, and always the thing that pulses.
     expect(note(.1) * 26).toBeLessThan(13); expect(note(1) * 26).toBeGreaterThan(24); expect(measured.buzz.swing.indexOf(Math.max(...measured.buzz.swing)) + 1).toBe(26); expect(chop(fly(.5))).toBeGreaterThan(.2);
     expect(started.filter(s => /^(prop|whir|rotor|motor_low)/.test(s.name!))).toEqual([]);
+  });
+  it.each(['car', 'bike'] as const)('lets the motor of a %s follow the gas', async kind => {
+    await start(kind); const at = (k: number, throttle: number) => { const mix = fly(k, false, { throttle }); return { loud: power(mix), high: named(mix, kind === 'car' ? k < .3 ? 'motor_low' : 'motor_high' : 'motor_high').rate, mix }; };
+    const idle = at(0, 0), grid = at(0, 1); expect(grid.high, 'gas on the grid can be heard').toBeGreaterThan(idle.high * 1.08); expect(grid.loud).toBeGreaterThan(idle.loud + 2); expect(idle.loud, 'quiet standing still').toBeLessThan(at(1, 1).loud - 9);
+    for (const k of [.4, .7, 1]) { const on = at(k, 1), off = at(k, 0); expect(off.loud, `let go at ${k}`).toBeLessThan(on.loud - 1); expect(off.high).toBeLessThan(on.high); expect(on.loud).toBeGreaterThan(at(k - .3, 1).loud); }
+    if (kind === 'bike') expect(named(grid.mix, 'buzz'), 'the card waits for the wheel').toBeUndefined();
+  });
+  it('squeals only when the tyres slide, and drops nothing dramatic on the floor', async () => {
+    await start('car'); expect(named(fly(.8, false, { throttle: 1 }, 0), 'skid')).toBeUndefined(); expect(named(fly(.8, false, { throttle: 1 }, .7), 'skid').vol).toBeGreaterThan(.15);
+    const was = started.length; audio.play.fall(.4); const shots = started.slice(was); expect(shots.length).toBeLessThan(5); expect(Math.max(...shots.map(x => x.when)) - page.currentTime).toBeLessThan(1);
   });
   it('lets the bike sing out in the air and on its back wheel', async () => {
     await start('bike'); const flat = named(fly(.7), 'buzz').rate, wheelie = named(fly(.7, false, { wheelie: 1 }), 'buzz').rate, air = named(fly(.7, false, {}, 0, true), 'buzz').rate; expect(wheelie).toBeGreaterThan(flat * 1.08); expect(air).toBeGreaterThan(flat * 1.15); expect(air).toBeLessThan(1.35);

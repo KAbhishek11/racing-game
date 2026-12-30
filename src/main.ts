@@ -9,14 +9,14 @@ import { Car, PlayerCar } from './car';
 import { PlayerPlane } from './plane';
 import { PlayerCopter } from './copter';
 import { Player, bumpRacers, makeField, painted, rivalsFor, visible } from './field';
-import { HOUSES, RACES } from './races';
+import { HOUSES, RACES, rivalry } from './races';
 import { best, finalOf, freshHouses, freshRaces, nextRace, offered, openHouses, raceNeeds, raceOpen, racesIn, record, sawHouse, sawRace, secret, toWin, cup, cupFor, won } from './progress';
 import { TRACK_STARS, buy, driven, drove, earn, nextGoal, owns, prize, purse } from './purse';
 import { Stars } from './stars';
 import { settings } from './settings';
-import { chase, chaseState } from './camera';
+import { beside, chase, chaseState } from './camera';
 import { Marker } from './ui/marker';
-import { Ground, drape, shadowAt, shadowSheet, shadowWidth } from './ground';
+import { Ground, drape, shadowAt, shadowSheet, shadowWidth, tableOf } from './ground';
 import { Dust, Room, air as breathe, contactShadow, keepOnly, loadRoom, roomProgress, softens, sunAt } from './rooms';
 import { Post } from './post';
 import { Model, TIPS, need, setVehicleQuality } from './vehicles';
@@ -49,6 +49,7 @@ import { type Way, cut } from './ui/wipe';
 import { feel } from './ui/feel';
 import { initInput, pollPad, readControls, setAction, touch } from './input';
 import { drive, fly } from './bot';
+import { GRAVITY } from './physics';
 
 const query = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -88,7 +89,7 @@ function watch(ms: number) {
 }
 
 // ---------------------------------------------------------------- race
-interface Race { /** The planes, hoops and stars of a second leg, made and drawn once before the start. */ later?: Later; cat?: Cat; ground?: Ground; ev: number; leg: number; world: World; dust?: Dust; lit: number; room: Room; scene: THREE.Scene; player: Player; racers: Racer[]; models: Model[]; trails: { r: Ribbon; of: number; at: THREE.Vector3; always: boolean }[]; blobs: THREE.Mesh[]; sparks: Sparks; comic: ComicHit; streak: DriftStreak; marks: TyreMarks; debris: Debris; lines: SpeedLines; rings?: Rings; stars: Stars; /** Stars caught so far, and how many in quick succession. */ got: number; chain: number; caught: number; sun: THREE.DirectionalLight; hud: Hud; coach: Coach; marker?: Marker; time: number; /** What is shown before the countdown, the first time. */ intro?: Intro; count: number; done: number; shake: number; /** Where a race of one lap turns for home, until it has. */ home: number; /** Nothing has been drawn yet, or the player was just put somewhere else: everything goes to its place at once. */ fresh: boolean }
+interface Race { /** The planes, hoops and stars of a second leg, made and drawn once before the start. */ later?: Later; cat?: Cat; ground?: Ground; ev: number; leg: number; world: World; dust?: Dust; lit: number; room: Room; scene: THREE.Scene; player: Player; racers: Racer[]; models: Model[]; trails: { r: Ribbon; of: number; at: THREE.Vector3; always: boolean }[]; blobs: THREE.Mesh[]; sparks: Sparks; comic: ComicHit; streak: DriftStreak; marks: TyreMarks; debris: Debris; lines: SpeedLines; rings?: Rings; stars: Stars; /** Stars caught so far, and how many in quick succession. */ got: number; chain: number; caught: number; sun: THREE.DirectionalLight; hud: Hud; coach: Coach; marker?: Marker; time: number; /** What is shown before the countdown, the first time. */ intro?: Intro; count: number; done: number; shake: number; /** Where a race of one lap turns for home, until it has. */ home: number; /** Seconds the player has got no further since all the others were home, and how far that was; and whether the race was ended over it. */ wait: number; far: number; out?: boolean; /** Nothing has been drawn yet, or the player was just put somewhere else: everything goes to its place at once. */ fresh: boolean }
 interface Later { models: Model[]; rings?: Rings; stars: Stars }
 let race: Race | undefined, show: Hero | undefined;
 type Mode = 'load' | 'title' | 'street' | 'house' | 'garage' | 'race' | 'pause';
@@ -152,7 +153,7 @@ function begin(room: Room, carry?: { time: number; behind: number[]; v: number; 
   endRace(); clear(); backdrop(); enter('race'); if (tier < 2) keepOnly(evi);
   const ev = RACES[evi], w = carry ? room.next! : room.world, [mine, ...rivals] = cast[carry ? 1 : 0], plane = flies(w.kind);
   const scene = new THREE.Scene(); scene.environment = room.env; scene.add(room.group); renderer.toneMappingExposure = room.exposure; breathe(room, scene, camera);
-  const sun = sunlight(room), { player, racers } = makeField(mine, rivals, w, carry?.behind, carry?.v, ((carry ? ev.harderThen : undefined) ?? ev.harder ?? 0) - .02 * Math.min(4, tries.get(ev.id) ?? 0)); scene.add(sun, sun.target);
+  const sun = sunlight(room), { player, racers } = makeField(mine, rivals, w, carry?.behind, carry?.v, rivalry(ev, !!carry, tries.get(ev.id))); scene.add(sun, sun.target);
   if (carry) for (const r of racers) r.start = carry.time;
   const models = carry?.later?.models ?? park(cast[carry ? 1 : 0], plane); scene.add(...models.map(m => m.root));
   const trails: Race['trails'] = [];
@@ -166,10 +167,10 @@ function begin(room: Room, carry?: { time: number; behind: number[]; v: number; 
   const stars = carry?.later?.stars ?? strew(room, w); scene.add(stars.group);
   const nap = RACE[ev.id], cat = nap && new Cat(room, nap, tier); if (cat) scene.add(cat.root); quiet = calm();
   const hud = new Hud(w.path, w.laps, racers.length, { ...ev, kind: w.kind }, { pause: togglePause, reset }), coach = new Coach(w.kind, document.querySelector<HTMLElement>('#ui .hud')!, corners(w.path)), marker = rings && new Marker(document.querySelector<HTMLElement>('#ui .hud')!, touch);
-  race = { cat, ground, ev: evi, leg: carry ? 1 : 0, world: w, dust, lit: 0, room, scene, player, racers, models, trails, blobs, sparks, comic, streak, marks, debris, lines, rings, stars, got: carry?.got ?? 0, chain: 0, caught: -9, sun, hud, coach, marker, time: carry?.time ?? 0, intro: !carry && Intro.due(ev.id) ? new Intro(ev, w, racers) : undefined, count: carry ? 0 : 3.6, done: 0, shake: 0, home: w.laps === 1 ? turning(w.path) : 0, fresh: true };
+  race = { cat, ground, ev: evi, leg: carry ? 1 : 0, world: w, dust, lit: 0, room, scene, player, racers, models, trails, blobs, sparks, comic, streak, marks, debris, lines, rings, stars, got: carry?.got ?? 0, chain: 0, caught: -9, sun, hud, coach, marker, time: carry?.time ?? 0, intro: !carry && Intro.due(ev.id) ? new Intro(ev, w, racers) : undefined, count: carry ? 0 : 3.6, done: 0, shake: 0, home: w.laps === 1 ? turning(w.path) : 0, wait: 0, far: 0, fresh: true };
   player.onEvent = onEvent; awards = 0; hud.stars(race.got);
   const g = document.getElementById('touch')!; g.hidden = !touch; document.getElementById('t-drift')!.textContent = plane ? 'Turn' : 'Drift'; document.getElementById('t-brake')!.lastChild!.textContent = w.kind === 'copter' ? 'Hover' : 'Brake';
-  cam.fwd.set(0, 0, -1).applyQuaternion(player.quat); cam.up.set(0, 1, 0);
+  cam.fwd.set(0, 0, -1).applyQuaternion(player.quat); cam.up.set(0, 1, 0); cam.cut = !plane;
   if (!carry) { applyQuality(); warm(race); } else renderer.compile(camera, camera, scene); /* only makes the lights known, or the first shadows need shaders of their own */ audio.startEngine(w.kind); audio.startMusic(ev.mood);
 }
 
@@ -181,29 +182,35 @@ function onEvent(e: RaceEvent) {
     case 'pad': audio.play.pad(); r.hud.pop('Boost!', '#58f0ff'); break;
     case 'drift': audio.play.drift(); r.hud.pop('Nice drift!', '#ff2f8e'); break;
     case 'hit': {
-      const table = p instanceof PlayerCar && p.offRoad, power = clamp(p.v / 42, .3, 1); audio.play.hit(power, table ? 'wood' : 'wall'); r.shake = .35;
+      const table = p instanceof PlayerCar && p.offRoad, power = clamp(Math.abs(p.v) / 42, .3, 1); audio.play.hit(power, table ? 'wood' : 'wall'); r.shake = .35;
       r.comic.hit(at, Math.max(.4, power), p.pos); r.sparks.emit(at, V(0, 5, 0), 7, '#ffd9a0', 14); if (table) r.debris.kick(at, V(0, 2, 0), 8); break;
     }
     case 'gate': audio.play.gate(); r.rings?.hit((p as PlayerPlane).lastGate, { pos: r.models[0].root.position }); r.sparks.emit(at, V(), 11, '#c9ffd9', 9); break;
     case 'miss': audio.play.miss(); r.hud.pop('Missed ring!', '#ef2b3d'); break;
     case 'jump': audio.play.jump(); r.hud.pop('Jump!', '#ffd21f'); break;
     case 'land': break; // seen and heard by how hard it was, see thud()
-    case 'off': r.shake = .12; r.debris.kick(at, V(0, 1.5, 0), 4); break;
-    case 'back': audio.play.back(); r.sparks.emit(at, V(0, 3, 0), 5, '#58f0ff', 10); break;
+    case 'off': if (!quiet) r.shake = Math.max(r.shake, .08); r.debris.kick(at, V(0, 1.5, 0), 4); break;
+    case 'back': break; // the wheels are heard on the track again, see engineTick()
+    case 'bump': {
+      const w = r.world.path, on = V(0, 0, -1).applyQuaternion(p.quat), power = clamp(Math.max(Math.abs(cam.vel.dot(w.right[w.index(p.progress)])), Math.abs(cam.vel.dot(on) - p.v)) / 36, .15, 1); /* how fast it went in or how much speed that took, so that a light touch at full speed stays light */ audio.play.bump(power); if (!quiet) r.shake = Math.max(r.shake, .08 + .2 * power); r.sparks.emit(at, V(0, 1.5, 0), 2.6, DUST.table, 6, .4, .5, 'dust'); if (power > .55) r.comic.hit(at, power * .7, p.pos); break;
+    }
+    case 'fall': { const deep = p.pos.y - tableOf(r.world).below(p.pos, p.progress); audio.play.fall(deep > 0 ? Math.sqrt(2 * deep / GRAVITY) : undefined); break; }
     case 'hop': audio.play.spring(); r.hud.pop('Boing!', '#35c95a'); r.sparks.emit(at, V(0, -4, 0), 6, '#fffdf5', 12); break;
     case 'slip': { const s = r.world.path.patches.reduce((a, b) => Math.abs(r.world.path.delta(p.progress, a.s)) < Math.abs(r.world.path.delta(p.progress, b.s)) ? a : b); audio.play.slip(s.kind); r.hud.pop(s.say ?? SPILT[s.kind], PATCHES[s.kind].color); break; }
     case 'stick': audio.play.stick(); r.hud.pop('Sticky!', '#e79a1c'); break;
     case 'rattle': audio.play.rattle(); r.shake = .16; r.debris.kick(at, V(0, 2, 0), 6); break;
     case 'gust': audio.play.gust(); break;
-    case 'respawn': r.shake = 0; if (p instanceof PlayerPlane) { r.fresh = true; for (const t of r.trails) if (!t.of) t.r.cut(); } break; // a car glides back
+    case 'respawn': r.shake = 0; r.fresh = true; for (const t of r.trails) if (!t.of) t.r.cut(); if (p instanceof PlayerCar) { cam.cut = true; audio.play.back(); r.sparks.emit(at, V(0, .5, 0), 2.6, DUST.track, 3, .3, .3, 'dust'); } break; // put there at once, never through the furniture
     case 'lap':
-      if (p.finish) { if (r.leg === 0 && r.room.next) switching = 1; else finish(); } else { audio.play.lap(); const last = p.lap === r.world.laps - 1; r.hud.pop(last ? 'Final lap!' : `Lap ${p.lap + 1}`, '#fffdf5'); if (last) audio.mood.lead = true; }
+      if (r.done) break; if (p.finish) { if (r.leg === 0 && r.room.next) switching = 1; else finish(); } else { audio.play.lap(); const last = p.lap === r.world.laps - 1; r.hud.pop(last ? 'Final lap!' : `Lap ${p.lap + 1}`, '#fffdf5'); if (last) audio.mood.lead = true; }
   }
 }
+/** What the wheels throw up on each kind of ground. */
+const DUST = { track: '#cbbfae', table: '#cbbfae', wood: '#cdb999', stone: '#aaa59b', card: '#c9b18c', book: '#d8d0c0', cloth: '#e2dccf', felt: '#b9c2ae', metal: '#c9ccd0' } as const;
 /** A vehicle came down, `power` 0 to 1: dust from under its wheels, and for the player's the sound of it. */
 function thud(r: Race, i: number, power: number) {
   const x = r.racers[i], root = r.models[i].root, side = V(1, 0, 0).applyQuaternion(x.quat), on = V(0, 0, -1).applyQuaternion(x.quat); if (i && camera.position.distanceToSquared(x.pos) > 3600) return;
-  if (!i) { audio.play.land(x.surface, power); if (!quiet) r.shake = Math.max(r.shake, .16 * power); }
+  if (!i) { if (!(x as PlayerCar).lost) /* a fall has its own */ audio.play.land(x.surface, power); if (!quiet) r.shake = Math.max(r.shake, .16 * power); }
   for (const w of r.models[i].feet.wheels) { tmp.set(w.x, w.y + .1, w.z).applyQuaternion(root.quaternion).add(root.position); r.sparks.emit(tmp, V().copy(side).multiplyScalar(Math.sign(w.x) * (1 + 3 * power)).addScaledVector(on, x.v * .12).add(V(0, .4 + power, 0)), .7 + 1.6 * power, '#cbbfae', Math.ceil(power * (r.models[i].feet.wheels.length > 2 ? 4 : 7)), .32 + .3 * power, .5 + .4 * power, 'dust'); }
 }
 let switching = 0;
@@ -213,18 +220,24 @@ function nextLeg(r: Race) {
   begin(r.room, { later, time: r.time, behind: behind.map(b => b - low), v: r.player.v, got: r.got }); race!.hud.pop('Take off!', '#58f0ff', true); audio.play.go();
 }
 const order = (r: Race) => [...r.racers].sort((a, b) => (a.finish || 1e9) - (b.finish || 1e9) || b.reached - a.reached);
+/** With everybody else home, this many seconds without getting any further end the race for a player who has given up, or gone to make tea. */
+const PATIENCE = 20;
+function giveUp(r: Race, dt: number) {
+  if (r.done || r.racers.some(x => !x.isPlayer && !x.finish)) return; if (r.player.reached > r.far + 8) { r.far = r.player.reached; r.wait = 0; } if ((r.wait += dt) < PATIENCE) return;
+  r.done = 1e-3; r.out = true; r.hud.pop('Race over', '#fffdf5', true); audio.play.lose(); audio.stopMusic();
+}
 function finish() {
-  const r = race!, place = order(r).indexOf(r.player) + 1; r.done = 1e-3;
+  if (race!.done) return; const r = race!, place = order(r).indexOf(r.player) + 1; r.done = 1e-3;
   r.hud.pop(place === 1 ? 'Winner!' : 'Finish!', '#ffd21f', true); if (place < 4) { audio.play.win(); audio.play.cheer(); } else audio.play.lose(); audio.stopMusic();
 }
 function showResults() {
-  const r = race!, L = r.world.path.length * r.world.laps, t = r.player.finish, info = RACES[r.ev], old = best(info), before = cup(r.ev), h = info.house, wasOpen = RACES.map((_, i) => raceOpen(i)), wasIn = openHouses(), wasDone = racesIn(h).every(won);
-  const board = order(r).map(x => ({ name: x.spec.name, color: x.spec.color, me: x.isPlayer, time: x.finish || r.time + (L - x.progress) / Math.max(30, x.v) })).sort((a, b) => a.time - b.time);
+  const r = race!, L = r.world.path.length * r.world.laps, last = Math.max(...r.racers.map(x => x.finish)), t = r.player.finish || Math.max(r.time, last) + (L - r.player.progress) / 30, info = RACES[r.ev], old = best(info), before = cup(r.ev), h = info.house, wasOpen = RACES.map((_, i) => raceOpen(i)), wasIn = openHouses(), wasDone = racesIn(h).every(won);
+  const board = order(r).map(x => ({ name: x.spec.name, color: x.spec.color, me: x.isPlayer, time: x.isPlayer ? t : x.finish || r.time + (L - x.progress) / Math.max(30, x.v) })).sort((a, b) => a.time - b.time);
   document.getElementById('touch')!.hidden = true;
-  const at = board.findIndex(b => b.me) + 1, isRecord = record(info, t, at);
+  const at = board.findIndex(b => b.me) + 1, isRecord = !r.out && record(info, t, at); // one who never got home sets no time
   tries.set(info.id, at < 4 ? 0 : (tries.get(info.id) ?? 0) + 1);
   const houses = openHouses().filter(x => !wasIn.includes(x)), had = purse(), pay = { track: r.got, place: prize(at), before: had, total: earn(r.got + prize(at)), goal: nextGoal(r.world.kind) ?? nextGoal() };
-  results({ race: r.ev, place: at, time: t, board, cup: cupFor(at), before, pay, best: old, isRecord, opened: racesIn(h).filter(i => !wasOpen[i] && raceOpen(i)), houses, houseDone: !wasDone && racesIn(h).every(won) },
+  results({ race: r.ev, place: at, time: t, board, cup: cupFor(at), before, pay, best: old, isRecord, opened: racesIn(h).filter(i => !wasOpen[i] && raceOpen(i)), houses, out: r.out, houseDone: !wasDone && racesIn(h).every(won) },
     { again: () => void startRace(), change: see => go(() => { if (see) pick[see.kind] = vehiclesFor(see.kind).indexOf(see); openGarage(evi); }, 'back'), map: () => go(() => houses.length || secret() ? openStreet() : openHouse(h, freshRaces(h)[0] ?? (at < 4 ? undefined : r.ev)), 'back') });
   nav.settle();
 }
@@ -322,14 +335,14 @@ const step = (d: number) => { const k = choosing(), n = vehiclesFor(k).length; c
 
 // ---------------------------------------------------------------- loop
 const STAGE_SPARK = ['#fffdf5', '#58f0ff', '#ffb347', '#ff2f8e'], AWARD = { near: ['Close!', '#fffdf5'], clean: ['Clean landing!', '#35c95a'], draft: ['Slipstream!', '#58f0ff'] } as const, SPILT = { flour: 'Flour!', milk: 'Milk!', butter: 'Butter!', ice: 'Wet!', honey: 'Sticky!', crumbs: 'Bumpy!', oil: 'Oil!' }; let awards = 0, landed = -99;
-/** How far the front wheels are turned: with the bend, which the road helps the player round, and out of a slide. */
-const wheel = (x: Car) => { const p = x.world.path; return clamp(x.steerView + (x.isPlayer ? p.k[p.index(x.progress)] * 6 : 0) - x.drifting * 1.25, -1, 1); };
-/** The shadow under a car: flat under a leaning bike and out to the side it leans to, and level under one in the air, on what is straight below. */
-function shade(r: Race, i: number, x: Car, off: boolean) {
+/** How far the front wheels are turned: as the player steers, and out of a slide. */
+const wheel = (x: Car) => clamp(x.steerView - x.drifting * 1.25, -1, 1);
+/** The shadow under a car, on the road or, beside it, on the `table`: flat under a leaning bike and out to the side it leans to, and level under one in the air, on what is straight below. */
+function shade(r: Race, i: number, x: Car, table: boolean) {
   const b = r.blobs[i], bike = x.spec.kind === 'bike', out = Math.sin(x.lean), wide = shadowAt(x.alt)[1];
   if (x.flying) { fwd.set(0, 0, -1).applyQuaternion(x.quat); b.quaternion.setFromAxisAngle(up.set(0, 1, 0), Math.atan2(-fwd.x, -fwd.z)); } else { b.quaternion.copy(x.quat); if (bike) b.quaternion.multiply(level.setFromAxisAngle(ROLL, x.lean)); }
   b.position.copy(x.pos); b.position.y -= x.alt; if (bike) b.position.addScaledVector(right.set(1, 0, 0).applyQuaternion(b.quaternion), out * .45); b.scale.set((bike ? 1 + Math.abs(out) * .9 : 1) * wide, 1, wide);
-  if (off) { const a = b.geometry.attributes.position, c = b.geometry.attributes.color; for (let k = 0; k < a.count; k++) { a.setY(k, .03); c.setW(k, 1); } a.needsUpdate = c.needsUpdate = true; } else drape(b, r.ground!, x.progress, x.alt);
+  drape(b, table ? tableOf(r.world) : r.ground!, x.progress, x.alt);
 }
 /** Speed and number of landings of each a moment ago. */
 const before = new WeakMap<Model, [number, number]>();
@@ -341,40 +354,41 @@ function springs(r: Race, i: number, x: Car, dt: number) {
 function tickRace(r: Race, dt: number, now: number) {
   const p = r.player, w = r.world, plane = flies(w.kind);
   if (r.intro && !r.intro.tick(dt)) r.intro = undefined; const seen = r.intro?.at; // where the camera is looking at the course, if it is
+  let gas = p instanceof PlayerCar ? p.throttle : 0;
   if (r.count > 0) {
     const a = r.count === 3.6 ? 4 : Math.ceil(r.count - .6); if (!r.intro) r.count -= dt; const b = r.intro ? a : Math.ceil(r.count - .6);
     if (b < a && b >= 0) { if (b > 0) { audio.play.count(); r.hud.pop(String(b), '#fffdf5', true); } else { audio.play.go(); r.hud.pop('Go!', '#ffd21f', true); r.count = 0; } }
-    r.racers.forEach((x, i) => r.models[i].tick(dt, 0, 0, false));
+    r.racers.forEach((x, i) => r.models[i].tick(dt, 0, 0, false)); if (!plane && !r.intro) gas = +readControls(false).gas; // the motor can be tried on the grid
   } else {
     r.time += dt;
-    const auto = query.has('auto'), c = p.finish ? noControls() : auto ? plane ? fly(p as PlayerPlane) : drive(p as PlayerCar) : readControls(plane);
+    const auto = query.has('auto'), c = p.finish || r.done ? noControls() : auto ? plane ? fly(p as PlayerPlane) : drive(p as PlayerCar) : readControls(plane);
     // Fixed small steps keep handling identical at 30, 60 or 120 fps.
     const steps = Math.max(1, Math.ceil(dt / (1 / 90))), h = dt / steps;
     for (let s = 0; s < steps; s++) { const t = r.time - dt + h * (s + 1); for (const x of r.racers) x.update(h, t, c, p.progress); bumpRacers(r.racers, (power = .7) => { if (r.shake < .05) { r.shake = .06 + power * .1; audio.play.hit(.3 + power * .6); r.comic.hit(tmp.copy(p.pos).add(V(0, .6, 0)), .3 + power * .6, p.pos); } }); }
     if (r.home && !p.finish && p.progress > r.home) { r.home = 0; audio.play.lap(); r.hud.pop('Now back!', '#fffdf5'); audio.mood.lead = true; } // what the last lap is elsewhere
     if (switching) { switching = 0; nextLeg(r); tickRace(race!, dt, now); return; } // at once, or one frame would be empty
-    if (r.done) { const was = r.done; r.done += dt; if (was < 2.6 && r.done >= 2.6) showResults(); }
+    if (r.done) { const was = r.done; r.done += dt; if (was < 2.6 && r.done >= 2.6) showResults(); } else giveUp(r, dt);
   }
   const first = r.fresh, body = r.models[0].root; r.fresh = false;
   r.racers.forEach((x, i) => {
-    const m = r.models[i], off = !!(x as PlayerCar).offRoad; m.root.position.copy(x.pos); m.root.quaternion.copy(x.quat); if (r.ground && x instanceof Car && !off) { m.stand(r.ground, x.progress, x.lean, x.flying, first ? 0 : dt, x.rear); springs(r, i, x, first ? 0 : dt); } else if (x instanceof Car) { m.level(dt); springs(r, i, x, dt); } else if (plane) m.clear(r.world, r.time, first ? 9 : dt); if (r.count <= 0) m.tick(dt, x.v, x instanceof Car ? wheel(x) : x.steerView, x.boosting, plane ? .6 : .28, x instanceof Car && x.flying, x.work);
-    if (r.blobs[i] && x instanceof Car) shade(r, i, x, off);
+    const m = r.models[i], off = x instanceof PlayerCar && beside(x), lost = !!(x as PlayerCar).lost; m.root.position.copy(x.pos); m.root.quaternion.copy(x.quat); if (r.ground && x instanceof Car && !lost) { m.stand(off ? tableOf(w) : r.ground, x.progress, x.lean, x.flying, first ? 0 : dt, x.rear); springs(r, i, x, first ? 0 : dt); } else if (x instanceof Car) { m.level(dt); springs(r, i, x, dt); } /* tumbling: as it is */ else if (plane) m.clear(r.world, r.time, first ? 9 : dt); if (r.count <= 0) m.tick(dt, x.v, x instanceof Car ? wheel(x) : x.steerView, x.boosting, plane ? .6 : .28, x instanceof Car && x.flying, x.work);
+    if (r.blobs[i] && x instanceof Car) shade(r, i, x, off || lost);
   });
   for (const t of r.trails) { const x = r.racers[t.of], { position, quaternion } = r.models[t.of].root; right.set(1, 0, 0).applyQuaternion(quaternion); t.r.tick(dt, tmp.copy(t.at).applyQuaternion(quaternion).add(position), right, t.always ? r.count <= 0 : x.boosting); }
   right.set(1, 0, 0).applyQuaternion(p.quat); up.set(0, 1, 0).applyQuaternion(p.quat); fwd.set(0, 0, -1).applyQuaternion(p.quat); const bike = p.spec.kind === 'bike'; if (bike) { right.applyAxisAngle(fwd, -p.lean); up.applyAxisAngle(fwd, -p.lean); }
 
-  const car = p instanceof PlayerCar ? p : undefined, table = !!car?.offRoad, here = w.path.index(p.progress), air = !!car && (car.airborne || (!table && w.path.gap[here] === 1));
-  if (car?.drifting && !air) for (const s of bike ? [0] : [-1, 1]) {
-    const at = tmp.copy(p.pos).addScaledVector(right, s * .85).addScaledVector(fwd, bike ? -1.05 : -.8), high = table ? 0 : r.ground!.gap(at, p.progress, up); if (high !== high) continue; at.addScaledVector(up, high); r.marks.add(s, at, right, up); at.addScaledVector(up, .15);
-    if (Math.random() < dt * 34) r.sparks.emit(at, V(-fwd.x * 7, 3, -fwd.z * 7), 3, STAGE_SPARK[car.stage], 1, .1, .3);
-    if (Math.random() < dt * 14) r.sparks.emit(at, V(0, 1.5, 0), 1.2, '#cbbfae', 1, undefined, undefined, 'dust');
+  const car = p instanceof PlayerCar ? p : undefined, table = !!car && beside(car), here = w.path.index(p.progress), air = !!car && (car.airborne || car.lost > 0 || (!table && w.path.gap[here] === 1)), slide = !car || air ? 0 : Math.max(Math.abs(car.drifting), car.skid), quick = Math.abs(p.v), dust = DUST[p.surface];
+  if (car && slide > .12 && quick > 4) for (const s of bike ? [0] : [-1, 1]) {
+    const at = tmp.copy(p.pos).addScaledVector(right, s * .85).addScaledVector(fwd, bike ? -1.05 : -.8), high = (table ? tableOf(w) : r.ground!).gap(at, p.progress, up); if (high !== high) continue; at.addScaledVector(up, high); r.marks.add(s, at, right, up, car.drifting ? 1 : slide); at.addScaledVector(up, .15);
+    if (car.drifting && Math.random() < dt * 34) r.sparks.emit(at, V(-fwd.x * 7, 3, -fwd.z * 7), 3, STAGE_SPARK[car.stage], 1, .1, .3);
+    if (Math.random() < dt * 16 * slide) r.sparks.emit(at, V(0, 1.5, 0), 1.2, dust, 1, undefined, undefined, 'dust');
   }
   if (car && car.awards !== awards) { awards = car.awards; if (awards && (car.award !== 'clean' || Math.abs(r.time - landed) > 9)) { const [t, c] = AWARD[car.award]; r.hud.pop(t, c); if (car.award === 'clean') landed = r.time; } }
   if (car && car.slick > .12 && !air && Math.random() < dt * 40 * car.slick) { // whatever it is sliding on flies up
     const spill = w.path.patches.find(q => Math.abs(w.path.delta(p.progress, q.s)) < q.len / 2 + 6); if (spill) { tmp.copy(p.pos).addScaledVector(fwd, -.7); r.sparks.emit(tmp, V(-fwd.x * 3, 2, -fwd.z * 3), 2.2, PATCHES[spill.kind].color, 2, undefined, undefined, 'dust'); }
   }
   const loose = car && (table || p.surface === 'table' || p.surface === 'wood' || p.surface === 'stone');
-  if (loose && !air && p.v > 14 && Math.random() < dt * 16) { tmp.copy(p.pos).addScaledVector(fwd, -1); r.sparks.emit(tmp, V(0, 1.5, 0), 1.2, '#cbbfae', 1, undefined, undefined, 'dust'); if (Math.random() < .3) r.debris.kick(tmp, V(), 1); }
+  if (loose && !air && quick > (table ? 5 : 14) && Math.random() < dt * (table ? 5 + quick * .7 : 16)) { tmp.copy(p.pos).addScaledVector(fwd, -Math.sign(p.v)); r.sparks.emit(tmp, V(0, 1.5, 0), 1.2, dust, 1, undefined, undefined, 'dust'); if (Math.random() < .3) r.debris.kick(tmp, V(), 1); }
   if (bike) { r.streak.tick(dt, now, air ? 0 : p.drifting, body.position, level.setFromAxisAngle(ROLL, p.lean).premultiply(p.quat)); r.streak.mesh.scale.x = .5; } else r.streak.tick(dt, now, plane || air ? 0 : p.drifting, body.position, body.quaternion); r.marks.tick(dt); r.debris.tick(dt);
   r.sparks.tick(dt); r.lines.tick(dt, now, p.boosting && !p.finish, camera.aspect); r.room.tick(now, r.time - Math.max(0, r.count) - (r.intro?.left ?? 0)); for (const w of r.room.works) w.tick(dt, r.racers); r.cat?.tick(dt, p.pos, quiet); if (r.count <= 0) r.cat?.pass(p.pos, p.lap, r.world.path.pos); r.rings?.tick(dt, now, seen ? w.gates.findIndex(g => !g.gold && g.s > seen) : (p as PlayerPlane).nextGate, seen ?? p.progress, r.time, p instanceof PlayerPlane && !seen ? p : undefined);
 
@@ -388,8 +402,8 @@ function tickRace(r: Race, dt: number, now: number) {
   // A rival right in front of the lens would hide the whole race.
   r.racers.forEach((x, i) => { if (!i) return; const d = camera.position.distanceTo(x.pos); if (plane) { const deep = tmp.copy(x.pos).sub(camera.position).dot(camera.getWorldDirection(fwd)), aside = Math.sqrt(Math.max(0, d * d - deep * deep)); r.models[i].fade(r.intro ? 1 : clamp(Math.max((d - 6) / 3.5, Math.min((aside - 3) / 2, (d - 3) / 2)), 0, 1)); } else r.models[i].root.visible = d > 3 || !!r.intro; }); // a rival right before the lens would hide the next hoop; one beside it stays
   r.comic.tick(dt, camera);
-  const scrape = car && !table && !air && w.path.wall[here] && Math.abs(p.lateral) > w.path.hw[here] - .85 ? 1 : 0;
-  audio.engineTick(p.v, p.tune.top, p.boosting, Math.abs(p.drifting), air, { surface: plane ? 'none' : p.surface, s: p.progress, scrape, ...(p instanceof PlayerPlane && { dive: -Math.sin(p.pitch), turn: Math.abs(p.steerView), stall: p.droop }), ...(bike && { wheelie: clamp((car?.rear ?? 0) / .3, 0, 1) }), ...(p instanceof PlayerCopter && { climb: p.climb, load: p.load }) });
+  const scrape = car && !air && car['scrape'] > 0 && quick > 2 ? 1 : 0;
+  audio.engineTick(p.v, p.tune.top, p.boosting, car ? slide : Math.abs(p.drifting), air, { surface: plane ? 'none' : p.surface, s: p.progress, scrape, ...(car && { throttle: p.boosting ? 1 : gas }), ...(p instanceof PlayerPlane && { dive: -Math.sin(p.pitch), turn: Math.abs(p.steerView), stall: p.droop }), ...(bike && { wheelie: clamp((car?.rear ?? 0) / .3, 0, 1) }), ...(p instanceof PlayerCopter && { climb: p.climb, load: p.load }) });
   if (!r.intro) r.coach.tick(dt, p, r.count, r.time); r.hud.tick(p, order(r).indexOf(p) + 1, r.time, r.racers, frame);
   if (p instanceof PlayerPlane) r.marker?.tick(dt, p, camera, r.time);
   draw(r);

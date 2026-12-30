@@ -1,7 +1,7 @@
 /** Cars stand on what is really modelled. A made-up road with a flat thing lying on it, made-up toy cars, and a second pair of eyes: rays of three.js itself, straight down onto the same faces. */
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { Ground, drape, feet, shadowSheet } from '../src/ground';
+import { Ground, drape, feet, shadowSheet, tableOf } from '../src/ground';
 import { Path, type PathDef, V, newFrame } from '../src/path';
 import { Model, need } from '../src/vehicles';
 
@@ -103,6 +103,15 @@ describe.each(Object.keys(TOYS))('a car standing: %s', id => {
     const m = await car(); let w!: THREE.Object3D; m.root.traverse(o => { if (/^wheel_r/.test(o.name)) w = o; }); const turn = (v: number, air: boolean) => { const was = w.rotation.x; m.tick(1 / 60, v, 0, false, .28, air); return was - w.rotation.x; };
     for (let i = 0; i < 20; i++) turn(30, false); expect(turn(30, false) * TOYS[id].r * 60).toBeCloseTo(30, 0); for (let i = 0; i < 30; i++) turn(5, true); expect(turn(5, true) * TOYS[id].r * 60).toBeGreaterThan(24); for (let i = 0; i < 20; i++) turn(5, false); expect(turn(5, false) * TOYS[id].r * 60).toBeCloseTo(5, 0);
   });
+});
+
+it('beside the road it stands on the table, and its shadow lies there too', async () => {
+  const p = ring(0, { grounds: [{ x0: -60, x1: 60, z0: -60, z1: 60, y: 3.2, kind: 'table' }] }), g = tableOf({ path: p }), top = new THREE.Mesh(new THREE.BoxGeometry(120, .4, 120, 120, 1, 120).translate(0, 3, 0), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); await need('tigertail'); const m = new Model('tigertail', '#fff');
+  for (const [x, z, yaw] of [[0, 0, .3], [30, 10, 2], [-20, 22, 4]]) {
+    m.root.position.set(x, 3.3, z); m.root.quaternion.setFromAxisAngle(V(0, 1, 0), yaw); m.stand(g, 0); for (const w of gaps(m, [top]).wheels) { expect(w).toBeGreaterThan(-.06); expect(w).toBeLessThan(.06); }
+    const b = new THREE.Mesh(shadowSheet(2.5, 4)); b.position.set(x, 3.2, z); drape(b, g, 0, 0); b.updateMatrixWorld(true); const a = b.geometry.attributes.position; for (let i = 0; i < a.count; i++) expect(P.fromBufferAttribute(a, i).applyMatrix4(b.matrixWorld).y).toBeCloseTo(3.23, 1);
+  }
+  expect(g.below(V(80, 3.2, 0), 0)).toBeNaN(); // past the edge of the table there is nothing
 });
 
 describe('the shadow under one in a jump', () => {

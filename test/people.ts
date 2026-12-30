@@ -14,18 +14,6 @@ const DT = 1 / 60, hold = (c: Partial<Controls>): Controls => ({ ...noControls()
 /** Small repeatable random numbers. */
 export const dice = (seed: number) => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const turn = (d: number) => Math.atan2(Math.sin(d), Math.cos(d));
-/** Someone on a keyboard: sees the road a quarter of a second late, misjudges it, and only knows full left, nothing and full right. The clumsy one also holds on too long at times; the average one is half as sloppy, leaves small errors alone, goes round most of what is in the way and uses boost. */
-export function driver(seed: number, slop: number): (c: PlayerCar, t: number) => Controls {
-  const r = dice(seed), seen: [number, number][] = [], f = newFrame(); let noise = 0, next = 0, key = 0;
-  return (c, t) => {
-    c.world.path.frame(c.progress + 7 + c.v * .22, f);
-    const to = f.pos.addScaledVector(f.right, slop < 1 ? clearLine(c) : 0).sub(c.pos), fwd = V(0, 0, -1).applyQuaternion(c.quat), right = V(1, 0, 0).applyQuaternion(c.quat); if (c.spec.kind === 'bike') right.applyAxisAngle(fwd, -c.lean);
-    seen.push([t, Math.atan2(to.dot(right), to.dot(fwd))]);
-    while (seen.length > 1 && seen[1][0] <= t - .25) seen.shift();
-    if (t >= next) { noise = (r() + r() - 1) * .3 * slop; const e = seen[0][1] + noise; key = Math.abs(e) < (slop < 1 ? .2 : .12) ? 0 : Math.sign(e); next = t + (r() < .08 * slop - .04 * (1 - slop) ? .6 : .12 + r() * .12); }
-    return hold({ steer: key, boost: slop < 1 && !key && c.boost > (c.boosting ? .05 : .5) });
-  };
-}
 /** Someone on a keyboard: only full stick or none, changes their mind a few times a second at best, misjudges the aim, and lets go when they feel the nose is about to come round. Higher slop is clumsier. */
 export function pilot(seed: number, slop: number): (p: PlayerPlane, t: number) => Controls {
   const r = dice(seed), f = newFrame(), h = V(); let next = 0, kx = 0, ky = 0, hard = false, boost = false, yaw = NaN, spin = 0, nose = 0, climb = 0;
@@ -83,6 +71,71 @@ function press(table: number[], want: number, x = HOLDS) { let i = 1; while (i <
 
 /** What a stick so far over does. */
 const bent = (table: number[], x: number) => { const i = Math.min(3, Math.floor(x * 4)); return table[i] + (table[i + 1] - table[i]) * (x * 4 - i); };
+
+/** What a few minutes of trying a car or bike out teach, measured on the vehicle itself, so the players get used to any change in the handling: how fast it comes round while a key is down, in radians a second, at each of these speeds; how much of that a short press gives; the highest speed at which it still gets round a bend of each of these radii without screeching or running off; and how much faster than a bend of usual size it comes round in that bend. */
+const PACES = [5, 10, 16, 23, 30, 37, 44], TAPS = [0, .05, .08, .12, .2, .35, .6], BENDS = [9, 12, 16, 21, 28, 40, 60], handling = new Map<string, { turn: number[]; hold: number[]; tap: number[]; more: number }>(); let plain: World;
+export const ringRoad = (R: number, hw: number): World => ({ kind: plain.kind, path: new Path({ halfWidth: hw, base: 'wood', grounds: [{ x0: -900, x1: 900, z0: -900, z1: 900, y: 0 }], points: Array.from({ length: 24 }, (_, i) => [Math.cos(i / 12 * Math.PI) * R, .1, Math.sin(i / 12 * Math.PI) * R] as [number, number, number]) }), laps: 99, colliders: [], gates: [], movers: [], winds: [], bounds: { x: 900, y: 900, z: 900 } });
+const between = (x: number[], y: number[], at: number) => { let i = 1; while (i < x.length - 1 && x[i] < at) i++; return y[i - 1] + (y[i] - y[i - 1]) * clamp((at - x[i - 1]) / (x[i] - x[i - 1]), 0, 1); };
+export function grasp(spec: Spec): { turn: number[]; hold: number[]; tap: number[]; more: number } {
+  let g = handling.get(spec.id); if (g) return g; plain = { kind: spec.kind } as World; const open = ringRoad(600, 60), yaw = (c: PlayerCar) => { const f = V(0, 0, -1).applyQuaternion(c.quat); return Math.atan2(-f.x, -f.z); };
+  const go = (w: World, v: number) => { const c = makePlayer(spec, w) as PlayerCar; c.progress = c.safe = 5; c.v = v; c.boost = 0; c.update(1e-5, 0, noControls()); c.v = v; return c; };
+  const press = (v: number, T: number) => { const c = go(open, v); let t = 0; const step = (steer: number) => { c.update(DT, t += DT, hold({ steer, gas: c.v < v })); }; for (let i = 0; i < 6; i++) step(0); const a = yaw(c); for (let i = 0; i < Math.round(T * 60); i++) step(1); for (let i = 0; i < 18; i++) step(0); return Math.abs(turn(yaw(c) - a)); };
+  const steady = PACES.map(v => Math.max(.2, press(v, .6) / .6)), tap = TAPS.map(T => press(30, T) / (press(30, .6) / .6));
+  const best = BENDS.map(R => { const w = ringRoad(R, 5), side = Math.sign(w.path.k[9]); let lo = 6, hi = 60; for (let n = 0; n < 6; n++) { const v = (lo + hi) / 2, c = go(w, v); let t = 0, off = false; while (t < 2.4 && !off) { c.update(DT, t += DT, hold({ steer: c.lateral * side + c.h * side * 7 < 0 ? side : 0, gas: c.v < v })); if (t < .4) c.lateral = clamp(c.lateral, -2, 2); off = Math.abs(c.lateral) > 5 || c.offRoad || c.lost > 0 || c.skid > .2; } if (off) hi = v; else lo = v; } return lo; });
+  const w = ringRoad(24, 5), b = go(w, 30), side = Math.sign(w.path.k[9]); for (let i = 0; i < 9; i++) b.update(DT, i * DT, hold({ steer: side })); const from = yaw(b); for (let i = 0; i < 6; i++) b.update(DT, (9 + i) * DT, hold({ steer: side }));
+  handling.set(spec.id, g = { turn: steady, hold: best, tap, more: Math.abs(turn(yaw(b) - from)) / 6 / DT / (30 / 24) }); return g;
+}
+/**
+ * Someone at the keyboard of a car or bike. They press the gas themselves and know only full left, nothing and full right; how far to turn they can only choose by how long they press, in separate taps a few times a second.
+ * They see the road on the screen as it was `late` seconds ago, misjudge angles by the shares in SKILL, allow for part of what their own fingers did since, and beginners look closer in front of the bonnet (Mourant & Rockwell 1972), though far enough to hold a straight road, which anybody can. A key that is down they watch, and let go in time.
+ * For a bend that looks sharper than they can take they lift, or brake if it is much too sharp. How fast is too fast they know from trying the vehicle out, give or take their own `know`. When the tyres screech they let go of the gas.
+ * Off the road they steer for the nearest bit of road ahead, back out if they are stuck, and press R when it takes too long.
+ * They know nothing the screen does not show: no forces, no limits, no help from the course. If a race comes out too hard, change the race or the car, not them.
+ * They steer for the furthest point of the road that they could reach in a straight line without leaving it, as the eyes do in a bend (Land & Lee 1994), up to `gaze` seconds ahead. foresee: how many seconds before a bend they start to think about its speed. line: whether they go round spills and take pads. patience: seconds off the road before they press R. Every time they go off they take bends 12% slower, as moves are relearned at 5-20% a try (Shadmehr 2010), and forget it as gradually. trust: how much of the speed they believe they can carry they really use.
+ */
+const WHEEL = {
+  practised: { gaze: .9, foresee: 1.6, line: true, patience: 2.5, trust: .97 }, ordinary: { gaze: .75, foresee: 1.3, line: true, patience: 3.5, trust: .97 }, beginner: { gaze: 1, foresee: .9, line: false, patience: 5, trust: 1 }, phone: { gaze: .75, foresee: 1.3, line: true, patience: 3.5, trust: .97 },
+} satisfies Record<Level, object>;
+/** The clumsiness that older tests ask for by number: 1 is a beginner, about a half somebody average, next to nothing somebody good. */
+const levelOf = (slop: number): Level => slop >= .75 ? 'beginner' : slop > .2 ? 'ordinary' : 'practised';
+export function driver(seed: number, who: Level | number, other?: Partial<Skill>): (c: PlayerCar, t: number) => Controls {
+  const level = typeof who === 'string' ? who : levelOf(who), m: Skill = { ...SKILL[level], ...other }, h = WHEEL[level], r = dice(seed * 7919 + 13), n = () => (r() + r() + r() + r() - 2) * Math.sqrt(3), f = newFrame();
+  /** The last half second or so of the picture, and which key was down. */
+  const film: { t: number; pos: Vector3; nose: Vector3; way: Vector3; right: Vector3; s: number; d: number; v: number; off: boolean; skid: number; key: number }[] = [], was = V(NaN), aim = V(), mid = V();
+  let next = .15 + r() * .3, key = 0, until = 0, gas = false, brake = false, boost = false, line = 0, off = 0, stuck = 0, back = 0, backKey = 0, sharpness = 1, wary = 1, out = false, calm = true, sense = Math.exp(n() * m.know), judge = Math.exp(n() * m.know * .5);
+  return (c, t) => {
+    const p = c.world.path, nose = V(0, 0, -1).applyQuaternion(c.quat), right = V(1, 0, 0).applyQuaternion(c.quat); if (c.spec.kind === 'bike') right.applyAxisAngle(nose, -c.lean);
+    const way = V().copy(c.pos).sub(was); if (way.length() > 3) { film.length = 0; key = 0; next = t + m.late + r() * .15; } /* put back on the road: they have to find themselves first */ if (!(way.length() > .06 && way.length() < 3) || c.v < 0) way.copy(nose); else way.normalize(); was.copy(c.pos);
+    film.push({ t, pos: c.pos.clone(), nose, way, right, s: c.progress, d: c.lateral, v: c.v, off: c.offRoad, skid: c.skid, key }); while (film.length > 60) film.shift();
+    if (t >= next) {
+      const late = m.late + (r() < m.tail ? r() * .3 : 0); let i = film.length - 1; while (i > 0 && film[i].t > t - late) i--; const q = film[i], v = Math.max(0, q.v), g = grasp(c.spec), swing = (s: number) => Math.max(between(PACES, g.turn, v), v * Math.abs(p.k[p.index(s)]) * g.more), did = swing(q.s), rate = swing(q.s + v * .3);
+      // Where it will be by the time the finger moves, as far as they allow for that.
+      let turned = 0; for (let k = i, n = 0; k < film.length; k++) { n++; if (k === film.length - 1 || film[k + 1].key !== film[k].key) { turned += film[k].key * between(TAPS, g.tap, n * DT) * did * m.own; n = 0; } }
+      const gone = v * late * m.own, from = q.s + gone; let far = 7; p.frame(from + far, f);
+      if (!q.off) { p.frame(from, f); mid.copy(f.pos); for (let d = 7; d < 5 + v * h.gaze; d += 3) { p.frame(from + d, f); aim.copy(f.pos).sub(mid); const l = Math.hypot(aim.x, aim.z) || 1; let out = 0; for (let e = 3; e < d; e += 3) { const o = p.pos[p.index(from + e)]; out = Math.max(out, Math.abs((o.x - mid.x) * aim.z - (o.z - mid.z) * aim.x) / l); } if (out > p.widthAt(from + d) * .45) break; far = d; } }
+      p.frame(from + far, f); if (h.line && !q.off) { const room = Math.max(0, p.widthAt(from + far) - 2.6), side = clamp(line, -room, room); if (!(Math.abs(f.k) > .015 && side * f.k < 0)) f.pos.addScaledVector(f.right, side); } line = h.line ? clearLine(c) : 0;
+      const see = (d: Vector3) => Math.atan2(f.pos.dot(q.right), f.pos.dot(d)), at = f.pos.sub(q.pos).addScaledVector(q.way, -gone * Math.cos(turned / 2)).addScaledVector(q.right, -gone * Math.sin(turned / 2)), D = Math.max(3, at.length());
+      const seen = (see(q.nose) + see(q.way)) / 2 - turned, e = turn(seen) * (1 + n() * m.see) + n() * m.aim;
+      let ask = Math.abs(e) > 1.2 ? 9 * Math.sign(e) : 2 * Math.sin(e) / D * Math.max(v, 4), near = Math.abs(Math.sin(e)) * D < m.sure * p.widthAt(from + far) * .4;
+      // About to run over the edge: turned enough to miss it, whatever they were looking at.
+      if (!q.off) { p.frame(from, f); const dir = V().copy(q.nose).add(q.way), tilt = (Math.atan2(dir.dot(f.right), dir.dot(f.tan)) + turned) * (1 + n() * m.see) + n() * m.aim, side = Math.sign(tilt), room = p.widthAt(from) - 1 - (q.d + gone * Math.sin(tilt - turned / 2)) * side, save = v * ((1 - Math.cos(tilt)) / Math.max(.5, room) + Math.max(0, -side * f.k)); if (Math.abs(tilt) < 1.3 && room < v * Math.abs(Math.sin(tilt)) * 1.2 && -side * ask < save) { ask = -side * save; near = false; } }
+      const need = Math.abs(ask), beat = m.beat * (.75 + r() * .5); next = t + beat; if (r() < m.away * beat / 60) next += .3 + r() * .6;
+      const share = need * m.beat / (rate * sense), down = key === Math.sign(ask) && t < until + DT * 2; /* the finger is down already: it only comes up later */ let press = (down ? share : between(g.tap, TAPS, share)) * (1 + n() * m.hand); if (need >= rate * .7) press = 9; /* keep it down and see */ if (near) press = 0; /* near enough: leave it */ else if (press < m.press && !down) press = r() * m.press < press ? m.press : 0; // the shortest tap there is, or none
+      const was = key; key = press ? Math.sign(ask) : 0; if (key && key !== was) { if (r() < m.wrong) key = -key; sense += (1 - sense) * .03; } until = t + (press > beat * .9 ? 9 : press); if (press > beat * .9) next = Math.min(next, t + beat * .5); /* a key that is held down they watch, to let go in time */
+      // Speed: the sharpest bend they can see coming, and whether there is time to be slow enough for it.
+      let worst = 0; const reach = v * h.foresee, bias = judge * sharpness * h.trust * wary; let tight = false;
+      for (let d = gone; d < gone + 4 + reach; d += 2) { const k = Math.abs(p.k[p.index(q.s + d)]); if (k < .012 || p.loop[p.index(q.s + d)]) continue; const ok = between(BENDS, g.hold, 1 / k) * bias, room = Math.max(0, d - gone); if (ok < v * 1.02) tight = true; worst = Math.max(worst, v - Math.sqrt(ok * ok + 2 * 26 * room)); }
+      if (tight && calm) { sharpness = Math.exp(n() * m.see * .4); wary += (1 - wary) * .12; } if ((c.offRoad || c.lost > 0) && !out) wary *= .88; out = c.offRoad || c.lost > 0; /* once bitten: a bit slower into the next bends, and bolder again with every one that goes well */ calm = !tight;
+      const lost = Math.abs(e) > .9; brake = worst > (level === 'beginner' ? 5 : 3) && v > 8 || lost && v > 16; gas = !brake && worst <= .5 && !(q.skid > .45 && !q.off && v > 12) && !(lost && v > 9);
+      boost = !!m.boosts && !tight && !q.off && Math.abs(e) < .12 && c.boost > (c.boosting ? .05 : .5);
+      // Off the road, or up against something: back out, try again, and in the end give up and press R.
+      off = c.offRoad || c.wrongWay ? off + next - t : 0; stuck = !back && gas && Math.abs(c.v) < 2.5 && t > 2 && !c.lost ? stuck + next - t : 0; if (stuck > .5) { back = t + .7 + r() * .4; backKey = -Math.sign(e || 1); stuck = 0; }
+      if (off > h.patience && !c.lost && !c.flying) { c.respawn(); off = 0; key = 0; }
+    }
+    if (back) { if (t < back) return hold({ steer: backKey, brake: true }); back = 0; next = t; }
+    return hold({ steer: t < until ? key : 0, gas, brake, boost });
+  };
+}
 
 const LAPTOP = [1280, 720], PHONE = [844, 390], o = V(), d = V(), side = V(), top = V();
 type Solid = World['colliders'][number];

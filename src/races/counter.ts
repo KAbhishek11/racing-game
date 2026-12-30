@@ -5,6 +5,7 @@ import type { Collider } from '../racers';
 import { trackLayout } from '../track';
 import { SUN, TOPS, VAN, WINDOWS } from './_van';
 import { VAN_ART } from './_van_art';
+import '../beside/counter';
 
 /** The freezer is shut in this race: its lid of frosted glass, and the two flaps that close the aisle between worktop and counter, all but a gap in the middle. */
 export const LID = { x0: -113, x1: -28, z0: -18, z1: 154, y: 3.4 }, FLAP = { z0: -114, z1: -86, gap: 9 };

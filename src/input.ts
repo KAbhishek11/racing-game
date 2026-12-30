@@ -1,8 +1,9 @@
 import { Controls, noControls } from './racers';
 import { clamp } from './path';
+import { PADS, type Pad, Pedals, type Place } from './pedals';
 
 /** Keys held down, and what the on-screen controls are doing. */
-const keys = new Set<string>(); const thumb = { steer: 0, pitch: 0, drift: false, boost: false, brake: false };
+const keys = new Set<string>(); const thumb = { steer: 0, pitch: 0, gas: false, drift: false, boost: false, brake: false }, pedals = new Pedals();
 const onPhone = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch');
 /** Are the on-screen controls in use? Always on a phone or tablet; on a laptop with a touch screen it follows whatever was used last, but never changes in the middle of a race. */
 export let touch = onPhone;
@@ -28,7 +29,7 @@ export const setAction = (f: typeof act) => { act = f; };
 /** Puts the thumb stick back to rest; filled in once the page is ready. */
 let restStick = () => {};
 /** Lets go of everything, for when the key or finger may be lifted without us hearing of it. */
-function release() { keys.clear(); thumb.drift = thumb.boost = thumb.brake = false; document.querySelectorAll('.tb.on').forEach(b => b.classList.remove('on')); restStick(); }
+function release() { keys.clear(); pedals.clear(); thumb.gas = thumb.drift = thumb.boost = thumb.brake = false; document.querySelectorAll('.tb.on').forEach(b => b.classList.remove('on')); restStick(); }
 
 const ACTS: Partial<Record<string, InputAction>> = { Escape: 'pause', KeyP: 'pause', KeyR: 'reset', KeyM: 'mute', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' };
 export function initInput() {
@@ -60,29 +61,38 @@ export function initInput() {
   });
   restStick = () => { id = -1; thumb.steer = thumb.pitch = 0; for (const p of ['--x', '--y', 'left', 'top', 'opacity']) ring.style.removeProperty(p); };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) stick.addEventListener(ev, e => { if (e.pointerId === id) restStick(); });
-  for (const k of ['drift', 'boost', 'brake'] as const) {
-    const b = document.getElementById('t-' + k)!; const set = (v: boolean) => (e: Event) => { e.preventDefault(); thumb[k] = v; b.classList.toggle('on', v); };
-    b.addEventListener('pointerdown', set(true)); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, set(false));
+  const pads = Object.fromEntries(PADS.map(k => [k, document.getElementById('t-' + k)!])) as Record<Pad, HTMLElement>, driving = () => !box.classList.contains('flying');
+  const show = () => { for (const k of PADS) { thumb[k] = pedals.has(k); pads[k].classList.toggle('on', thumb[k]); } };
+  const places = () => Object.fromEntries(PADS.map(k => { const r = pads[k].getBoundingClientRect(); return [k, { x: r.x, y: r.y, w: r.width, h: r.height, round: k === 'boost' || k === 'drift' }]; })) as Record<Pad, Place>;
+  for (const k of PADS) { // in the air each button is simply held; on wheels a thumb slides from one to the next
+    const b = pads[k], set = (v: boolean) => { thumb[k] = v; b.classList.toggle('on', v); };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); if (driving()) { b.setPointerCapture(e.pointerId); pedals.down(e.pointerId, k, e.timeStamp); show(); } else set(true); });
+    b.addEventListener('pointermove', e => { if (driving()) { pedals.move(e.pointerId, e.clientX, e.clientY, places()); show(); } });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'] as const) b.addEventListener(ev, e => { e.preventDefault(); if (!driving()) set(false); else if (ev !== 'pointerleave') { pedals.up(e.pointerId, e.timeStamp); show(); } });
   }
 }
 
 /** The gamepad in use: the one last touched, as some computers list others that are not really there. */
 let mine = -1;
-const busy = (g: Gamepad) => g.buttons.some(b => b.pressed) || Math.abs(g.axes[0] ?? 0) > .5 || Math.abs(g.axes[1] ?? 0) > .5;
+/** Triggers go down bit by bit, and not every browser calls a light press one. */
+const pushed = (b?: GamepadButton) => !!b && (b.pressed || b.value > .15);
+const busy = (g: Gamepad) => g.buttons.some(pushed) || Math.abs(g.axes[0] ?? 0) > .5 || Math.abs(g.axes[1] ?? 0) > .5;
 function gamepad() { const all = (navigator.getGamepads?.() ?? []).filter(g => g !== null && g.connected), g = all.find(x => x!.index === mine); if (g && busy(g)) return g; const other = all.find(x => busy(x!)); if (other) mine = other.index; return other ?? g; }
 /** Nothing near the middle, then smoothly up to all the way. */
 const ease = (v = 0) => Math.sign(v) * clamp((Math.abs(v) - .14) / .82, 0, 1);
 
 const k = (...c: string[]) => c.some(x => keys.has(x));
+/** Is this very key down? For a picture that shows two keys for the same thing. */
+export const pressed = (code: string) => keys.has(code);
 export function readControls(plane: boolean): Controls {
   const c = noControls();
   c.steer = (k('ArrowRight', 'KeyD') ? 1 : 0) - (k('ArrowLeft', 'KeyA') ? 1 : 0); c.pitch = (k('ArrowUp', 'KeyW') ? 1 : 0) - (k('ArrowDown', 'KeyS') ? 1 : 0);
-  c.drift = k('Space') || thumb.drift; c.boost = k('ShiftLeft', 'ShiftRight') || thumb.boost; c.brake = (plane ? k('KeyX') : k('ArrowDown', 'KeyS')) || thumb.brake;
+  c.drift = k('Space') || thumb.drift; c.boost = k('ShiftLeft', 'ShiftRight') || thumb.boost; c.brake = (plane ? k('KeyX') : k('ArrowDown', 'KeyS')) || thumb.brake; c.gas = !plane && (k('ArrowUp', 'KeyW') || thumb.gas);
   if (thumb.steer || thumb.pitch) { c.steer = thumb.steer; c.pitch = thumb.pitch; }
   const g = gamepad();
-  if (g) { // stick or cross to steer; bottom or left button boosts; right shoulder drifts; left shoulder or right button brakes
-    const b = (...i: number[]) => i.some(n => g.buttons[n]?.pressed), x = ease(g.axes[0]) || +b(15) - +b(14), y = ease(g.axes[1]) || +b(13) - +b(12);
-    if (x || y) { c.steer = x; c.pitch = -y; } c.boost ||= b(0, 2); c.drift ||= b(5, 7); c.brake ||= b(1, 4, 6);
+  if (g) { // stick or cross to steer; bottom or left button boosts; right shoulder drifts; left shoulder or right button brakes. On wheels the triggers are the pedals.
+    const b = (...i: number[]) => i.some(n => pushed(g.buttons[n])), x = ease(g.axes[0]) || +b(15) - +b(14), y = ease(g.axes[1]) || +b(13) - +b(12);
+    if (x || y) { c.steer = x; c.pitch = -y; } c.boost ||= b(0, 2); c.drift ||= plane ? b(5, 7) : b(5); c.brake ||= b(1, 4, 6); c.gas ||= !plane && b(7);
   }
   return c;
 }

@@ -2,6 +2,7 @@ import { Layout, cyl } from '../layout';
 import { Path, PathDef } from '../path';
 import { trackLayout } from '../track';
 import { Art, age, fill, grain, oval, random, serif, small } from '../art';
+import '../beside/dining';
 
 /** The table, and the tea trolley parked against its window end, a little lower. */
 export const TABLE = { x: 122, z: 79 }, TROLLEY = { x0: 134, x1: 194, z0: -4, z1: 66, y: -3 };

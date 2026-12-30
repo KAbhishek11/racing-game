@@ -5,6 +5,7 @@ import { VAN_ART } from './_van_art';
 import { FREEZER_ART } from './freezer_art';
 import { trackLayout } from '../track';
 import { CHEST, SUN, TOPS, VAN, WINDOWS } from './_van';
+import '../beside/freezer';
 
 type P3 = [number, number, number]; type P2 = [number, number];
 export const ART = { ...VAN_ART, ...FREEZER_ART };

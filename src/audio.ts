@@ -18,6 +18,7 @@ export interface Ride {
   /** What the wheels are on. */ surface?: Surface;
   /** 0..1, how hard the motor is working (accelerating or climbing). Estimated from speed changes when omitted. */ load?: number;
   /** 0..1, rubbing along a wall or lip. */ scrape?: number;
+  /** Cars and bikes, 0..1: how far the gas is down. The motor idles without it and comes up with it, also standing still. Left out, it is taken to be down. */ throttle?: number;
   /** Distance along the track, so clicks land on the moulded joints. */ s?: number;
   /** Planes, -1 climbing hard to 1 diving hard. */ dive?: number;
   /** Helicopters, -1 sinking fast to 1 climbing hard. Taken from `dive` when omitted. */ climb?: number;
@@ -219,12 +220,15 @@ export const play = {
   jump: () => hit(['jump1', 'jump2'], .7),
   /** Pass what the car came down on (card is the cereal-box ramp) and how hard, 0 to 1. A light one is only the tyres; the frame knocks and rattles in a heavy one. */
   land: (on: SurfaceKind = 'card', power = .7) => { const p = Math.min(1, Math.max(0, power)); touch(on, .3 + .6 * p); if (p > .15) { hit(HARD, .65 * p, .004, 1 - .16 * p); hit(SOFT, .45 * p, .075); } if (p > .45) hit(SOFT, .24 * p, .15, 1.12); },
-  fall: () => { hit(['fall'], .8); hit(['table'], .6, .72, .8); hit(['clatter'], .5, .73); hit(SOFT, .2, 1.02, 1.1); },
+  /** Off the edge of the table, and down after so many seconds: air, a small toy on the floor, and one last knock. */
+  fall: (sec = .72) => { const t = Math.min(.8, Math.max(.05, sec)); if (t > .25) hit(['fall'], .6 * Math.min(1, t / .6)); hit(['table'], .55, t, .8); hit(['clatter'], .42, t + .01); hit(SOFT, .2, t + .3, 1.1); },
+  /** Into something that stands on the table: a soft knock, and a deeper one if it was fast. */
+  bump: (power = .5) => { const p = Math.min(1, Math.max(0, power)); hit(p < .5 ? SOFT : HARD, .3 + .35 * p, 0, .95); hit(WOOD, .18 + .3 * p, .003, .9); if (p > .5) hit(['thump'], .35 * p, .004, 1.2); },
   /** Spring pad; wading into honey; crumbs under the wheels; caught by moving air. */
   spring: () => { hit(['spring1', 'spring2'], .85); hit(['jump1', 'jump2'], .35, .03, 1.2); }, stick: () => hit(['stick1', 'stick2'], .85), rattle: () => { hit(['crumbs1', 'crumbs2'], .8); hit(JOINT, .3, .05, .8); }, gust: () => hit(['gust1', 'gust2'], .8),
   /** Losing grip. Pass what was spilt if known: flour is dry, ice squeaks, anything else is wet. */
   slip: (on?: string) => { hit(on === 'flour' ? ['slip1'] : on === 'ice' ? ['chirp1', 'chirp2', 'chirp3'] : on ? ['slip2'] : ['slip1', 'slip2'], .8, 0, on === 'butter' ? .85 : 1); hit(['chirp1', 'chirp2', 'chirp3'], .15, .06, .8); },
-  /** The car is set back on the track by hand. */
+  /** A car is put back on the track, as if by hand. */
   back: () => { hit(CARD, .3, 0, 1.2); hit(SOFT, .5, .07); note(392, .35, .1, .12); note(587, .4, .2, .3); },
   lap: () => { hit(['bell'], .6, 0, 1, .001, { lp: 5000 }); note(784, .4, .1, .15); note(1047, .4, .19, .4); },
   win: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => { const t = i * .135 + Math.random() * .008, v = .85 + Math.random() * .15; note(f, .6 * v, t, i < 5 ? .3 : undefined); note(f * 2, .25 * v, t + .004, .25); }); note(1319, .35, .7); note(1568, .3, .72); chime(1047, .2, .7); hit(['bell'], .4, .82, 1, .001, { lp: 5000 }); },
@@ -321,7 +325,7 @@ const ROLL: Record<SurfaceKind, { loop: LoopName; vol: number; rate: number }> =
 };
 interface Engine {
   kind: EngineKind; out: GainNode; tone: BiquadFilterNode; bright: Knob; low: Layer; high: Layer; buzz: Layer; gears: Layer; rotor: Layer; prop: Layer; whir: Layer; rush: Layer; flutter: Layer; rustle: Layer; wind: Layer; skid: Layer; scrape: Layer; layers: Layer[];
-  roll?: Layer; on: Surface; since: number; v: number; t: number; load: number; /** Bikes: how fast the wheel and motor turn. */ revs: number; dist: number; joint: number; rough: number; sliding: boolean; chirp: number;
+  roll?: Layer; on: Surface; since: number; v: number; t: number; load: number; gas: number; /** Bikes: how fast the wheel and motor turn. */ revs: number; dist: number; joint: number; rough: number; sliding: boolean; chirp: number;
 }
 let engine: Engine | undefined;
 
@@ -330,17 +334,19 @@ export function startEngine(which: boolean | EngineKind) {
   stopEngine(); if (!ctx) return; const kind: EngineKind = which === true ? 'plane' : which === false ? 'car' : which, c = ctx, out = c.createGain(), tone = c.createBiquadFilter();
   out.gain.value = 0; out.gain.setTargetAtTime(1.8, c.currentTime, .15); out.connect(ride); suspend(false); tone.type = 'lowpass'; tone.Q.value = .4; tone.connect(out); const bright = knob(tone.frequency, 1500);
   const low = layer(c, 'motor_low', tone), high = layer(c, 'motor_high', tone), buzz = layer(c, 'buzz', tone), gears = layer(c, 'wheels_spin', tone), rotor = layer(c, 'rotor', tone), prop = layer(c, 'prop', tone), whir = layer(c, 'whir', tone), rush = layer(c, 'rush', tone), flutter = layer(c, 'flutter', out), rustle = layer(c, 'rustle', out), wind = layer(c, 'wind', out), skid = layer(c, 'skid', out), scrape = layer(c, 'scrape', out);
-  engine = { kind, out, tone, bright, low, high, buzz, gears, rotor, prop, whir, rush, flutter, rustle, wind, skid, scrape, layers: [low, high, buzz, gears, rotor, prop, whir, rush, flutter, rustle, wind, skid, scrape], on: 'none', since: 0, v: 0, t: c.currentTime, load: 0, revs: .36, dist: 0, joint: NaN, rough: 5, sliding: false, chirp: 0 };
+  engine = { kind, out, tone, bright, low, high, buzz, gears, rotor, prop, whir, rush, flutter, rustle, wind, skid, scrape, layers: [low, high, buzz, gears, rotor, prop, whir, rush, flutter, rustle, wind, skid, scrape], on: 'none', since: 0, v: 0, t: c.currentTime, load: 0, gas: 0, revs: .36, dist: 0, joint: NaN, rough: 5, sliding: false, chirp: 0 };
 }
 export function engineTick(v: number, top: number, boosting: boolean, skid: number, air: boolean, ride: Ride = {}) {
   if (!ctx || !engine) return; const e = engine, t = ctx.currentTime, dt = Math.min(.1, Math.max(.001, t - e.t)), sp = Math.abs(v), k = Math.min(1.35, sp / top), car = e.kind === 'car' || e.kind === 'bike';
   e.load += ((ride.load ?? Math.min(1, Math.max(0, (sp - e.v) / dt / 22))) - e.load) * Math.min(1, dt * 7); e.v = sp; e.t = t;
+  // Gas: `rest` is what it does while the wheels hardly turn, `coast` how far the motor has eased off at speed.
+  e.gas += ((ride.throttle ?? 1) - e.gas) * (1 - Math.exp(-dt * 13)); const rest = ride.throttle === undefined ? 0 : e.gas * Math.max(0, 1 - k * 4), coast = ride.throttle === undefined || boosting ? 0 : 1 - e.gas;
   const go = Math.min(1, k * 8), push = 1 + e.load * .5 + (boosting ? .35 : 0), dive = Math.max(-1, Math.min(1, ride.dive ?? 0)), turning = Math.min(1, Math.max(skid, Math.abs(ride.turn ?? 0)));
   if (e.kind === 'bike') {
     // A battery toy with a card clipped in its spokes. One gear: the flicks and the tiny motor keep time with the wheel, from a slow tick to a purr, and stop when it stops. With the back wheel off the ground or sliding, or the front one up, it spins faster.
-    const up = Math.min(1, Math.max(0, ride.wheelie ?? 0)), want = Math.min(1.3, (.36 + .66 * k + e.load * .04 + Math.min(1, skid) * .07 + (boosting ? .08 : 0)) * (air ? 1.22 : 1 + .14 * up));
+    const up = Math.min(1, Math.max(0, ride.wheelie ?? 0)), want = Math.min(1.3, (.36 + .66 * k + e.load * .04 + rest * .1 + Math.min(1, skid) * .07 + (boosting ? .08 : 0)) * (air ? 1.22 - .24 * coast : 1 + .14 * up));
     e.revs += (want - e.revs) * Math.min(1, dt * (air ? 9 : 14)); const n = e.revs * (1 + .009 * Math.sin(t * 1.9) + .006 * Math.sin(t * 4.3)); // no small motor runs quite evenly
-    drive(e.buzz, (.3 + .14 * k) * go * Math.min(1.45, push + .15 * up), n, t, .04); drive(e.high, .03 + .07 * go * n * push, .55 + .42 * n, t); drive(e.gears, (.03 + .13 * k) * go * (air ? 1.4 : 1), .7 + .5 * k, t);
+    drive(e.buzz, (.3 + .14 * k) * go * Math.min(1.45, push + .15 * up) * (1 - .3 * coast), n, t, .04); drive(e.high, .03 + .05 * rest + .07 * go * n * push * (1 - .6 * coast), .55 + .42 * n + .14 * rest - .06 * coast * go, t); drive(e.gears, (.03 + .13 * k) * go * (air ? 1.4 : 1), .7 + .5 * k, t);
     turn(e.bright, 1500 + n * 2100 + e.load * 700 + up * 500 + (boosting ? 900 : 0), .05, t); drive(e.wind, .2 * k * k + (boosting ? .12 : 0), .75 + .75 * k, t, .1);
   } else if (e.kind === 'copter') {
     // A toy: light blades that flutter, never thump, 17 to 26 times a second. Working harder they flutter faster and the little motor in the same recording sings higher; sinking or hovering, both ease off. A breath of air with speed.
@@ -349,9 +355,9 @@ export function engineTick(v: number, top: number, boosting: boolean, skid: numb
     drive(e.rush, .12 * k * k + turning * .04 * k + (boosting ? .06 : 0), .8 + .3 * k, t, .14); turn(e.bright, 1900 + 700 * Math.min(1, k) + 700 * work + (boosting ? 400 : 0), .12, t);
   } else if (car) {
     // Two motors take over from each other with speed, with the gears of a real RC car on top. Wheels spinning free in the air let it race.
-    const m = Math.min(1, Math.max(0, (k - .25) / .6)), free = (boosting ? 1.12 : 1) * (air ? 1.18 : 1) * (1 - e.load * .05);
-    drive(e.low, (.09 + .23 * go) * Math.cos(m * 1.35) * push, (.42 + .62 * k) * free, t); drive(e.high, .27 * go * Math.sin(m * Math.PI / 2) * push, (.42 + .4 * k) * free, t); drive(e.gears, (.06 + .2 * k) * go * push, (.5 + .5 * k) * free, t);
-    turn(e.bright, 1300 + k * 2400 + e.load * 500 + (boosting ? 1200 : 0), .08, t);
+    const m = Math.min(1, Math.max(0, (k - .25) / .6)), free = (boosting ? 1.12 : 1) * (air ? 1.18 - .2 * coast : 1) * (1 - e.load * .05) * (1 - .07 * coast * go), ease = 1 - .42 * coast * go;
+    drive(e.low, (.09 + .1 * rest + .23 * go * ease) * Math.cos(m * 1.35) * push, (.42 + .62 * k + .2 * rest) * free, t); drive(e.high, .27 * go * Math.sin(m * Math.PI / 2) * push * ease, (.42 + .4 * k) * free, t); drive(e.gears, (.06 + .2 * k) * go * push, (.5 + .5 * k) * free, t);
+    turn(e.bright, 1300 + k * 2400 + e.load * 500 + rest * 500 + (boosting ? 1200 : 0), .08, t);
     drive(e.wind, .2 * k * k + (boosting ? .12 : 0), .75 + .75 * k, t, .1);
   } else if (e.kind === 'plane') {
     // One smooth hum, with a small motor tuned to it and always at the same speed so the two never beat, and air that grows with speed.

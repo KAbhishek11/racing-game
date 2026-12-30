@@ -1,6 +1,6 @@
 import { Path } from '../path';
 
-export interface Corner { from: number; to: number; dir: -1 | 1 | 0; /** 1 is a hairpin, 6 barely a bend. */ grade: number; angle: number; label: string }
+export interface Corner { from: number; to: number; dir: -1 | 1 | 0; /** 1 is a hairpin, 6 barely a bend. */ grade: number; angle: number; label: string; /** How sharp it is at its sharpest: one over the radius. */ k?: number }
 /** Reads the bends, loops and jumps out of a course, so they can be called before they arrive. */
 export function corners(path: Path): Corner[] {
   const n = path.n, out: Corner[] = [], min = path.halfWidth > 5.2 ? .02 : .017; let i0 = 0; while (i0 < n && Math.abs(path.k[i0]) > min) i0++;
@@ -11,7 +11,7 @@ export function corners(path: Path): Corner[] {
     while (e < n && quiet < 5) { const q = kind((i0 + e) % n); if (q === k) { quiet = 0; last = e; const c = path.k[(i0 + e) % n]; sum += c * path.ds; peak = Math.max(peak, Math.abs(c)); } else if (q) break; else quiet++; e++; }
     const from = (i0 + j) % n * path.ds, to = from + (last - j) * path.ds, turn = Math.abs(sum), radius = 1 / Math.max(peak, 1e-3); j = Math.max(last + 1, j + 1);
     if (k === 'loop') out.push({ from, to, dir: 0, grade: 0, angle: 0, label: 'Loop' }); else if (k === 'gap') out.push({ from, to, dir: 0, grade: 0, angle: 0, label: 'Jump' });
-    else if (turn > .45) { const grade = radius < 10 && turn > 2 ? 1 : radius < 16 && turn > 1.8 ? 2 : radius < 20 ? 3 : radius < 28 ? 4 : radius < 40 ? 5 : 6; out.push({ from, to, dir: k === 'r' ? 1 : -1, grade, angle: Math.min(180, turn * 57.3), label: grade < 2 ? 'Hairpin' : '' }); }
+    else if (turn > .45) { const grade = radius < 10 && turn > 2 ? 1 : radius < 16 && turn > 1.8 ? 2 : radius < 20 ? 3 : radius < 28 ? 4 : radius < 40 ? 5 : 6; out.push({ from, to, dir: k === 'r' ? 1 : -1, grade, angle: Math.min(180, turn * 57.3), label: grade < 2 ? 'Hairpin' : '', k: peak }); }
   }
   return out.sort((a, b) => a.from - b.from);
 }

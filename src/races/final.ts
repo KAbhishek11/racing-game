@@ -5,6 +5,7 @@ import { At, Path, PathDef } from '../path';
 import { Collider, World } from '../racers';
 import { ramp } from '../ramp';
 import { trackLayout } from '../track';
+import '../beside/final';
 
 /** Half-size furniture on a floor at 0, so that planes can use the whole room. The table top is at T. */
 export const T = 40, TABLE = { x: 152, z: 50 };

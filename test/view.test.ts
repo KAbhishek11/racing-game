@@ -1,8 +1,62 @@
+describe('what a driver sees of where the car is going', () => {
+  const [, table] = roads[0], yaw = (v: Vector3) => Math.atan2(-v.x, -v.z), Y = V(0, 1, 0);
+  /** A car moved by hand along a made-up line, so that this tests the view and nothing else: `at` says where it is, which way its nose points and how fast it goes, for every moment. */
+  function film(at: (t: number) => { x: number; z: number; y?: number; nose: number; v: number; lost?: number; skid?: number }, secs: number, dt = DT, size: readonly [number, number] = SCREENS.desk, cutAt = Infinity) {
+    const p = makePlayer(starters('car')[0], table) as PlayerCar, c = new PerspectiveCamera(60, size[0] / size[1], .3, 2400), cam = chaseState(), shots: { t: number; nose: number; view: number; pos: Vector3; x: number; y: number; z: number; pitch: number }[] = [], s = V(); cam.cut = true; p.progress = 40; p.lateral = 0; p.offRoad = true; let cut = false;
+    for (let i = 0, n = Math.round(secs / dt); i <= n; i++) {
+      const t = i * dt, a = at(t); p.pos.set(a.x, a.y ?? 60, a.z); p.quat.setFromAxisAngle(Y, a.nose); p.v = a.v; p.lost = a.lost ?? 0; p.h = a.nose; if (!cut && t >= cutAt) cut = cam.cut = true;
+      chase(c, cam, p, table, { dt, now: t, intro: 0, shake: 0, time: t }); c.updateMatrixWorld(); s.copy(p.pos).project(c); const d = c.getWorldDirection(V()); shots.push({ t, nose: a.nose, view: yaw(d), pos: c.position.clone(), x: s.x, y: s.y, z: s.z, pitch: Math.asin(d.y) });
+    }
+    return shots;
+  }
+  /** Round and round at this many radians a second. */
+  const circle = (rate: number, v: number) => (t: number) => ({ x: -Math.cos(rate * t) * v / rate, z: -Math.sin(rate * t) * v / rate, nose: rate * t, v });
+  const off = (f: { nose: number; view: number }) => Math.abs(wrap(f.nose - f.view));
+
+  it('stands perfectly still when the car does', () => { const f = film(() => ({ x: 0, z: 0, nose: 1, v: 0 }), 3); for (const s of f) { expect(s.pos.distanceTo(f[0].pos)).toBeLessThan(1e-6); expect(off(s)).toBeLessThan(1e-3); } });
+  it('comes round with the nose, close behind it and with the car always on the picture, all the way round', () => {
+    for (const size of Object.values(SCREENS)) for (const rate of [.8, -1.6, 2.6, 4]) { const f = film(circle(rate, 14), 6, DT, size); for (const s of f) { expect(off(s), `turning ${rate}`).toBeLessThan(.11 + Math.min(.47, Math.abs(rate) * .19)); expect(Math.abs(s.x)).toBeLessThan(.5); expect(Math.abs(s.y)).toBeLessThan(.8); expect(s.z).toBeLessThan(1); } }
+  });
+  it('does not swing about when left and right are tapped', () => {
+    const wag = (t: number) => .09 * Math.sin(t * 2 * Math.PI / .36), f = film(t => ({ x: 0, z: -30 * t, nose: wag(t), v: 30 }), 3).filter(s => s.t > .5); expect(Math.max(...f.map(s => Math.abs(s.view))), 'a wagging nose hardly moves the view').toBeLessThan(.09 * .5);
+    const g = film(t => ({ x: t < .5 ? 0 : -20 * Math.sin(.35) * (t - .5), z: t < .5 ? -20 * t : -10 - 20 * Math.cos(.35) * (t - .5), nose: t < .5 ? 0 : .35, v: 20 }), 2.5); expect(Math.max(...g.map(s => s.view)), 'and it never goes past a new direction').toBeLessThan(.352); expect(off(g.at(-1)!)).toBeLessThan(.03); expect(off(g.find(s => s.t > .85)!), 'which it soon has').toBeLessThan(.12);
+  });
+  it('looks over the nose in reverse and never flips about', () => { const f = film(t => ({ x: 0, z: t < 1 ? -8 * t : -8 + 9 * (t - 1), nose: 0, v: t < 1 ? 8 : -9 }), 4); for (const s of f) expect(off(s)).toBeLessThan(.02); });
+  it('turns some of the way to where a sliding car is really going', () => {
+    const f = film(t => ({ x: -30 * Math.sin(.4) * t, z: -30 * Math.cos(.4) * t, nose: 0, v: 30 }), 2).at(-1)!; expect(f.view).toBeGreaterThan(.08); expect(f.view).toBeLessThan(.25);
+  });
+  it('stays above and watches a car fall, and is behind it at once when it is put back', () => {
+    const edge = 1, back = 2.1, f = film(t => t < edge ? { x: 0, z: -26 * t, nose: 0, v: 26 } : t < back ? { x: 0, z: -26 * t, y: 60 - 16 * (t - edge) ** 2, nose: 0, v: 26, lost: t - edge + .001 } : { x: 50, z: 40, nose: 2, v: 0 }, 3, DT, SCREENS.desk, back), at = (t: number) => f.find(s => s.t >= t - 1e-6)!, fall = f.filter(s => s.t > edge && s.t < back - .01);
+    for (const s of fall) { expect(s.pos.y, 'never dives after it').toBeGreaterThanOrEqual(at(edge).pos.y - .01); expect(s.pos.y).toBeLessThan(at(edge).pos.y + 4); expect(Math.abs(s.x)).toBeLessThan(.6); expect(Math.abs(s.y), 'and keeps it in the picture').toBeLessThan(.95); expect(s.z).toBeLessThan(1); expect(s.pos.z, 'without going far out over the edge').toBeGreaterThan(-26 * edge - 6); }
+    let jerk = 0; for (let i = 2; i < f.length; i++) if (f[i].t < back - .01) jerk = Math.max(jerk, f[i].pos.clone().sub(f[i - 1].pos).distanceTo(f[i - 1].pos.clone().sub(f[i - 2].pos))); expect(jerk, 'lets go of it softly').toBeLessThan(.12);
+    const put = f.filter(s => s.t >= back - 1e-6); for (const s of put) { expect(s.pos.distanceTo(put[0].pos), 'one clean cut').toBeLessThan(1e-3); expect(off(s)).toBeLessThan(1e-3); }
+  });
+  it('shows the same at 30, 60 and 144 pictures a second', () => {
+    const way = (t: number) => { const r = 1.1 * Math.sin(t * 1.7); return { x: -8 * Math.sin(t), z: -22 * t, nose: r, v: 24, skid: 0 }; }, films = [30, 60, 144].map(n => film(way, 3, 1 / n)); for (const t of [1, 1.5, 2, 2.5, 3]) { const [a, b, c] = films.map(f => f.find(s => s.t >= t - 1e-6)!); for (const o of [a, c]) { expect(o.pos.distanceTo(b.pos), `after ${t} s`).toBeLessThan(.25); expect(Math.abs(wrap(o.view - b.view))).toBeLessThan(.04); } }
+  });
+  it.each(roads)('stays over the table, out of the road and out of what stands about, for one who drives anywhere: %s', (id, w) => {
+    const p = makePlayer(starters(w.kind)[0], w) as PlayerCar, c = new PerspectiveCamera(60, 16 / 9, .3, 2400), cam = chaseState(), s = V(), map = besideOf(w.path), solid = [...besideSolids(w)].flatMap(b => b.t === 'box' ? [b] : []); cam.cut = true; let t = 0, out = 0, off = 0, sunk = 0, inside = 0, jolt = 0, cuts = 0, all = 0, stuck = 0, seed = 7; const last = V(NaN), was = V(), rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, k = noControls(); let next = 0; p.onEvent = e => { if (e === 'respawn') { cam.cut = true; cuts++; last.x = NaN; } };
+    while (t < 100 || off <= 200 && t < 500) { // barriers hold, so on some roads it takes a while to get off
+      if (t > next) { next = t + .3 + rnd() * .9; k.gas = rnd() < .8; k.brake = !k.gas && rnd() < .8; k.steer = rnd() < .3 ? 0 : rnd() * 2 - 1; k.boost = rnd() < .2; k.drift = rnd() < .15; }
+      t += DT; all++; p.update(DT, t, k); chase(c, cam, p, w, { dt: DT, now: t, intro: 0, shake: 0, time: t }); c.updateMatrixWorld(); const at = c.position; if (!p.lost) { s.copy(p.pos).project(c); if (Math.abs(s.x) > .75 || Math.abs(s.y) > .9 || s.z > 1) out++; }
+      if (last.x === last.x) { const d = at.clone().sub(last); if (was.x === was.x) jolt = Math.max(jolt, d.distanceTo(was)); was.copy(d); } else was.x = NaN; last.copy(at);
+      const within = !p.lost && solid.some(b => at.x > b.min.x && at.x < b.max.x && at.y > b.min.y && at.y < b.max.y && at.z > b.min.z && at.z < b.max.z); if (within) stuck++;
+      if (!p.offRoad) continue; off++; const h = map.at(at.x, at.z, p.pos.y + 2); if (Number.isFinite(h) && at.y < h + .5) sunk++; if (within) inside++;
+    }
+    if (process.env.VIEW) console.log(id, { all, off, out, sunk, inside, stuck, cuts, jolt: jolt.toFixed(2) }); expect(off, 'it did leave the road').toBeGreaterThan(200); expect(out / all).toBeLessThan(.005); expect(stuck / all, 'in something, on the road or beside it').toBeLessThan(.01); expect(sunk / off, 'in the table').toBeLessThan(.01); expect(inside / off, 'in something').toBeLessThan(.06);
+  }, 60000);
+  it.each(roads)('keeps the car on the picture through a whole lap, and mostly looks where it points: %s', (_, w) => {
+    const p = makePlayer(starters(w.kind)[0], w) as PlayerCar, c = new PerspectiveCamera(60, 16 / 9, .3, 2400), cam = chaseState(), s = V(); cam.cut = true; p.onEvent = e => { if (e === 'respawn') cam.cut = true; }; let t = 0, out = 0, far = 0, n = 0;
+    while (p.progress < w.path.length && t < 90) { t += DT; p.update(DT, t, drive(p)); chase(c, cam, p, w, { dt: DT, now: t, intro: 0, shake: 0, time: t }); c.updateMatrixWorld(); if (p.lost) continue; n++; s.copy(p.pos).project(c); if (Math.abs(s.x) > .6 || Math.abs(s.y) > .85 || s.z > 1) out++; if (cam.fwd.dot(V(0, 0, -1).applyQuaternion(p.quat)) < .85) { far++; if (process.env.VIEW) console.log(Math.round(w.path.wrap(p.progress)), 'loop', w.path.loop[w.path.index(p.progress)], 'v', p.v.toFixed(0), 'leap', cam.leap.toFixed(2), 'drift', p.drifting.toFixed(2)); } }
+    expect(out).toBe(0); expect(far / n).toBeLessThan(.03);
+  }, 60000);
+});
 /** What the player sees while flying: the next hoop nearly always, a calm picture, and marks that tell the truth. `VIEW=1` prints the shares for every race. What is still missing is mostly hoops behind furniture or round a corner: raise the floors when hoops move. */
 import { describe, expect, it } from 'vitest';
 import { type InstancedMesh, Euler, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { passes } from '../src/airway';
 import { drive } from '../src/bot';
+import { besideOf, besideSolids } from '../src/beside';
 import { chase, chaseState } from '../src/camera';
 import { Rings } from '../src/fx';
 import { V } from '../src/path';

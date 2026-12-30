@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { spec } from './specs';
-import { Feet, Ground, feet, lowest } from './ground';
+import { Feet, type Floor, feet, lowest } from './ground';
 import { berth } from './berth';
 import { type Bands, Rotor, forget } from './rotors';
 import { type Look, type Slot, item } from './custom/catalog';
@@ -204,7 +204,7 @@ export class Model {
    * Stands a car on the ground with all its wheels. First put `root` on the road's line at `s`, at its height in a jump; this then moves and tips it a little.
    * `lean`: how far it is already rolled on purpose, which stays. `loose`: off the road or in the air, where it is only kept from sinking in. `dt`: time for its springs to follow, or 0 for at once. `rear`: nose up in a wheelie, on the back wheel.
    */
-  stand(g: Ground, s: number, lean = 0, loose = false, dt = 0, rear = 0) {
+  stand(g: Floor, s: number, lean = 0, loose = false, dt = 0, rear = 0) {
     const { wheels, belly, low, most = 0 } = this.feet, { position: at, quaternion: q } = this.root, h = this.h; if (!wheels.length) return;
     // A bike goes over as far as it can without scraping, and rolls on the round of its tyres.
     let skew = 0, cos = 1; if (low) { const top = Math.max(.05, most), x = Math.abs(lean) / top, to = Math.sign(lean) * top * (x < .75 ? x : .75 + .25 * (1 - Math.exp((.75 - x) / .25))); q.multiply(tip.setFromEuler(tilt.set(0, 0, lean - to))); lean = to; skew = Math.tan(to); cos = Math.cos(to); }

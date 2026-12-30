@@ -3,6 +3,7 @@ import { Layout, box, cyl } from '../layout';
 import { Path, PathDef } from '../path';
 import type { Collider } from '../racers';
 import { trackLayout } from '../track';
+import '../beside/kitchen';
 
 /** Tops: the stone worktops are the zero level, the butcher's block island is lower, the floor is far below. */
 export const ISLAND = { x0: -114, x1: 62, z0: -30, z1: 68, y: -15 }, FLOOR = -92;
