@@ -4,6 +4,7 @@ import { Path, PathDef } from '../path';
 import { Collider, Mover } from '../racers';
 import { ramp } from '../ramp';
 import { trackLayout } from '../track';
+import '../beside/pool';
 
 /** Playing surface half size, top of the rail, and how far the rail reaches past the felt (cushion, then hardwood). */
 export const FELT = { x: 125, z: 65 }, RAIL = { y: 4.6, cushion: 5, out: 23 };

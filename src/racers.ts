@@ -3,8 +3,8 @@ import { Path, SurfaceKind, V } from './path';
 import { GRAVITY } from './physics';
 import { Kind, Spec, Tuning, tuning } from './specs';
 
-export interface Controls { steer: number; pitch: number; brake: boolean; drift: boolean; boost: boolean }
-export const noControls = (): Controls => ({ steer: 0, pitch: 0, brake: false, drift: false, boost: false });
+export interface Controls { steer: number; pitch: number; /** Cars and bikes only: without it they do not drive. */ gas: boolean; brake: boolean; drift: boolean; boost: boolean }
+export const noControls = (): Controls => ({ steer: 0, pitch: 0, gas: false, brake: false, drift: false, boost: false });
 
 /** Solid things. Boxes are axis aligned; cylinders are vertical. */
 export type Collider =
@@ -49,7 +49,8 @@ export interface World {
   bounds: { x: number; y: number; z: number; round?: boolean };
 }
 export type RaceEvent = 'boost' | 'pad' | 'hit' | 'drift' | 'gate' | 'miss' | 'respawn' | 'jump' | 'land' | 'off' | 'back' | 'lap'
-  /** Threw off a spring pad; lost grip on a spill; stuck in one; rattled over crumbs; caught by moving air. */ | 'hop' | 'slip' | 'stick' | 'rattle' | 'gust';
+  /** Threw off a spring pad; lost grip on a spill; stuck in one; rattled over crumbs; caught by moving air. */ | 'hop' | 'slip' | 'stick' | 'rattle' | 'gust'
+  /** Cars and bikes: went over the lip or rail beside the road; fell off the edge of the table; ran into something standing beside the road. */ | 'over' | 'fall' | 'bump';
 
 const basis = new THREE.Matrix4(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler();
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { besideOf } from './beside';
 import { Frame, Path, newFrame } from './path';
 
 const V = () => new THREE.Vector3();
@@ -81,6 +82,16 @@ export class Ground {
   }
 }
 
+/** What `Model.stand` and `drape` want to know of the ground. */
+export type Floor = Pick<Ground, 'gap' | 'below'>;
+const tables = new WeakMap<Path, Floor>();
+/** The same for a car that has left the road: the table, what lies on it, and the edge of the road. */
+export function tableOf(w: { path: Path }): Floor {
+  let t = tables.get(w.path); if (t) return t; const map = besideOf(w.path), near: number[] = []; let x = NaN, z = NaN;
+  const below = (p: THREE.Vector3, _s: number) => { if (!(Math.abs(p.x - x) < 2 && Math.abs(p.z - z) < 2)) map.look(x = p.x, z = p.z, near); const h = map.spot(p.x, p.z, p.y, near); return Number.isFinite(h) ? h : NaN; };
+  tables.set(w.path, t = { below, gap: (p, s, up) => { const h = below(p, s) - p.y; return Math.abs(h) < 1.1 ? h / Math.max(.5, up.y) : NaN; } }); return t;
+}
+
 const P = V(), UPW = V(), SPAN = 5;
 /** A soft shadow for under a car, that can lie on uneven ground. */
 export const shadowSheet = (w: number, l: number) => { const g = new THREE.PlaneGeometry(w, l, 4, 6).rotateX(-Math.PI / 2); return g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4).fill(1), 4)); };
@@ -93,7 +104,7 @@ const lies: number[] = [];
  * Lays such a sheet on the ground under where it is. `s`: about where that is along the road. `high`: how far the vehicle is over the sheet, which it then has to lie level for.
  * Over a jump there is no road: the shadow falls on whatever is really down there, softer the further down, and ends at the edge of the road instead of bending over it. For the softness the material needs `vertexColors`.
  */
-export function drape(sheet: THREE.Mesh, g: Ground, s: number, high = 0) {
+export function drape(sheet: THREE.Mesh, g: Floor, s: number, high = 0) {
   const a = sheet.geometry.attributes.position, c = sheet.geometry.attributes.color, { x: sx, z: sz } = sheet.scale; UPW.set(0, 1, 0).applyQuaternion(sheet.quaternion); let near = Infinity, mid = NaN;
   for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i); P.set(x * sx, 0, z * sz).applyQuaternion(sheet.quaternion).add(sheet.position); let h = g.gap(P, s, UPW); if (h !== h) h = (g.below(P, s) - P.y) / Math.max(.5, UPW.y); lies[i] = h; if (h === h && x * x + z * z < near) { near = x * x + z * z; mid = h; } }
   for (let i = 0; i < a.count; i++) { const h = lies[i], on = h === h && Math.abs(h - mid) < 1; a.setY(i, (on ? h : mid === mid ? mid : 0) + .03); c?.setW(i, on ? shadowAt(high - h)[0] : 0); }

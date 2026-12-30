@@ -6,6 +6,7 @@ import { ramp } from '../ramp';
 import { trackLayout } from '../track';
 import { VAN_ART } from './_van_art';
 import { DASH, SEATS, TOPS, VAN, WINDOWS } from './_van';
+import '../beside/cab';
 
 type P3 = [number, number, number];
 /** Heights: the dashboard, the carton of cones on the passenger seat, the lid of the cool box between the seats; the counters are at 0. */

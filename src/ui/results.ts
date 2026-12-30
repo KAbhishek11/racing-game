@@ -17,6 +17,7 @@ export interface Result {
   /** Stars: caught on the track, won for the place, held before and now, and the vehicle to save up for next. */ pay: { track: number; place: number; before: number; total: number; goal?: Spec };
   /** Best time before this run, if any, and whether this one beat it. */ best?: number; isRecord: boolean;
   /** Rooms and places this result has just opened. */ opened: number[]; houses: number[];
+  /** Never got home: everybody else had finished and the player stood still. `time` is then only a guess. */ out?: boolean;
   /** Every room of this place has now been won for the first time. */ houseDone: boolean;
 }
 type What = 'again' | 'change' | 'map';
@@ -43,7 +44,7 @@ function news(r: Result): News {
   if (houseCups(h).gold === houseCups(h).of && r.cup > r.before) return { icon: 'trophy', head: done, text: `Every cup ${one === 'room' ? 'in this house' : 'here'} is gold now.` };
   if (r.houseDone) return { icon: 'trophy', head: RACES.every((_, i) => won(i)) ? 'You have won every race there is' : h < VAN && RACES.every((r, i) => r.house >= VAN || won(i)) ? 'You won every room in every house' : all, text: purpose(h) };
   if (ready(r) && r.pay.before < r.pay.goal!.price) return { icon: 'star', head: `You can unlock ${r.pay.goal!.name}`, text: `It costs ${r.pay.goal!.price} stars, and you have ${r.pay.total}.`, buy: true };
-  if (lost && !own) return { icon: 'trophy', head: away(r) < 1.5 ? 'So close' : 'Good run', text: `Finish in the top 3 to win a cup. You were ${Math.max(.1, away(r)).toFixed(1)} s away.` };
+  if (lost && !own) return { icon: 'trophy', head: r.out ? 'Drive it to the end' : away(r) < 1.5 ? 'So close' : 'Good run', text: `Finish in the top 3 to win a cup.${r.out ? '' : ` You were ${Math.max(.1, away(r)).toFixed(1)} s away.`}` };
   if (!r.before && r.cup) { // a cup that does not open anything on its own yet
     const shut = racesIn(h).find(i => leadsTo(i).includes(r.race) && !raceOpen(i)), also = shut === undefined ? [] : raceNeeds(shut).map(n => RACES[n.race].title);
     if (shut !== undefined && also.length) return { icon: 'lock', head: 'One more cup to go', text: `Win a cup in ${and(also)} too, and ${RACES[shut].title} opens.` };
@@ -63,16 +64,16 @@ export function results(r: Result, h: { again: () => void; change: (see?: Spec) 
   const n = news(r), fresh = n.open || n.buy, lost = !r.cup, first = r.board[0].time, { track, place, before, total } = r.pay, got = track + place, buy = ready(r);
   const main: What = n.buy ? 'change' : lost ? 'again' : 'map', others = (['again', 'change', 'map'] as What[]).filter(w => w !== main), LABEL: Record<What, string> = { again: lost ? 'Try again' : 'Race again', change: buy ? `Unlock ${r.pay.goal!.name}` : 'Garage', map: n.secret ? 'Go and look' : n.open ? 'See what opened' : 'Map' }, PIC: Record<What, Icon> = { again: 'restart', change: 'unlock', map: n.secret ? 'next' : n.open ? 'unlock' : 'map' };
   const btn = (w: What) => `<button class="btn${w === main ? '' : ' alt'}" data-do="${w}"${w === main ? ' data-first' : ''}${w === 'map' ? ' data-back' : ''}>${w === main ? icon(PIC[w]) : ''}${LABEL[w]}</button>`;
-  const gain = r.best !== undefined ? r.best - r.time : 0, beaten = r.isRecord && r.best !== undefined, note = r.isRecord ? r.best === undefined ? 'Your first time here' : `New best, ${Math.max(.01, gain).toFixed(2)} s faster` : `Best ${clock(r.best ?? r.time)}`;
+  const gain = r.best !== undefined ? r.best - r.time : 0, beaten = r.isRecord && r.best !== undefined, note = r.out ? r.best === undefined ? '' : `Best ${clock(r.best)}` : r.isRecord ? r.best === undefined ? 'Your first time here' : `New best, ${Math.max(.01, gain).toFixed(2)} s faster` : `Best ${clock(r.best ?? r.time)}`;
   const from = got ? `${track ? `<span><b>+${track}</b> star${track > 1 ? 's' : ''} caught${place ? '' : ', yours to keep'}</span>` : ''}${place ? `<span><b>+${place}</b> for ${th(r.place)} place</span>` : ''}` : '<span>No stars this time. Catch them on the way.</span>';
   const e = overlay(`results${lost ? ' quiet' : ''}`, `
     <div class="r-top"><h1 class="r-place" aria-label="${th(r.place)} place">${r.place}<small>${ordinal(r.place).toLowerCase()}</small></h1>
       <div><div class="r-cup"${lost ? '' : ' data-won'}>${cupIcon(r.cup)}<b>${lost ? 'No cup' : cupName(r.cup)}</b></div>
-      <p class="r-time"><b>${clock(r.time)}</b><span${beaten ? ' class="r-best"' : ''}>${note}</span></p></div></div>
+      <p class="r-time"><b>${r.out ? 'Not finished' : clock(r.time)}</b><span${beaten ? ' class="r-best"' : ''}>${note}</span></p></div></div>
     <div class="r-pay"><p class="r-got">${from}</p><p class="r-have">${purseChip(total)}<span>${saving(r)}</span></p></div>
     <div class="r-news${fresh ? ' glass' : ''}" role="status"><span class="r-sign">${n.open && !n.secret ? icon('lock') : ''}${icon(n.icon)}</span><div><h2>${n.head}</h2><p>${n.text}</p></div></div>
     <div class="r-acts">${btn(main)}${others.map(btn).join('')}</div>
-    <ol class="r-board glass">${r.board.map((b, i) => `<li class="${b.me ? 'me' : ''}" style="--v:${b.color};--i:${i}"><b>${i + 1}</b><i></i><span>${b.name}</span><span>${i ? `+${(b.time - first).toFixed(2)}` : clock(b.time)}</span></li>`).join('')}</ol>`);
+    <ol class="r-board glass">${r.board.map((b, i) => `<li class="${b.me ? 'me' : ''}" style="--v:${b.color};--i:${i}"><b>${i + 1}</b><i></i><span>${b.name}</span><span>${b.me && r.out ? 'Not finished' : i ? `+${(b.time - first).toFixed(2)}` : clock(b.time)}</span></li>`).join('')}</ol>`);
 
   // The show: a class for each beat, so skipping it is only a matter of setting them all at once. The place lands, the cup is set down and the player's row clicks into the board, then the stars are counted, then what it all means. The buttons are there throughout.
   const chip = e.querySelector<HTMLElement>('.purse')!, sum = chip.querySelector('b')!, timers: number[] = [], born = performance.now(), HOP = 260, ticks = Math.min(12, got); let on = true;

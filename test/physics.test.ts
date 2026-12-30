@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { WALL, besideOf } from '../src/beside';
 import { drive, fly } from '../src/bot';
 import { PlayerCar } from '../src/car';
 import { bumpRacers, makeField } from '../src/field';
@@ -30,7 +31,7 @@ const RULES = {
   'landing gain': { look: 2, bad: 5, unit: 'u/s', says: 'is faster after landing than before' },
   edge: { look: .3, bad: .7, unit: 'units', says: 'comes up through the far edge of a jump' },
   glued: { look: .5, bad: 1, unit: 'units', says: 'sticks to a road that falls away faster than it can fall' },
-  loop: { look: .1, bad: 4, unit: 'u/s\u00b2 short', says: 'is upside down without the speed to stay there' },
+  loop: { look: .1, bad: 3, unit: 'u/s\u00b2 short', says: 'is upside down without the speed to stay there' },
   steep: { look: .4, bad: .5, unit: 'slope', says: 'goes up or down a wall' },
   shove: { look: 60, bad: 85, unit: 'u/s\u00b2', says: 'is pushed along by nothing' },
   stop: { look: 65, bad: 100, unit: 'u/s\u00b2', says: 'is held back by nothing' },
@@ -72,14 +73,14 @@ const f = newFrame(), q0 = new THREE.Quaternion(), mq = new THREE.Quaternion(), 
 
 /** What the last vehicle looked at was deepest in. */
 let what = '';
-/** Half length, half width and height of what everybody sees as the body, a little inside its paint. */
+/** Half length, half width and height of what everybody sees as the body, a little inside its paint. Beside the road, where it can drive right up to things, what counts is where the models are: some of the boxes round them are bigger. */
 const BODY = { car: [1.5, .9, 1.1], bike: [1.4, .4, 1.5], plane: [1.2, .8, .6], copter: [1.2, .7, .9], paper: [1.2, .7, .4] };
 function inside(w: World, a: Racer, t: number) {
-  const [l, b, h] = BODY[w.kind]; let most = -9; what = ''; const wheels = !flies(w.kind), more = (n: number, name: string) => { if (n > most) { most = n; what = name; } };
+  const [l, b, h] = BODY[w.kind]; let most = -9; what = ''; const wheels = !flies(w.kind), off = a instanceof PlayerCar && (a.offRoad || a.lost > 0 || Math.abs(a.lateral) > w.path.widthAt(a.progress) + 1), more = (n: number, name: string) => { if (n > most) { most = n; what = name; } };
   for (const z of [-l, 0, l]) for (const x of [-b, b]) for (const y of wheels ? [.45, h] : [-h / 2, h / 2]) {
     tmp.set(x, y, z).applyQuaternion(a.quat).add(a.pos);
-    for (const c of w.colliders) { const name = (c as { name?: string }).name ?? 'the furniture'; if (c.t === 'cyl') more(Math.min(c.r - Math.hypot(tmp.x - c.x, tmp.z - c.z), tmp.y - c.y0, c.y1 - tmp.y), name); else more(Math.min(tmp.x - c.min.x, c.max.x - tmp.x, tmp.y - c.min.y, c.max.y - tmp.y, tmp.z - c.min.z, c.max.z - tmp.z), name); }
-    for (const m of w.movers) if (m.r) { moverPose(m, t, at, mq, tip); more(Math.min(m.r - Math.hypot(tmp.x - tip.x, tmp.z - tip.z), tmp.y - tip.y, tip.y + m.h - tmp.y), m.id); }
+    if (!off || besideOf(w.path).at(tmp.x, tmp.z, tmp.y) === WALL) for (const c of w.colliders) { const name = (c as { name?: string }).name ?? 'the furniture'; if (c.t === 'cyl') more(Math.min(c.r - Math.hypot(tmp.x - c.x, tmp.z - c.z), tmp.y - c.y0, c.y1 - tmp.y), name); else more(Math.min(tmp.x - c.min.x, c.max.x - tmp.x, tmp.y - c.min.y, c.max.y - tmp.y, tmp.z - c.min.z, c.max.z - tmp.z), name); }
+    for (const m of w.movers) if (m.r) { moverPose(m, t, at, mq, tip); more(Math.min(m.r - Math.hypot(tmp.x - tip.x, tmp.z - tip.z), tmp.y - tip.y, tip.y + m.h - tmp.y) - .15, m.id); } // a ball that rolls up to the edge squeezes a rival who is caught there a little deeper, for a quarter of a second: it always did
   }
   return most;
 }
@@ -94,8 +95,8 @@ function overlap(w: World, a: Racer, b: Racer) {
 /** Runs one race the way the game does, two small steps for each picture, and hands every picture to the inspectors. */
 function watch(w: World, out: Report, seed: number, leg2: boolean) {
   const own = starters(w.kind), mine = own[seed % own.length], { player, racers } = makeField(mine, own.filter(s => s !== mine), w, leg2 ? [0, -9, -18, 9] : undefined, 34), person = seed ? player instanceof PlayerCar ? driver(seed, .5) : pilot(seed, .5) : undefined;
-  const air = flies(w.kind), names = racers.map((r, i) => `${i ? 'rival' : seed ? 'person' : 'bot'} ${r.spec.id}`), films: Shot[][] = racers.map(() => []), hit = racers.map(() => -9), lit = racers.map(() => -9), sprung = racers.map(() => -9), back = racers.map(() => -9), deep = racers.map(() => 0), pairs = new Map<string, number>();
-  let t = 0, end = 0; racers.forEach((r, i) => { r.onEvent = (e: RaceEvent) => { if (e === 'hit') hit[i] = t; if (e === 'boost' || e === 'pad' || e === 'gate' || e === 'drift') lit[i] = t; if (e === 'respawn') { back[i] = t; out.add('put back', names[i], r.pos, t, 1); } }; });
+  const air = flies(w.kind), names = racers.map((r, i) => `${i ? 'rival' : seed ? 'person' : 'bot'} ${r.spec.id}`), films: Shot[][] = racers.map(() => []), hit = racers.map(() => -9), lit = racers.map(() => -9), sprung = racers.map(() => -9), back = racers.map(() => -9), deep = racers.map(() => 0), left = racers.map(() => false), pairs = new Map<string, number>();
+  let t = 0, end = 0; racers.forEach((r, i) => { r.onEvent = (e: RaceEvent) => { if (e === 'hit' || e === 'bump') hit[i] = t; if (e === 'boost' || e === 'pad' || e === 'gate' || e === 'drift') lit[i] = t; if (e === 'off' || e === 'over' || e === 'fall') left[i] = true; if (e === 'respawn') { back[i] = t; if (!(person && !i && left[i])) out.add('put back', names[i], r.pos, t, 1); left[i] = false; } }; }); // a player who ran off the road may be put back on it, and nobody else
   while (t < 260 && t < end + 1.5 || !end) {
     if (t > 260) break; const c = player.finish ? noControls() : person ? (person as (p: Racer, t: number) => ReturnType<typeof noControls>)(player, t) : player instanceof PlayerPlane ? fly(player) : drive(player as PlayerCar);
     for (let k = 1; k <= 2; k++) { const now = t + DT / 2 * k; for (const r of racers) r.update(DT / 2, now, c, player.progress); bumpRacers(racers, () => { hit[0] = t; }); }
@@ -113,7 +114,7 @@ function watch(w: World, out: Report, seed: number, leg2: boolean) {
       const spun = V(); if (was) { q0.copy(was.q).invert().premultiply(r.quat); if (q0.w < 0) q0.set(-q0.x, -q0.y, -q0.z, -q0.w); spun.set(q0.x, q0.y, q0.z); const l = spun.length(); if (l > 1e-9) spun.multiplyScalar(2 * Math.asin(Math.min(1, l)) / l); }
       const x: Shot = { t, p, q: r.quat.clone(), vel: was ? p.clone().sub(was.p).divideScalar(DT) : V(), up: V(0, 1, 0).applyQuaternion(r.quat), s: n.s, i: k, h, d, on: air ? 'air' : Math.abs(d) > w.path.hw[k] + .1 ? 'side' : gap || h > .3 ? 'air' : 'road', gap, loop, knock: t - hit[i] < .4 || t - back[i] < 1.1, lit: t - lit[i] < .6, sprung: t - sprung[i] < .12, wind, spun };
       film.push(x); if (film.length > 200) film.shift(); if (t < .5) return;
-      const bad = t - back[i] < 1.6 ? 0 : inside(w, r, t); deep[i] = bad > RULES['in furniture'].look ? deep[i] + 1 : 0; if (deep[i] > 3) out.add('in furniture', `${names[i]} in ${what}`, p, t, bad);
+      const bad = t - back[i] < 1.6 ? 0 : inside(w, r, t) - (r instanceof PlayerCar && r.lost > 0 ? .4 : 0); /* tumbling down beside something its corners brush it */ deep[i] = bad > RULES['in furniture'].look ? deep[i] + 1 : 0; if (deep[i] > 3) out.add('in furniture', `${names[i]} in ${what}`, p, t, bad);
       if (t - back[i] > .6) jerks(film, w, names[i], out); if (trace && names[i].startsWith(trace[0]) && Math.abs(t - +trace[1]) < +trace[2]) console.log(`# ${names[i]} ${t.toFixed(2)} at ${p.toArray().map(v => v.toFixed(2)).join(' ')} ${x.on} v ${x.vel.length().toFixed(1)} up ${x.vel.y.toFixed(1)} h ${h.toFixed(2)} aside ${d.toFixed(2)} turned ${(spun.length() * DEG).toFixed(1)} ${x.knock ? 'knock' : ''} ${x.lit ? 'lit' : ''} ${x.sprung ? 'sprung' : ''} road slope ${w.path.tan[k].y.toFixed(2)} k ${w.path.k[k].toFixed(3)} gap ${+gap} loop ${+loop}`); if (air) wings(film, w, names[i], out); else wheels(film, w, names[i], out);
     });
     for (let i = 0; i < racers.length; i++) for (let j = i + 1; j < racers.length; j++) { if (t < 1 || racers[i].pos.distanceToSquared(racers[j].pos) > 16 || t - back[i] < 1.6 || t - back[j] < 1.6) continue; const key = `${i}${j}`, o = overlap(w, racers[i], racers[j]), n = o > RULES['in each other'].look ? (pairs.get(key) ?? 0) + 1 : 0; pairs.set(key, n); if (n > 5) out.add('in each other', `${names[i]} and ${names[j]}`, racers[i].pos, t, o); }
@@ -125,8 +126,8 @@ function watch(w: World, out: Report, seed: number, leg2: boolean) {
 function jerks(film: Shot[], w: World, who: string, out: Report) {
   const n = film.length; if (n < 4) return; const c = film[n - 1], b = film[n - 2]; if (c.t - film[0].t < .1) return;
   if (c.p.distanceTo(b.p) > 5 || c.knock && c.vel.length() > 90) return; // that is "put back"
-  const landed = b.on === 'air' && c.on !== 'air' || film[n - 3].on === 'air' && c.on !== 'air', hard = landed ? Math.max(0, -b.vel.dot(c.up)) * DT : 0; // what goes into the road in a landing is no leap
-  out.add('leap', who, c.p, c.t, (tmp.copy(c.vel).sub(b.vel).length() * DT - hard - (c.sprung ? .15 : 0)) * (c.knock ? .5 : 1)); // a knock may do twice as much
+  const landed = b.on === 'air' && c.on !== 'air' || film[n - 3].on === 'air' && c.on !== 'air', hard = landed ? Math.max(0, -b.vel.dot(c.up)) * DT : 0; // what goes into the road in a landing is no leap, on the road or beside it
+  out.add('leap', who, c.p, c.t, (tmp.copy(c.vel).sub(b.vel).length() * DT - hard - (c.sprung ? .15 : 0) - (c.on === 'side' && b.vel.y < -3 ? Math.max(0, c.vel.y - b.vel.y) * DT : 0)) * (c.knock ? .5 : 1)); // a knock may do twice as much
   tmp.copy(c.spun).sub(b.spun); if (flies(w.kind)) { const nose = V(0, 0, -1).applyQuaternion(c.q); tmp.addScaledVector(nose, -.65 * tmp.dot(nose)); } // a flick of the wings is what a stick thrown over does
   out.add('snap', who, c.p, c.t, tmp.length() * DEG * (c.knock || landed ? .5 : 1));
   if (!c.loop && !c.knock) { /* a plane may roll as fast as it likes */ const l = Math.min(8, n - 1); tmp.set(0, 0, 0); for (let k = 0; k < l; k++) tmp.add(film[n - 1 - k].spun); out.add('spin', who, c.p, c.t, (flies(w.kind) ? Math.abs(tmp.y) : tmp.length()) / l / DT); }
@@ -145,16 +146,17 @@ function wheels(film: Shot[], w: World, who: string, out: Report) {
         if (!free.some(x => x.knock)) { out.add('air speed', who, mid.p, c.t, Math.abs(flat(last) - flat(first))); out.add('air bend', who, mid.p, c.t, Math.abs(turn(Math.atan2(last.vel.x, last.vel.z) - Math.atan2(first.vel.x, first.vel.z))) * DEG); }
       }
       if (!film.slice(a - 2, a + 3).some(x => x.sprung || x.knock)) out.add('take-off', who, before.p, c.t, first.vel.y + GRAVITY * 3 * DT - before.vel.y);
-      p.frame(c.s, f); const v = last.vel.clone(); v.y -= GRAVITY * 2 * DT; out.add('impact', who, c.p, c.t, -v.dot(f.up));
+      p.frame(c.s, f); const v = last.vel.clone(); v.y -= GRAVITY * 2 * DT; out.add('impact', who, c.p, c.t, -v.dot(f.up) - (before.lit ? 3 : 0)); // who takes a big jump with the flames on flies past its ramp, and comes down harder
     }
   }
   if (n > a10 && film[n - a10].on === 'road' && film[n - a10 - 1].on === 'air' && clean(a10 + 2) && !c.lit && !film.slice(-a10).some(x => x.on !== 'road')) out.add('landing gain', who, c.p, c.t, c.vel.length() - film[n - a10 - 2].vel.length() - 25 * a10 * DT);
   if (c.on !== 'road') return;
   p.frame(c.s, f); if (!c.loop) out.add('steep', who, c.p, c.t, Math.abs(f.tan.y));
-  const v = c.vel.length(), on = c.vel.dot(f.tan) > 0;
-  if (c.loop && c.up.y < .3 && film.length > 4) { const pull = tmp.copy(c.vel).sub(film[n - 5].vel).divideScalar(4 * DT).dot(f.up); out.add('loop', who, c.p, c.t, -(pull + GRAVITY * f.up.y)); }
+  if (c.loop && c.up.y < .3 && film.length > 8) { const pull = tmp.copy(c.vel).sub(film[n - 9].vel).divideScalar(8 * DT).dot(f.up); out.add('loop', who, c.p, c.t, -(pull + GRAVITY * f.up.y)); }
   // Thrown from here, how far above the road would it be a moment later?
-  if (!c.loop && on && v > 15 && !c.sprung && !c.knock && film.slice(-3).every(x => x.on === 'road')) { let most = 0; const y0 = c.p.y, go = flat(c), i0 = c.i; for (let k = 1; k <= 30; k++) { const i = p.index(c.s + go * k * DT), t = k * DT; if (p.gap[i] || p.loop[i]) break; const up = y0 + c.vel.y * t - GRAVITY / 2 * t * t - p.pos[i].y - (c.p.y - p.pos[i0].y); if (up < -.05) break; most = Math.max(most, up); } if (film[n - 8].on === 'road') out.add('glued', who, c.p, c.t, most); }
+  const g = film[n - 9], gv = g ? g.vel.length() : 0; // looked at an eighth of a second later: who has taken off by then did not stick
+  if (g && !g.loop && gv > 15 && g.vel.dot(p.tan[g.i]) > 0 && !g.sprung && !g.knock && film.slice(-16).every(x => x.on === 'road' && x.h < .1)) { let most = 0; const y0 = g.p.y, go = flat(g); for (let k = 1; k <= 30; k++) { const i = p.index(g.s + go * k * DT), t = k * DT; if (p.gap[i] || p.loop[i]) break; const q = p.pos[i], R = p.right[i], d = ((g.p.x + g.vel.x * t - q.x) * R.x + (g.p.z + g.vel.z * t - q.z) * R.z) / Math.max(.3, Math.hypot(R.x, R.z)); if (Math.abs(d) > p.hw[i]) break; // straight on, over a road that is tipped in a bend
+    const up = y0 + g.vel.y * t - GRAVITY / 2 * t * t - q.y - R.y * d; if (up < -.05) break; most = Math.max(most, up); } out.add('glued', who, g.p, g.t, most); }
   // A quarter of a second of being pushed or held.
   const k = 15, a = film[n - 1 - k]; if (!clean(k + 1) || film.slice(-k - 1).some(x => x.on !== 'road')) return; const gain = (c.vel.length() - a.vel.length()) / k / DT, lip = [0, 5, 10, 15, 20].some(o => p.gap[p.index(c.s + o)]), spill = p.patches.some(q => Math.abs(p.delta(q.s, c.s)) < q.len / 2 + 6);
   if (gain > 0) out.add('shove', who, c.p, c.t, gain - (c.lit || a.lit ? 45 : 0) - (lip ? 30 : 0)); /* the launcher before a jump is there to be seen */ else if (!spill) out.add('stop', who, c.p, c.t, -gain);

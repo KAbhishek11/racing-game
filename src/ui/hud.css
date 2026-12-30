@@ -24,6 +24,9 @@
 .call b { font: 900 56px/1 var(--display); color: var(--tone); transform: skewX(-8deg); } .call b:empty { display: none; }
 .call span { font-size: 17px; line-height: 1.2; white-space: nowrap; min-width: 4em; } .call em, .call span i { display: block; } .call em { color: var(--tone); }
 .warn { top: calc(var(--pt) + 4px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: .5em; padding: .5em .9em .5em .7em; font: 900 24px/1 var(--display); background: var(--red); border-radius: 3px; transform: skewX(-8deg); animation: warn .5s steps(2, jump-none) 3 alternate; }
+/* off the track: a word on dark glass, which means it only tells something */
+.note { top: var(--pt); left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: 8px; padding: 10px 22px 11px; background: var(--glass); border-radius: 4px; font-size: 17px; white-space: nowrap; animation: note .2s var(--out); } .note b { font: 900 22px/1 var(--display); } .note span { display: flex; align-items: center; gap: 7px; } .note .glyph { font-size: 12px; } @keyframes note { from { opacity: 0; translate: -50% -8px; } }
+.call.hot { --tone: var(--down) !important; } .call.hot em { animation: hot .5s steps(2, jump-none) infinite alternate; } @keyframes hot { from { color: var(--white); } }
 @keyframes warn { from { background: var(--ink); } }
 
 /* map, speed, boost */
@@ -61,7 +64,7 @@
 @keyframes nudge { 40% { translate: 0 -5px; scale: 1.1; } }
 
 /* big moments, in the same thick plastic as the start numbers (intro.css); a small one never talks over a big one */
-.pops:has(> .big) > .pop:not(.big) { visibility: hidden; }
+.pops:has(> .big) > .pop:not(.big), .hud:has(.warn:not([hidden])) .pop:not(.big) { visibility: hidden; }
 .pops { inset: 0; pointer-events: none; }
 .pop { position: absolute; left: 50%; top: 19%; font: 900 clamp(26px, 3.6vw, 48px)/1 var(--display); color: var(--c, var(--yellow)); --side: color-mix(in srgb, var(--c, var(--yellow)) 42%, #17101f); text-shadow: 0 .02em 0 var(--side), 0 .04em 0 var(--side), 0 .06em 0 var(--side), 0 .08em 0 var(--side), 0 0 .09em #0a060c, 0 0 .3em #0a060c80, 0 .14em .18em #0a060cb3; white-space: nowrap; animation: popup .85s ease-out both; }
 @keyframes popup { 0% { transform: translate(-50%, 0) skew(-10deg) rotate(-4deg) scale(1.7); opacity: 0; } 16% { transform: translate(-50%, 0) skew(-10deg) rotate(-4deg) scale(1); opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(-50%, -34px) skew(-10deg) rotate(-4deg); opacity: 0; } }
@@ -101,14 +104,29 @@
 .tbw.drift i { background: conic-gradient(from var(--from), var(--sc) calc(var(--f, 0) * 112deg), #ffffff30 0 112deg, #0000 0); } .tbw.drift i:nth-of-type(1) { --from: 184deg; } .tbw.drift i:nth-of-type(2) { --from: 304deg; } .tbw.drift i:nth-of-type(3) { --from: 64deg; }
 .flying .tbw.drift i:not(:first-of-type) { display: none; } .flying .tbw.drift i:first-of-type { background: #ffffff30; }
 
+/* On wheels the gas is what the right thumb rests on. It is made of what the steering knob is made of, as those two are never let go for long; the brake is a low wide pedal beside it, and boost and drift lie one slide away. In the air there are no pedals. */
+.tbw.gas { --d: 90px; right: var(--right); bottom: var(--foot); height: 110px; border-radius: 26px; } .flying .tbw.gas { display: none; }
+#touch:not(.flying) .tbw.brake { --d: 80px; right: calc(var(--right) + 96px); height: 64px; border-radius: 20px; }
+#touch:not(.flying) .tbw.boost { --d: 92px; right: calc(var(--right) + 1px); bottom: calc(var(--foot) + 116px); } #touch:not(.flying) .tbw.drift { --d: 88px; right: calc(var(--right) + 95px); bottom: calc(var(--foot) + 71px); }
+#touch:not(.flying) :is(.boost, .drift) .tb { inset: 9px; font-size: 14px; } #touch:not(.flying) .boost svg { width: 31px; height: 31px; } #touch:not(.flying) #t-drift::before { width: 28px; height: 28px; }
+#touch:not(.flying) :is(.gas, .brake) .tb { inset: 5px; align-content: end; padding-bottom: calc(var(--up) + 6px); transform-origin: 50% 100%; transform: perspective(260px) rotateX(calc((var(--up) - var(--deep)) * 1.6 / 1px * 1deg)); --rib: #6d5a7d; }
+#touch:not(.flying) :is(.gas, .brake) .tb::after { inset: -5px; border-radius: inherit; }
+/* the rubber ribs a shoe holds on to */
+.gas .tb::before, #touch:not(.flying) .brake .tb::before { content: ""; width: auto; height: auto; position: absolute; inset: 12px 14px 40px; background: var(--rib); -webkit-mask: var(--bar) 0 0 / 100% 12px repeat-y; mask: var(--bar) 0 0 / 100% 12px repeat-y; --bar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 12' preserveAspectRatio='none'%3E%3Crect width='52' height='6.500' rx='3.250'/%3E%3C/svg%3E"); }
+#t-gas { --up: 7px; --face: #f3ebda; --lip: #a8977a; border-radius: 21px; color: var(--ink); font-size: 17px; } #touch:not(.flying) #t-gas { --rib: #4a3a58; }
+#touch:not(.flying) #t-brake { border-radius: 16px; } #touch:not(.flying) .brake .tb::before { inset: 9px 14px 26px; } #touch:not(.flying) .brake svg { display: none; }
+.tbw.gas .tb.on { --face: #fff; --lip: #a8977a; } .tbw.gas:has(.on) { background: #fffdf599; } #touch:not(.flying) .tb.on { --rib: #3b2c47; }
+
 /* On a phone the thumbs own the bottom, so everything to read sits along the top. */
 .is-touch .hud { --px: max(14px, var(--safe-left), var(--safe-right)); --pt: max(12px, var(--safe-top)); }
 .is-touch .tank, .is-touch .stages { display: none; } .is-touch .place { font-size: 62px; } .is-touch .time { font-size: 22px; } .is-touch .lap { font-size: 16px; margin-top: 5px; } .is-touch .best { font-size: 14px; margin-top: 4px; } .is-touch .gaps { font-size: 14px; margin-top: 10px; } .is-touch .gaps .got { font-size: 18px; } .is-touch .got .ico { width: 18px; height: 18px; } .is-touch .info { column-gap: 8px; margin-left: 4px; }
 .is-touch .dash { left: calc(var(--px) + 4px); right: auto; bottom: auto; top: calc(var(--pt) + 98px); width: auto; transform-origin: 0 0; } .is-touch .speed { font-size: 24px; text-align: left; } .is-touch .speed small { font-size: 14px; }
 .is-touch .map { left: auto; bottom: auto; right: calc(var(--px) - 6px); top: calc(var(--pt) + 46px); transform-origin: 100% 0; }
-.is-touch .call svg { width: 46px; height: 46px; } .is-touch .call b { font-size: 44px; } .is-touch .call span { font-size: 15px; } .is-touch .say { font-size: 16px; } .is-touch .tools .glyph { display: none; }
+.is-touch .call svg { width: 46px; height: 46px; } .is-touch .call b { font-size: 44px; } .is-touch .call span { font-size: 15px; } .is-touch .say { font-size: 16px; } .is-touch .note { font-size: 15px; padding: 7px 16px 8px; gap: 5px; } .is-touch .note b { font-size: 18px; } .is-touch .tools .glyph { display: none; }
+/* What pops up stays below the notice, and on the smallest screens "Wrong way" makes room for the way back beside it. */
+.is-touch .hud:has(.note:not([hidden])) .pop:not(.big) { top: calc(var(--pt) + 88px); } @media (max-width: 780px) and (orientation: landscape) { .is-touch .warn { top: calc(var(--pt) + 46px); font-size: 20px; } }
 @media (max-width: 720px) and (orientation: portrait) {
-  .hud .call, .hud .warn { top: calc(var(--pt) + 150px); }
+  .hud .call, .hud .warn, .hud .note { top: calc(var(--pt) + 150px); }
   .hud .say { position: fixed; right: auto; left: 50%; top: calc(var(--pt) + 262px); height: 44px; translate: -50% 0; } .hud .pop:not(.big) { top: calc(var(--pt) + 214px); } .hud.flying .pop.big { top: calc(var(--pt) + 196px); }
 }
 @media (max-width: 1100px) { .place { font-size: 68px; } .speed { font-size: 50px; } }

@@ -3,6 +3,7 @@ import { Layout, box, cyl } from '../layout';
 import { Path, PathDef } from '../path';
 import type { Collider } from '../racers';
 import { trackLayout } from '../track';
+import '../beside/sewing';
 
 /** The long dresser top stands a little higher than the sewing table, across a gap you can see the floor through. */
 export const DRESSER = 7.5, FLOOR = -76;

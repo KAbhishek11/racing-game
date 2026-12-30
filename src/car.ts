@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { type Path, SurfaceKind, V, clamp, damp, lerp, newFrame } from './path';
 import { GRAVITY } from './physics';
-import { Controls, Mover, Racer, World, moverPose, noControls } from './racers';
+import { Controls, Mover, Racer, World, moverPose } from './racers';
 import { type Kind, PATCHES, SURFACES, Spec } from './specs';
+import { drive } from './bot';
+import { OffRoad } from './offroad';
 
 const f = newFrame(), f0 = newFrame();
 
 /** How the field lines up: rivals' skill and lanes, grid spacing and offset. */
-export const CAR_GRID = { skills: [.950, .938, .918], lanes: [-3.2, 3.2, 0], slot: 5, side: 2.8, v0: 0 };
+export const CAR_GRID = { skills: [.950, .930, .900], closer: .75, lanes: [-3.2, 3.2, 0], slot: 5, side: 2.8, v0: 0 };
 
 /** What the road allows at every sample: how far a car may go to the left and right, the least speed that keeps it pressed to the road in a loop (hold), and the narrowest half width coming up (soon: a car or two ahead, later: about a second). jumps: every gap, see Jump. launchers: see Launcher; lead: which one pulls at a sample, counted from 1. */
 export interface Limits { jumps: Jump[]; launchers: Launcher[]; lead: Uint8Array; reach: [Float32Array, Float32Array]; hold: Float32Array; soon: Float32Array; later: Float32Array }
@@ -37,7 +39,7 @@ const takes = (k: Kind) => k === 'bike' ? TAKES.bike : TAKES.car;
 export function limits(w: World): Limits {
   const old = known.get(w); if (old) return old;
   const p = w.path, n = p.n, { lip } = takes(w.kind), out: Limits = { jumps: [], launchers: [], lead: new Uint8Array(n), reach: [new Float32Array(n), new Float32Array(n)], hold: new Float32Array(n), soon: p.hw.slice(), later: p.hw.slice() };
-  const clear = (x: number, z: number, y: number) => p.def.grounds!.some(g => g.y === y && x > g.x0 + 1.5 && x < g.x1 - 1.5 && z > g.z0 + 1.5 && z < g.z1 - 1.5)
+  const clear = (x: number, z: number, y: number) => (p.def.grounds ?? []).some(g => g.y === y && x > g.x0 + 1.5 && x < g.x1 - 1.5 && z > g.z0 + 1.5 && z < g.z1 - 1.5)
     && w.colliders.every(c => c.t !== 'cyl' || c.y1 < y + .3 || c.y0 > y + 3 || Math.hypot(x - c.x, z - c.z) > c.r + 1.2);
   out.reach.forEach((reach, k) => {
     const side = k ? 1 : -1;
@@ -128,8 +130,8 @@ export function clearLine(c: PlayerCar) {
 // ---------------------------------------------------------------- cars
 /** Take-off speed of a power 1 spring pad: nearly three quarters of a second, two car heights up. */
 const SPRING = 11.6;
-/** How far below the far edge of a jump the wheels may be and still climb it, and how far below the road is lost for good. */
-const CLIMB = .55, LOST = 14;
+/** How far below the far edge of a jump the wheels may be and still climb it, and how far below the road is lost for good, for a rival and for the player, whose fall is worth seeing. */
+const CLIMB = .55, LOST = 14, MISSED = 2.5;
 /** How far a car must fly on over a crest before it counts as leaving the road, in seconds; from HOP on it is worth telling the player. WAFT: how fast steering brings its flight round, in radians a second: next to nothing. */
 const HANG = .28, HOP = .5, WAFT = .25;
 /** The worst place of a flight: how far to the side of the road, and in how many seconds. */
@@ -147,7 +149,7 @@ const LEANS: Record<string, [number, number, number, number]> = {
   parcelpost: [1.36, 1.43, .56, 1.94], longweekend: [1.5, 1.61, .54, 1.75], redseventy: [1.57, 1.55, .43, 1.75], starroller: [1.39, 1.5, .55, 1.91],
 };
 const leans = (r: Racer) => LEANS[r.spec.id] ?? [1.55, 1.5, .5, 1.5];
-const sizeOf = (r: Racer): [number, number, number] => { if (r.spec.kind !== 'bike') return SIZE[r.spec.id] ?? [1.7, 1.6, 1]; const [a, b, c] = leans(r); return [a, b, c]; };
+export const sizeOf = (r: Racer): [number, number, number] => { if (r.spec.kind !== 'bike') return SIZE[r.spec.id] ?? [1.7, 1.6, 1]; const [a, b, c] = leans(r); return [a, b, c]; };
 
 /** What the player and the rivals share: flying off spring pads, spills under the wheels and knocks from moving things. */
 export abstract class Car extends Racer {
@@ -156,7 +158,7 @@ export abstract class Car extends Racer {
   readonly lim = limits(this.world); readonly takes = takes(this.spec.kind); protected movers = movingIn(this.world);
   protected vy = 0; protected y = 0; protected airTime = 0; protected hitWait = 0; protected contact = 0; private way = 0;
   /** Speed over the ground in the air, in the room's own directions, and as seen from the road below: along it and to its right. */ private fx = 0; private fz = 0; protected fore = 0; protected across = 0;
-  /** How the body stands in the air: nose up, right side down. The same left over from a landing, and how far the wheels still are below an edge they climb. */ private tip = 0; private bank = 0; private settle = 0; private rock = 0; protected sag = 0;
+  /** How the body stands in the air: nose up, right side down. The same left over from a landing, and how far the wheels still are below an edge they climb. */ private tip = 0; private bank = 0; protected settle = 0; protected rock = 0; protected sag = 0;
   /** A small hop over a bump, which nobody needs to be told about. */ protected hush = false;
 
   /** Throws the car up if it crossed a spring pad between s0 and s0 + ds. */
@@ -194,8 +196,8 @@ export abstract class Car extends Racer {
   private off(t: THREE.Vector3, r: THREE.Vector3, along: number, across: number, up: number) {
     vel.copy(t).multiplyScalar(along).addScaledVector(r, across); this.fx = vel.x; this.fz = vel.z; this.vy = vel.y + up; this.v = Math.hypot(vel.x, vel.z);
     this.flying = true; this.alt = 1e-3; this.impact = 0; this.tip = Math.asin(clamp(t.y, -1, 1)); this.bank = banked(t, r); this.seen(t);
-    // Whoever is about to miss the road is set straight here, by the lip or the spring, and not on the way.
-    for (let k = 0; k < 3; k++) { const over = this.outlook(); if (over <= 0) break; this.swerve(this.across - Math.sign(land.d) * (over + .1) / land.t); }
+    // A rival about to miss the road is set straight here, by the lip or the spring, and not on the way. The player flies where they were going.
+    if (!this.isPlayer) for (let k = 0; k < 3; k++) { const over = this.outlook(); if (over <= 0) break; this.swerve(this.across - Math.sign(land.d) * (over + .1) / land.t); }
   }
   /** Works out `fore` and `across` from its speed over the ground. */
   private seen(t: THREE.Vector3) { const l = Math.hypot(t.x, t.z) || 1, x = t.x / l, z = t.z / l; this.fore = this.fx * x + this.fz * z; this.across = this.fz * x - this.fx * z; }
@@ -215,14 +217,14 @@ export abstract class Car extends Racer {
   /** Rolled over the lip of a jump: from there it flies, though this step has carried it a little further already. */
   protected lip(along: number, across: number) {
     const p = this.world.path; if (this.flying || !p.gap[p.index(this.progress)]) return; const s = p.wrap(this.progress), n = p.n, o = (i: number) => (p.index(s) - i + n) % n, j = this.lim.jumps.reduce((a, b) => o(b.a) < o(a.a) ? b : a), i = (j.a - 1 + n) % n;
-    along = Math.max(along, j.need); const t = p.tan[i], late = Math.max(0, p.delta(j.a * p.ds, s)) / along; this.hush = false; this.airTime = late; this.y = p.pos[j.a].y + p.right[i].y * this.lateral;
+    along = this.isPlayer ? Math.max(1, along) : Math.max(along, j.need); const t = p.tan[i], late = Math.max(0, p.delta(j.a * p.ds, s)) / along; this.hush = false; this.airTime = late; this.y = p.pos[j.a].y + p.right[i].y * this.lateral;
     this.off(t, p.right[i], along, across, 0); this.y += this.vy * late - GRAVITY / 2 * late * late; this.vy -= GRAVITY * late; this.alt = this.y - this.bed();
   }
   /** Free flight: a parabola, straight on, whatever the road does below. steer: -1 to 1, which hardly matters here. Falling short of the far edge of a jump ends in `fell`. */
   protected fly(dt: number, steer: number) {
     const p = this.world.path, l = Math.hypot(this.fx, this.fz), over0 = p.gap[p.index(this.progress)] === 1; if (l > 1e-6) { this.fx *= this.v / l; this.fz *= this.v / l; } // a knock may have changed it
-    const over = this.outlook(), side = Math.sign(land.d); if (steer * side > 0 && over > -.3) steer = 0;
-    this.veer(steer * WAFT * dt - (over > 0 ? side * Math.min(2 * over / land.t ** 2, 14) / Math.max(8, this.v) * dt : 0)); // knocked off course in the air: the driver leans back in
+    if (this.isPlayer) this.veer(steer * WAFT * dt);
+    else { const over = this.outlook(), side = Math.sign(land.d); if (over > 0) this.veer(-side * Math.min(2 * over / land.t ** 2, 14) / Math.max(8, this.v) * dt); } // knocked off course in the air: the driver leans back in
     p.frame(this.progress, f0); const x = f0.pos.x + f0.right.x * this.lateral + this.fx * dt, z = f0.pos.z + f0.right.z * this.lateral + this.fz * dt;
     for (let k = 0; k < 4; k++) { // which place on the road that is
       if (k) p.frame(this.progress, f0); const { tan: t, right: r } = f0, dx = x - f0.pos.x, dz = z - f0.pos.z, det = t.x * r.z - t.z * r.x; if (Math.abs(det) < .2) break;
@@ -230,7 +232,8 @@ export abstract class Car extends Racer {
     }
     this.y += this.vy * dt - GRAVITY / 2 * dt * dt; this.vy -= GRAVITY * dt; this.airTime += dt; const was = this.alt, i = p.index(this.progress); this.alt = this.y - this.bed(); this.seen(f0.tan);
     this.tip += (Math.atan2(this.vy, Math.max(6, this.v)) * .55 - this.tip) * damp(2.6, dt); this.bank -= this.bank * damp(1.5, dt); // the nose follows the flight, but lazily, so the back wheels come down first or all of them at once
-    if (p.gap[i]) { if (this.alt < -LOST || this.y < p.base[i]) this.fell(); return; }
+    if (this.isPlayer && Math.abs(this.lateral) > p.hw[i] + .3) return; // no road below: what it comes down on there is not decided here
+    if (p.gap[i]) { if (this.alt < -(this.isPlayer ? MISSED : LOST) || this.y < p.base[i]) this.fell(); return; }
     if (this.alt > (this.airTime < .1 && !over0 ? -.04 : 0) && !(p.loop[i] && f0.tan.y > .8)) return; // the road is made of short straight pieces: brushing one on the way up is no landing
     if (over0 && this.alt < -CLIMB) { this.fell(); return; } // into the edge
     // What goes into the road is gone, what goes along it stays.
@@ -252,11 +255,9 @@ export abstract class Car extends Racer {
   }
   /** What the motor gives at speed v, in units per second per second, if v runs out at `cap`. push: 0 to 1, how much a boost adds. */
   protected motor(cap: number, push = 0) { return this.tune.accel * (1 + 1.1 * push) * (1.12 - this.v / (cap * 1.02)) * 1.35; }
-  /** On a launcher that is pulling it along: brakes are of no use there. */
-  protected get belted() { const k = this.lim.lead[this.world.path.index(this.progress)]; return k > 0 && this.v < this.lim.launchers[k - 1].v; }
-  /** What a launcher in the road, or the hold of a loop, does for one that is too slow. */
-  protected launch(dt: number) {
-    const p = this.world.path, i = p.index(this.progress), k = this.lim.lead[i], hold = this.lim.hold[i]; if (hold) { if (this.v < hold) this.v = Math.min(hold, this.v + 95 * dt); return; }
+  /** What a launcher in the road, or the hold of a loop, does for one that is too slow. spare: so much more of v squared all the way round, for a loop that is wider than it is high. */
+  protected launch(dt: number, spare = 0) {
+    const p = this.world.path, i = p.index(this.progress), k = this.lim.lead[i], hold = this.lim.hold[i] && Math.sqrt(this.lim.hold[i] ** 2 + spare); if (hold) { if (this.v < hold) this.v = Math.min(hold, this.v + 95 * dt); return; }
     if (!k) return; const { b, v } = this.lim.launchers[k - 1]; if (this.v >= v) return;
     const left = Math.max(.3, p.delta(p.wrap(this.progress), b * p.ds)); this.v = Math.min(v, this.v + Math.min(260, (v * v - this.v * this.v) / (2 * left) + GRAVITY * Math.max(0, p.tan[i].y)) * dt);
   }
@@ -281,7 +282,7 @@ export abstract class Car extends Racer {
       const size = sizeOf(this), [nose, tail] = size, fwd = tmp.set(0, 0, -1).applyQuaternion(this.quat), ahead = -dx * fwd.x - dz * fwd.z, beside = dx * fwd.z - dz * fwd.x, half = size[2] + (this.spec.kind === 'bike' ? Math.max(0, Math.sin(this.lean) * Math.sign(beside)) * leans(this)[3] * .8 : 0), gap = Math.hypot(ahead - clamp(ahead, -tail, nose), beside - clamp(beside, -half, half));
       const d2 = dx * dx + dz * dz, big = Math.max(rad + this.takes.fat, Math.sqrt(d2) + rad - gap);
       if (d2 > big * big || this.pos.y > q.y + m.list[j].h || this.pos.y + 1.1 < q.y) continue;
-      const i = p.index(this.progress), r = p.right[i], t = p.tan[i], d = Math.sqrt(d2) + 1e-4, nx = dx / d, nz = dz / d, side = nx * r.x + nz * r.z, along = nx * t.x + nz * t.z, u = m.vel[j];
+      const i = p.index(this.progress), r = p.right[i], t = p.tan[i], d = Math.sqrt(d2) + 1e-4, nx = dx / d, nz = dz / d, side = nx * r.x + nz * r.z, on = this.onward, along = (nx * t.x + nz * t.z) * (on < 0 ? -1 : 1), u = m.vel[j];
       const aside = ox * r.x + oz * r.z, wide = rad + long * Math.abs(m.dir[j].x * r.x + m.dir[j].z * r.z), mid = this.lateral - aside, er = this.isPlayer ? this.lim.reach[1][i] : p.hw[i] - this.takes.keep, el = this.isPlayer ? this.lim.reach[0][i] : er, right = er - (mid + wide + half), left = el + (mid - wide - half); // space left on either side of it; the player may be pushed onto the shoulder
       if (!this.way) { // picks a side once, and sticks to it: behind something that walks across, rather than along in front of it
         const past = aside - (u.x * r.x + u.z * r.z) * .25; this.way = Math.abs(past) > .3 ? Math.sign(past) : right > left ? 1 : -1;
@@ -290,7 +291,7 @@ export abstract class Car extends Racer {
       const goes = (u.x * r.x + u.z * r.z) * clamp((rad + tail - along * d) / Math.max(8, this.v), 0, 1.5), there = this.way > 0 ? right - goes : left + goes, other = this.way > 0 ? left + goes : right - goes;
       if (there < 0 && other > .3 && Math.abs(side) < .6) { this.way = -this.way; if (along < 0) this.v = Math.min(this.v, 9); }
       const way = Math.abs(side) > .6 ? Math.sign(side) : this.way, need = long && Math.abs(side) < .6 ? wide + half - way * aside : big - d;
-      const closing = (u.x - t.x * this.v - r.x * this.slide) * nx + (u.z - t.z * this.v - r.z * this.slide) * nz; touch = true;
+      const closing = (u.x - t.x * this.v * on - r.x * this.slide) * nx + (u.z - t.z * this.v * on - r.z * this.slide) * nz; touch = true;
       if (!this.hitWait && closing > 3) { hard = clamp(closing / 34, .2, 1); if (along < -.25) this.v *= 1 + along * .45 * hard; this.hitWait = .7; }
       // Head-on it is the speed that goes, at once, rather than the car that is flung aside.
       if (along < -.35) { const deep = d < big - .05; this.v = Math.max(Math.min(this.v, deep ? 6 : 13), this.v - (deep ? 1300 : 90) * dt); } else if (along > .5) this.v = Math.max(this.v, Math.min(this.v + 45 * dt, 30, u.x * t.x + u.z * t.z));
@@ -302,6 +303,8 @@ export abstract class Car extends Racer {
     if (!touch) this.way = 0; this.contact = touch ? this.contact + dt : Math.max(0, this.contact - dt); if (this.contact > (this.isPlayer ? .9 : 2)) { this.ghost = 1; this.contact = 0; } // pinned: let it through
     return hard;
   }
+  /** How much of its speed goes along the road: 1 straight on, -1 the wrong way round. Rivals always go straight on. */
+  get onward() { return 1; }
   /** Sideways speed picked up from a knock. */
   protected abstract shoved(v: number): void;
 }
@@ -311,7 +314,7 @@ const NEAR = 8, nAt = new Float32Array(NEAR), nDs = new Float32Array(NEAR), nW =
 
 /** Computer driver: follows the path, holds a lane, gives way in traffic, goes single file where it is narrow, and steers round most of what it sees. */
 export class AiCar extends Car {
-  private limit: Float32Array; private want = 0; private jam = 0; private sharp: number; private wobble = 0; /** Which way the nose points, and how far it is turned into a bend. */ private aim = 0; private tuck = 0;
+  private limit: Float32Array; private want = 0; private jam = 0; private sharp: number; private wobble = 0; /** Which way the nose points, and how far it is turned into a bend. */ private aim = 0; private tuck = 0; /** 0 to 1: the more, the fewer mistakes, and the less it eases off when it leads. Set by makeField. */ keen = 0;
   constructor(spec: Spec, world: World, public skill: number, private lane: number) {
     super(spec, world, false);
     const p = world.path, n = p.n; this.sharp = clamp(.62 + (skill - .925) * 12, .35, .95);
@@ -331,7 +334,7 @@ export class AiCar extends Car {
     this.padTime = Math.max(0, this.padTime - dt); this.ghost = Math.max(0, this.ghost - dt); this.hitWait = Math.max(0, this.hitWait - dt);
     const ahead = p.k[p.index(this.progress + this.v * .45)], left = p.length * this.world.laps - this.progress;
     // Gentle rubber band keeps the pack in sight without ever teleporting. It lets go over the last lap, so the finish is earned.
-    const band = 1 + clamp((leader - this.progress) / 320, -.1, .05) * clamp(left / p.length, .35, 1);
+    const band = 1 + clamp((leader - this.progress) / 320, -.1 * (1 - this.keen * .5), .05) * clamp(left / p.length, .35, 1);
     let target = this.limit[i] * this.skill * band;
     this.boosting = this.padTime > 0;
     if (this.boosting) target = Math.max(target, this.tune.top * 1.16);
@@ -339,6 +342,7 @@ export class AiCar extends Car {
     this.slick += (loss - this.slick) * damp(loss > this.slick ? 10 : 3, dt); if (c) target *= 1 - c.drag * over; target *= 1 - this.slick * .14;
     if (this.finish) target *= .75;
     target = this.traffic(target, ahead, time);
+    if (p.loop[i]) target = Math.max(target, this.lim.hold[i] * 1.05); // no giving way upside down: slower than this it would drop off
     const before = this.lateral;
     if (this.flying) { this.fly(dt, 0); this.slide = this.across; }
     else {
@@ -370,7 +374,7 @@ export class AiCar extends Car {
   private traffic(target: number, bend: number, time: number) {
     const i = this.world.path.index(this.progress), T = this.takes, room = Math.max(.3, this.lim.soon[i] - T.room), file = this.lim.later[i] < T.file; // no room for two here or just ahead
     const home = file ? clamp(this.lane, -.4, .4) : clamp(this.lane + clamp(bend * 25, -1, 1), -room, room); let n = 0;
-    look(this.world, this.progress, this.v, time, this.sharp, this.lane, this.lap);
+    look(this.world, this.progress, this.v, time, Math.min(.95, this.sharp + this.keen * .15), this.lane, this.lap);
     if (!this.ghost) for (const o of this.pack) {
       if (o === this || o.ghost) continue;
       // The player gets extra room to come past from behind.
@@ -380,7 +384,7 @@ export class AiCar extends Car {
       if (file && o.v > 9 && Math.abs(ds) > 3.4) continue;
       const w = ds >= 0 ? 1 - ds / ahead : 1 + ds / behind; if (w <= 0) continue;
       if (n < NEAR) { nAt[n] = o.lateral + clamp(o.slide * .3, -3, 3); nDs[n] = ds; nW[n] = w; nBerth[n++] = o.isPlayer ? T.berth[0] : T.berth[1]; }
-      if (o.isPlayer && Math.abs(ds) < 5 && Math.abs(o.lateral + o.slide * .3 - this.lateral) < T.aside) target = ds > -1 ? Math.min(target, o.v - (Math.abs(o.lateral - this.lateral) < T.close ? 13 : 7)) : Math.max(target, Math.min(o.v + 4, this.tune.top * 1.08)); // no lingering side by side
+      if (o.isPlayer && Math.abs(ds) < 5 && Math.abs(o.lateral + o.slide * .3 - this.lateral) < T.aside) target = ds > -1 ? Math.min(target, Math.max(0, o.v - (Math.abs(o.lateral - this.lateral) < T.close ? 13 : 7))) : Math.max(target, Math.min(o.v + 4, this.tune.top * 1.08)); // no lingering side by side
       if (ds > 0 && Math.abs(o.lateral - this.lateral) < T.beside) target = Math.min(target, Math.max(0, o.v + (ds - 4.2) * 1.3));
     }
     let best = Infinity, pick = home;
@@ -410,46 +414,59 @@ export class AiCar extends Car {
 }
 const dtOf = (r: Racer, time: number) => clamp(time - r.now, 0, .1);
 
+/** The same direction, as an angle from -pi to pi. */
+const turned = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+/** Fastest in reverse. What a rolling one loses by itself, always and for each unit of its speed: from top speed it stands after 3.6 seconds. How steep a slope a standing one stays on, as the pull it resists. */
+const REVERSE = 10, ROLL = [6, .25], STAND = 12;
+/** What the tyres hold sideways, always and for each point of handling, and how much stronger than the bend it leads into a turn may be made. */
+const HOLD = [104, 2.4], HELP = 1.28;
+/** What helps to stay on the road. Nothing of it works for idle hands. ease: how far off the way the road goes the nose comes, in radians, before a held key turns it no further; near an edge less. meant: held longer than so many seconds past that way it is on purpose, and turns on as it likes. after: for so many seconds after the key is let go it settles along the road, `rate` a second, and takes `share` of a bend that way, if the nose is no further off than `within`. */
+const AID = { ease: .38, meant: .6, after: .7, rate: 3, share: .6, within: .3, narrow: .7 };
+
 /** Seconds of held drift for each stage, and what letting go is worth: seconds of free push, share of the boost tank. */
 const STAGE = { at: [0, .45, 1, 1.7], push: [0, .4, .7, 1.05], fill: [0, .1, .2, .34] };
 
 /**
  * Player car. It always lives in road space (distance, offset, heading), which is what makes loops and
- * banking work with no physics engine. Past an open edge it runs along the table beside the road and is led back on.
+ * banking work with no physics engine. What happens at the edge of the road and beyond it is in offroad.ts.
  *
  * Boost: the tank fills from clean drifts (three stages), slipstreaming, close passes and tidy landings, and empties while boosting.
  * Tank, pads and drift pushes all feed one `push`, so they blend instead of piling up, start with a kick and fade out softly.
  */
 export class PlayerCar extends Car {
-  h = 0; boost = .35; wrongWay = false; offRoad = false;
+  h = 0; boost = .35; wrongWay = false; /** Beside the road, with ground under the wheels. */ offRoad = false;
+  /** How far the gas is down, 0 to 1. */ throttle = 0; /** 0 to 1: how much the tyres slide because it is taking a bend too fast. */ skid = 0; /** 0 while it can be driven. Above 0 it is falling, or lost, and about to be put back on the road; seconds since that began. */ lost = 0;
   /** Drift stage reached so far, 0 to 3, and progress to the next one, 0 to 1. */ stage = 0; stageFill = 0;
   /** 0 to 1: how well the car sits in another one's slipstream. */ draft = 0;
   /** Counts up with every small reward, with the reason, for the screen to show. */ awards = 0; award: 'near' | 'clean' | 'draft' = 'near';
   /** Last spot on solid road. */ safe = 0;
-  private slip = 0; private driftCharge = 0; private driftDir = 0; private counter = 0; protected steer = 0; private tilt = 0; private lat = 0;
+  private slip = 0; private driftCharge = 0; private driftDir = 0; private counter = 0; protected steer = 0; private lat = 0;
   private push = 0; private turbo = 0; private kick = 0; private kickWait = 0; private burning = false; private burnFor = 0; private asked = false; private wasPad = false;
-  private offTime = 0; private guard = 0; private scrape = 0; private rub = 0; private idle = 0; private ease = V(); protected pedal = 0; private clock = 0;
-  /** Seconds of bends taken with no hand on the wheel. */ private hands = 0; private told = -1; private toldWait = 0; private passes = new Float32Array(NEAR); private missWait = 0; private drafted = 0;
-  /** 1 just after a landing or a knock, when the tyres have yet to bite. */ private loose = 0; /** How far the nose points off the way it flies. */ private skew = 0; /** Height and speed up of one that has rolled off the edge of an object. */ private low = 0; private rest = 0; private sink = 0; private dropped = false;
-  /** What sets a bike apart. quick: how fast the steering follows the hand. slips, holds: how much a spill takes, and how fast the grip returns. tail: how far the back steps out in a drift. prize: seconds of push and share of the tank for a tidy landing. kerb: how firmly the edge of the road leads it back in, how much of that goes when the player steers outwards, how far it leaves the inside of a bend to them, and how wide that edge is. */
-  protected feel = { quick: 1, slips: 1, holds: 1, tail: 1, prize: [.35, .08], kerb: [.75, .8, 1, 3] };
-  get surface(): SurfaceKind { return this.offRoad ? 'table' : super.surface; }
+  private scrape = 0; private rub = 0; protected pedal = 0; private clock = 0; /** Seconds spent facing the wrong way. */ private astray = 0;
+  private told = -1; private toldWait = 0; private passes = new Float32Array(NEAR); private missWait = 0; private drafted = 0;
+  /** How fast the nose comes round in the room, to the right, in radians a second. */ protected yaw = 0; /** Somebody is on the gas, or a boost pushes. */ private driven = false; /** Beside the road, or back on it a moment ago: so many seconds of a stronger pull are left, for as long as it is slow and the gas is down. */ private again = 0;
+  /** 1 just after a landing or a knock, when the tyres have yet to bite. */ private loose = 0; /** How far the nose points off the way it flies. */ private skew = 0; /** Seconds a key has turned the nose further off the way the road goes, what is left of the settling after it was let go, 1 to 0, and which side it was. */ private past = 0; private calm = 0; private last = 0; /** Beside the road. */ readonly away: OffRoad = new OffRoad(this);
+  /** What sets a bike apart. quick: how fast the steering follows the hand. slips, holds: how much a spill takes, and how fast the grip returns. tail: how far the back steps out in a drift. prize: seconds of push and share of the tank for a tidy landing. */
+  protected feel = { quick: 1, slips: 1, holds: 1, tail: 1, prize: [.35, .08] };
+  get surface(): SurfaceKind { return this.away?.on ? this.away.kind : super.surface; }
+  /** Laps are driven on the road: beside it only the place where it left counts. */ get reached() { return this.away?.on ? this.away.left : this.progress; }
+  get onward() { return Math.cos(this.h); }
   protected shoved(v: number) { if (this.flying) this.swerve(v); else { if (Math.abs(v) > Math.abs(this.lat) || v * this.lat < 0) this.lat = v; this.loose = 1; } }
 
   update(dt: number, time: number, c: Controls) {
-    const p = this.world.path, t = this.tune, lim = this.lim, i = p.index(this.progress), ground = SURFACES[this.surface];
-    const loop = p.loop[i] === 1, gap = p.gap[i] === 1, air = gap || this.flying; this.clock += dt;
-    this.padTime = Math.max(0, this.padTime - dt); this.guard = Math.max(0, this.guard - dt); this.scrape = Math.max(0, this.scrape - dt); this.hitWait = Math.max(0, this.hitWait - dt); this.loose = Math.max(0, this.loose - dt * 3.5);
+    const p = this.world.path, t = this.tune, i = p.index(this.progress), ground = SURFACES[this.surface];
+    const loop = p.loop[i] === 1, air = this.flying; this.clock += dt;
+    this.padTime = Math.max(0, this.padTime - dt); this.scrape = Math.max(0, this.scrape - dt); this.hitWait = Math.max(0, this.hitWait - dt); this.loose = Math.max(0, this.loose - dt * 3.5);
     this.ghost = Math.max(0, this.ghost - dt); this.turbo = Math.max(0, this.turbo - dt); this.kickWait = Math.max(0, this.kickWait - dt); this.missWait = Math.max(0, this.missWait - dt);
     this.rub = Math.max(0, this.rub - dt * 1.5);
-    if (this.finish) c = noControls();
+    if (this.finish) c = { ...drive(this), boost: false, drift: false }; // the race is over: it drives on by itself
     // Quick off the mark, then builds; lets go at once. Small stick movements are finer still.
-    const raw = clamp(c.steer || 0, -1, 1), ask = raw * (.6 + .4 * Math.abs(raw));
-    this.steer += (ask - this.steer) * damp(ask * this.steer < 0 || Math.abs(ask) < Math.abs(this.steer) ? 15 : lerp(9.5, 5.5, Math.abs(this.steer)) * this.feel.quick, dt);
+    const raw = clamp(c.steer || 0, -1, 1), ask = raw * (.6 + .4 * Math.abs(raw)), was = this.steer;
+    this.steer += (ask - this.steer) * damp(ask * this.steer < 0 || Math.abs(ask) < Math.abs(this.steer) ? 19 : 11 * this.feel.quick, dt); if (!ask && Math.abs(this.steer) < .003) this.steer = 0;
     this.steerView = this.steer; this.pedal = c.brake ? Math.min(1, this.pedal + dt * 3.4) : 0;
 
     // Spills.
-    const j = this.offRoad || loop ? -1 : this.spill(), q = j < 0 ? undefined : PATCHES[p.patches[j].kind], over = q ? q.safe ? clamp((this.v - q.safe) / (t.top - q.safe), 0, 1) : 1 : 0;
+    const j = this.offRoad || loop ? -1 : this.spill(), q = j < 0 ? undefined : PATCHES[p.patches[j].kind], over = q ? q.safe ? clamp((Math.abs(this.v) - q.safe) / (t.top - q.safe), 0, 1) : 1 : 0;
     const loss = q ? Math.max(0, q.slip) * over * this.feel.slips : 0, saving = this.slick > .1 && this.steer * this.lat < -.2; // steering against the slide
     this.slick += (loss - this.slick) * damp(loss > this.slick ? 12 : saving ? 6 : 2.2 * this.feel.holds, dt); if (this.slick < .004) this.slick = 0;
     this.toldWait = Math.max(0, this.toldWait - dt); if (j < 0 && !this.toldWait) this.told = -1;
@@ -457,42 +474,49 @@ export class PlayerCar extends Car {
     if (q) this.toldWait = .8;
     const shake = q ? q.shake * over : 0;
 
-    this.power(dt, c, p.k);
-    // Speed. Running wide in a bend scrubs a little off, so steering in pays.
-    const wide = loop || air || this.finish ? 0 : Math.max(0, -this.h * Math.sign(p.k[i])) * clamp(Math.abs(p.k[i]) * 25, 0, 1) * (1 - Math.max(0, this.steer * Math.sign(p.k[i])));
-    // Nobody steering: the road still leads the car round, but only at a stroll.
-    this.hands = Math.abs(this.steer) > .1 ? Math.max(0, this.hands - dt * 5) : loop || air || Math.abs(p.k[i]) < .012 ? this.hands : Math.min(2, this.hands + dt);
-    const stroll = 1 - .08 * clamp(this.hands - .8, 0, 1);
+    this.power(dt, c);
+    if (this.away.on) { this.contact = 0; this.away.update(dt, time, c); this.again = 1.5; if (this.away.on) this.stray(dt, false); else this.pose(dt); this.company(dt); this.countLaps(time); return; }
     const drag = q ? q.drag * over * (this.boosting ? .5 : 1) : 0;
-    const cap = (1 - Math.min(.3, wide * t.scrub)) * t.top * ground.speed * (1 + (t.boostTop - 1) * this.push + .03 * this.draft)  * stroll * (1 - drag) * (this.offRoad ? .68 : 1) * lerp(1, .55, clamp((this.rub - .2) * 1.6, 0, 1)) * (this.finish ? .55 : 1);
-    if (!air) {
-      if (c.brake && !this.offRoad && !loop && !this.belted) this.v = Math.max(this.v > 0 ? 0 : -6, this.v - (this.v > 0 ? lerp(18, 48, this.pedal) * (1 - .5 * this.slick) : 14) * dt); // a tap only lifts
-      else if (this.v < cap) this.v = Math.min(this.v + this.motor(cap, this.push) * dt, Math.max(this.v, cap));
-      else this.v = Math.max(cap, this.v - (this.offRoad ? 26 : drag > .1 ? 34 : 13 * Math.min(1, (this.v / cap - 1) / .03)) * dt); // a little too fast hardly brakes it, so it runs on downhill
-      if (!this.offRoad) this.v -= p.tan[i].y * GRAVITY * Math.cos(this.h) * dt;
-      const kick = this.kick * damp(14, dt); this.kick -= kick; if (!c.brake) this.v += kick;
-    }
-    if (!this.flying && !this.offRoad) this.launch(dt); else if (this.offRoad && this.v < 17) this.v = Math.min(17, this.v + 60 * dt); // to get back from the table
+    const cap = t.top * ground.speed * (1 + (t.boostTop - 1) * this.push + .03 * this.draft) * (1 - drag) * lerp(1, .55, clamp((this.rub - .2) * 1.6, 0, 1)) * (this.finish ? .55 : 1);
+    const held = loop && this.v > this.lim.hold[i] * .55; // going round a loop: neither brakes nor doubts stop it
+    this.pedals(dt, held && c.brake ? { ...c, brake: false } : c, cap, loop ? 0 : p.tan[i].y * this.onward, air, drag > .1);
+    if (!air) { if (loop) this.v -= p.tan[i].y * GRAVITY * this.onward * dt; if (loop ? held || this.driven && this.v > 0 : this.driven && !c.brake && this.v > 0 && this.onward > .6) this.launch(dt, 160); }
 
     this.drift(dt, c, air, p.k[i]);
-    this.head(dt, loop || gap, ground.grip, shake);
-    this.sideways(dt, lim, loop);
-    this.wrongWay = this.v < -3 && !this.offRoad;
+    this.head(dt, loop, ground.grip, shake, (was + this.steer) / 2);
+    this.sideways(dt);
+    if (this.away.on) { this.away.update(0, time, c); this.company(dt); this.countLaps(time); return; } // it has just left the road
+    this.stray(dt, loop);
     this.touchdown();
-    this.idle = Math.abs(this.v) < 3 && !c.brake ? this.idle + dt : 0; if (this.idle > 2) this.respawn(); // safety net
     this.pose(dt, shake);
     const hard = this.knocked(dt, time); if (hard) { this.drop(); this.missWait = 1; this.onEvent('hit'); }
     this.company(dt);
     this.countLaps(time);
   }
 
+  /** Everything the feet do, and it changes nothing but `v`: gas, brake, reverse, rolling out, and the hill it is on. cap: as fast as the motor takes it here. slope: how much the way it points climbs. held: something sticky holds it back. */
+  protected pedals(dt: number, c: Controls, cap: number, slope: number, air = false, held = false) {
+    const on = c.gas && !c.brake ? 1 : 0; this.throttle += (on - this.throttle) * damp(on ? 12 : 8, dt); if (!on && this.throttle < .02) this.throttle = 0;
+    if (on) this.again = this.v > 30 ? 0 : Math.max(0, this.again - dt); const work = c.brake ? 0 : Math.max(this.throttle, +this.boosting); this.driven = work > .2; if (air) return;
+    if (c.brake) this.v = this.v > .6 ? Math.max(0, this.v - lerp(18, 48, this.pedal) * (1 - .5 * this.slick) * dt) : Math.max(-REVERSE, this.v - 17 * dt); // a tap only lifts
+    else if (this.v < 0 && work) this.v += 48 * work * dt;
+    else if (this.v < cap) this.v = Math.min(this.v + this.motor(cap, this.push) * (this.again > 0 ? 1.7 : 1) * work * dt, cap);
+    else this.v = Math.max(cap, this.v - (held ? 34 : 13 * Math.min(1, (this.v / cap - 1) / .03)) * dt); // a little too fast hardly brakes it, so it runs on downhill
+    this.v -= slope * GRAVITY * dt;
+    // Nobody on the gas: it rolls out, and what stands stays standing, unless it is really steep.
+    const fast = Math.abs(this.v), roll = c.brake ? 0 : (fast < 1.2 ? STAND : ROLL[0] + ROLL[1] * fast) * (1 - work) * dt; this.v = fast <= roll ? 0 : this.v - Math.sign(this.v) * roll;
+    const kick = this.kick * damp(14, dt); this.kick -= kick; if (!c.brake) this.v += kick;
+  }
+
+  private stray(dt: number, loop: boolean) { this.astray = this.onward < -.25 && this.v > 3 && !loop && !this.lost ? this.astray + dt : 0; this.wrongWay = this.astray > .5; }
+
   private give(why: PlayerCar['award'], fill: number) { this.boost = Math.min(1, this.boost + fill); this.award = why; this.awards++; }
   /** Loses the drift with nothing to show for it. */
   private drop() { this.driftDir = this.driftCharge = this.stage = this.stageFill = this.counter = 0; }
 
   /** Works out this.push, the one number behind every kind of boost. */
-  private power(dt: number, c: Controls, k: Float32Array) {
-    const p = this.world.path, t = this.tune;
+  private power(dt: number, c: Controls) {
+    const t = this.tune;
     if (!c.boost && this.burnFor <= 0 || this.boost <= 0 || this.offRoad) this.burning = false;
     if (c.boost && !this.burning && !this.offRoad && this.boost > (this.asked ? .25 : .08)) { // held down since the tank ran dry: wait for a worthwhile refill
       this.burning = true; this.burnFor = .3; this.boost -= .045; this.onEvent('boost'); this.jolt(3.6); // lighting it costs a little, so tapping is no trick
@@ -500,23 +524,20 @@ export class PlayerCar extends Car {
     this.asked = c.boost; this.burnFor = Math.max(0, this.burnFor - dt);
     const pad = this.padTime > 0; if (pad && !this.wasPad) this.jolt(3.6); this.wasPad = pad;
     this.boosting = this.burning || pad || this.turbo > 0;
-    // Eases itself back when the road bends too hard for the extra speed, and uses less of the tank while it does.
-    const bend = Math.max(Math.abs(k[p.index(this.progress)]), Math.abs(k[p.index(this.progress + this.v * .25)]), Math.abs(k[p.index(this.progress + this.v * .5)])), ease = 1 - .7 * clamp((bend * this.v * this.v - 50) / 50, 0, 1);
-    const n = +this.burning + +pad + +(this.turbo > 0), want = n ? (this.burning || pad ? 1 : .75) * ease + (n > 1 ? .2 * ease : 0) : 0; // two at once add a fifth, not double
-    this.push += (want - this.push) * damp(want > this.push ? 11 : this.boosting ? 4 : 1.7, dt); if (this.push < .002) this.push = 0;
-    if (this.burning) this.boost = Math.max(0, this.boost - t.boostDrain * (.45 + .55 * ease) * dt); else this.boost = Math.min(1, this.boost + .015 * dt);
+    const n = +this.burning + +pad + +(this.turbo > 0), want = n ? (this.burning || pad ? 1 : .75) + (n > 1 ? .2 : 0) : 0, bite = 1 - .7 * clamp((this.skid - .3) * 2, 0, 1); // two at once add a fifth, not double; sliding wheels pass little of it on
+    this.push += (want * bite - this.push) * damp(want * bite > this.push ? 11 : this.boosting ? 4 : 1.7, dt); if (this.push < .002) this.push = 0;
+    if (this.burning) this.boost = Math.max(0, this.boost - t.boostDrain * dt); else this.boost = Math.min(1, this.boost + .015 * dt);
   }
   /** The shove in the back at the start of a boost. Not again for a moment, so tapping gains nothing. */
   protected jolt(v: number) { if (!this.kickWait) { this.kick = v; this.kickWait = .9; } }
 
   /** Drift: more turn, some slide, and it earns boost. Steer in to tighten, against it to open the line; let go, or hold against it, to leave. */
   private drift(dt: number, c: Controls, air: boolean, k: number) {
-    const hold = c.drift && !this.offRoad && this.v > 14;
+    const hold = c.drift && this.v > 14;
     if (hold && !air && !this.driftDir && Math.abs(this.steer) > .2) this.driftDir = Math.sign(this.steer);
     if (this.driftDir) {
       const into = this.steer * this.driftDir; this.counter = into < -.5 ? this.counter + dt : 0;
-      if (this.offRoad) this.drop();
-      else if (!hold || this.counter > .4) {
+      if (!hold || this.counter > .22) {
         const s = this.stage; if (s) { this.turbo = Math.max(this.turbo, STAGE.push[s]); this.boost = Math.min(1, this.boost + STAGE.fill[s]); this.jolt(1 + s * .8); this.onEvent('drift'); }
         this.drop();
       } else if (!air) {
@@ -527,74 +548,81 @@ export class PlayerCar extends Car {
       }
     }
     this.drifting += ((this.driftDir || 0) - this.drifting) * damp(this.driftDir ? 9 : 14, dt); if (!this.driftDir && Math.abs(this.drifting) < .05) this.drifting = 0;
-    this.slip += (this.drifting * this.feel.tail * lerp(.42, .3, clamp(-this.steer * this.driftDir, 0, 1)) + clamp(this.lat * .09, -.38, .38) * this.slick - this.slip) * damp(7, dt); // on a spill the tail steps out
+    this.slip += (this.drifting * this.feel.tail * lerp(.42, .3, clamp(-this.steer * this.driftDir, 0, 1)) + clamp(this.lat * .09, -.38, .38) * this.slick + Math.sign(this.yaw) * this.skid * .17 * +!this.driftDir - this.slip) * damp(7, dt); // on a spill the tail steps out, and a little in a bend taken too fast
   }
 
-  /** Heading, relative to the road. */
-  private head(dt: number, rails: boolean, grip: number, shake: number) {
-    const p = this.world.path, i = p.index(this.progress), side = Math.sign(this.lateral) || 1, from = Math.abs(this.lateral) - p.hw[i], v = Math.abs(this.v);
-    p.frame(this.progress, f); if (this.flying) return;
-    if (this.offRoad) { // the road calls the car back, whatever the player does
-      this.offTime += dt;
-      const back = -side * clamp(.24 + from * .05, .24, .45);
-      this.h += (back - this.h) * damp(1 + 7 * Math.min(1, this.offTime / .7), dt); return;
+  /** How hard the tyres hold, as sideways pull in units per second per second: what they can turn at speed v is this over v. */
+  get hold() { return (HOLD[0] + HOLD[1] * this.tune.grip) * Math.sqrt(SURFACES[this.surface].grip) * (this.driftDir ? 1.28 : 1) * (1 - .25 * this.slick); }
+  /** The sharpest bend that way on the next few lengths, as seen from the seat: a hand that turns in early means that one. */
+  private bend(side: number) {
+    const p = this.world.path, on = this.onward; if (this.offRoad || Math.abs(on) < .3) return 0; let most = 0;
+    for (let t = 0; t < 4; t++) { const k = p.k[p.index(this.progress + this.v * on * t * .07)]; most = Math.max(most, side * Math.sign(on) * k / Math.max(.5, 1 - k * this.lateral)); } return most;
+  }
+  /** How fast a wheel turned to `side` turns it, all the way or by a share of `hand`, in radians a second. A turn the player makes themselves is made strong enough for the bend it leads into, and no stronger once the nose is well inside it. Not more than the tyres hold. */
+  lock(side: number, hand = 1) {
+    const v = Math.abs(this.v), calm = clamp(v / 10, 0, 1) * (1.42 - Math.min(v, this.tune.top) * .0195), off = turned(this.h - (this.onward < 0 ? Math.PI : 0)) * side, inside = clamp(off / .4, 0, 1);
+    const p = this.world.path, wide = clamp(-this.lateral * side * Math.sign(this.onward) / p.widthAt(this.progress), 0, 1); // whoever turned in late and is out wide has a little more in hand
+    return Math.max(this.tune.turn * calm * (1 + .3 * this.pedal + 1.8 * clamp(-off / .3, 0, 1)) * hand, // back towards the way the road goes is quicker than away from it
+       v * this.bend(side) * lerp(HELP + .2 * wide, .9 + .35 * wide, inside) * Math.min(1, hand * 1.4));
+  }
+
+  /** Heading, relative to the road. It is the player's alone: only a hand on the wheel turns it, and what aid() adds to that, except inside a loop and on the last bit of a launcher, where the toy grips the wheels. */
+  private head(dt: number, loop: boolean, grip: number, shake: number, hand: number) {
+    const p = this.world.path; p.frame(this.progress, f); if (this.flying) { this.yaw = 0; this.skid -= this.skid * damp(6, dt); return; }
+    const back = this.v < 0 ? -1 : 1, side = Math.sign(hand), v = Math.abs(this.v); let turn = side * this.lock(side, Math.abs(hand)) * back;
+    if (this.driftDir) { // round and round by itself, tighter with the wheel turned in, wider with it turned out; the further round the nose is, the heavier, so it slides instead of spinning
+      const into = hand * this.driftDir, lock = this.lock(this.driftDir); turn = this.driftDir * lock * (into > 0 ? .55 + .72 * into : .55 + .75 * into); if (turn * this.h > 0) turn *= clamp(1 - (Math.abs(this.h) - .45) / .8, .25, 1);
     }
-    // Heavier the faster it goes, except that a boost never takes any steering away.
-    const push = Math.abs(this.steer), calm = clamp(v / 12, 0, 1) * (1.42 - Math.min(v, this.tune.top) * .0115) * (this.v < 0 ? -1 : 1);
-    let turn = this.steer * this.tune.turn * calm * (1 + .3 * this.pedal); // braking tucks the nose in
-    if (this.driftDir) turn = turn * 1.28 + this.driftDir * .42;
-    if (this.steer * side > 0 && this.guard) turn *= .2; // just back on: no steering straight off again
-    turn *= this.steer * this.lat < 0 ? 1 : 1 - .5 * this.slick; // on a spill the front washes out; steering against the slide still bites
-    // Turning gets heavier the further the nose points off the road, so a long drift slides instead of spinning.
-    if (turn * this.h > 0) turn *= clamp(1 - (Math.abs(this.h) - .3) / .75, 0, 1);
-    if (rails) turn *= .35;
-    // Near the edge the road leans the car inwards, less so in a real bend (that one is for the player to steer) or if they mean it. Ahead of a narrow place it starts early.
-    const zone = Math.min(this.feel.kerb[3], p.hw[i] * .55), near = Math.abs(this.lateral) - this.lim.soon[i], squeeze = p.hw[i] - this.lim.soon[i] > .4;
-    if (this.v > 4) turn -= side * clamp(((squeeze ? near : from) + zone) / 2.4, 0, 1) * this.feel.kerb[0] * (squeeze ? 1.3 : clamp(1.3 - (f.k * side > 0 ? this.feel.kerb[2] : 1) * Math.abs(f.k) * 22, 0, 1)) * (1 - this.feel.kerb[1] * Math.max(0, this.steer * side));
-    // The road does most of the bend while the player is not steering, and hands over as they do.
-    const assist = rails || this.finish ? 1 : lerp(.68, .56, push) + .08 * Math.min(1, this.push) - .2 * this.slick, bend = f.k * this.v * Math.cos(this.h) / Math.max(.35, 1 - f.k * this.lateral);
-    this.h += (turn - bend * (1 - assist)) * dt;
-    this.h += (Math.sin(this.clock * 7) * this.slick + Math.sin(this.clock * 41) * 1.6 * shake) * dt; // the tail wanders, crumbs jiggle
-    this.h -= this.h * damp((this.driftDir ? 1.7 : lerp(4.8, 3.1, push)) * grip * (1 - .75 * this.slick), dt);
-    const out = Math.sign(this.h), most = this.strait(out) / Math.max(20, v); if (this.h * out > most) this.h -= (this.h - out * most) * damp(12, dt); // the launcher sets it straight for the jump
-    this.h = clamp(this.h, -1.1, 1.1);
+    turn *= hand * this.lat < 0 ? 1 : 1 - .35 * this.slick; // on a spill the front washes out; steering against the slide still bites
+    if (!loop && !this.driftDir) turn = this.aid(dt, turn, hand);
+    // Too fast for the bend: the tyres slide, it runs wide and loses speed until they hold again.
+    const most = this.hold / Math.max(8, v), over = loop ? 0 : clamp((Math.abs(turn) / most - 1.1) * 2.5, 0, 1); this.skid += (over - this.skid) * damp(over > this.skid ? 9 : 6, dt); if (this.skid < .004) this.skid = 0;
+    turn = clamp(turn, -most, most) * (1 - .1 * this.skid); if (!loop) this.v -= Math.sign(this.v) * Math.min(v, this.skid * this.tune.scrub * 8 * dt);
+    if (loop) { turn *= .35; const on = this.onward < 0 ? Math.PI : 0, off = turned(this.h - on), to = clamp(this.lateral * (on ? .05 : -.05), -.2, .2); this.h += (to - off) * damp(4.5, dt); }
+    this.yaw = turn; this.h += turn * dt + (Math.sin(this.clock * 7) * this.slick * Math.min(1, v / 20) + Math.sin(this.clock * 41) * 1.6 * shake) * dt; // the tail wanders, crumbs jiggle
+    const k = this.lim.lead[p.index(this.progress)], left = k ? p.delta(p.wrap(this.progress), this.lim.launchers[k - 1].b * p.ds) : 99; if (left < 7 && this.driven && this.v > 8 && Math.abs(this.h) < .7) this.h -= this.h * damp(9, dt);
+    this.h = turned(this.h);
   }
 
-  /** Moves the car, then deals with whatever is at the edge: a lip to slide along, or the open table. */
-  private sideways(dt: number, lim: Limits, loop: boolean) {
+  /** Takes the sting out of a key held a little too long or let go a little too soon. It works on what the player does, and for a moment after; whoever does nothing in a bend still runs straight on. */
+  private aid(dt: number, turn: number, hand: number) {
+    const p = this.world.path, on = this.onward < 0 ? Math.PI : 0, off = turned(this.h - on), much = Math.abs(hand); if (this.v < 4 || Math.abs(off) > 1) { this.calm = this.past = 0; return turn; }
+    const k = p.k[p.index(this.progress)], road = this.v * Math.cos(this.h) * k / Math.max(.5, 1 - k * this.lateral), away = hand * off > 0; // how fast the road itself turns under it
+    if (much > .15) { this.calm = 1; this.last = Math.sign(hand); this.past = away ? this.past + dt : 0; } else { this.calm = Math.max(0, this.calm - dt / AID.after); this.past = Math.max(0, this.past - dt * 3); }
+    if (much > .15 && away && (turn - road) * off > 0) {
+      const edge = clamp((this.lateral * Math.sign(hand) * (on ? -1 : 1) - p.widthAt(this.progress)) / 2 + 1, 0, 1), ease = clamp(Math.abs(off) / AID.ease / (1 - AID.narrow * edge), 0, 1);
+      turn = road + (turn - road) * (1 - ease * (1 - clamp((this.past - AID.meant) / .4, 0, 1)));
+    }
+    return turn + (road * AID.share * +(this.last * road > 0) - off * AID.rate) * Math.min(1, this.calm * 1.5) * (1 - clamp(much / .3, 0, 1)) * (1 - clamp((Math.abs(off) - AID.within) / .15, 0, 1));
+  }
+
+  /** Moves the car, on the ground or in the air, and hands it over where the road ends. */
+  private sideways(dt: number) {
     const p = this.world.path, was = this.lateral;
     if (this.flying) {
       this.fly(dt, this.steer); if (!this.flying && this.airTime === 0) return; // put back after a fall
-      this.skew -= this.skew * damp(1.8, dt); this.h = clamp(Math.atan2(this.across, this.fore) + this.skew, -1.1, 1.1); this.lat = this.across;
-      if (!this.flying) { this.loose = 1; const i = p.index(this.progress), edge = p.wall[i] ? p.hw[i] - this.takes.lip : lim.reach[this.lateral > 0 ? 1 : 0][i]; if (Math.abs(this.lateral) > edge) this.lateral = Math.sign(this.lateral) * edge; }
+      this.h = turned(Math.atan2(this.across, this.fore) + this.skew); this.lat = this.across;
+      if (!this.flying) { this.loose = 1; this.v *= Math.cos(this.skew); } // what is left of its speed is what the wheels roll along with
+      else if (this.away.air(dt)) return; // out there the road, tipped in a bend, says nothing about where the ground is
       this.slide = (this.lateral - was) / Math.max(dt, 1e-4); return;
     }
     const s0 = p.wrap(this.progress), along = this.v * Math.cos(this.h), ds = along / Math.max(.35, 1 - f.k * this.lateral) * dt; let move = this.v * Math.sin(this.h) - this.drifting * this.v * .085 / SURFACES[this.surface].grip;
     // With grip the car goes where it points. Without, it keeps going where it was going, and a bend carries it outwards.
     if (this.slick || this.loose) {
       const counter = this.steer * this.lat < -.2 ? 2.2 : 1;
-      this.lat += (move - this.lat) * damp(Math.min(lerp(30, 1.4, Math.sqrt(this.slick)) * counter, lerp(30, 7, this.loose)), dt); this.lat = clamp(this.lat - f.k * this.v * this.v * .2 * this.slick * dt, -11, 11); move = this.lat;
+      this.lat += (move - this.lat) * damp(Math.min(lerp(30, 5, Math.sqrt(this.slick)) * counter, lerp(30, 7, this.loose)), dt); this.lat = clamp(this.lat - f.k * along * along * dt, -16, 16); move = this.lat;
     } else this.lat = move;
-    this.progress += ds;
-    if (!this.offRoad) { this.lip(along, move); if (this.spring(s0, ds, along, move)) { this.airborne = true; this.hush = false; this.onEvent('hop'); } else this.crest(along, move); }
-    if (this.flying) { this.skew = this.h - Math.atan2(this.across, this.fore); this.lateral += this.across * dt; this.slide = this.across; return; }
-    this.checkPads(s0, s0 + Math.max(0, ds), this.lateral);
-    const i = p.index(this.progress), side = Math.sign(this.lateral + move * dt) || 1;
-    const far = lim.reach[side > 0 ? 1 : 0], x = p.wrap(this.progress) / p.ds, reach = lerp(far[i], far[(i + 1) % p.n], x - Math.floor(x)); // read smoothly, or it would lead the car in by stairs
-    if (this.offRoad && move * side > 0) move *= clamp((reach - Math.abs(this.lateral)) / 2, 0, 1); // the shoulder runs out softly
-    this.lateral += move * dt;
-    if (Math.abs(this.lateral) > reach) {
-      const into = Math.sin(this.h) * side; this.lateral = reach * side; if (this.lat * side > 0) this.lat = 0;
-      if (p.wall[i]) {
-        if (into > .4 && this.v > 18 && !this.scrape && !this.hitWait) { this.v *= 1 - into * .45; this.hitWait = 1.2; this.drop(); this.onEvent('hit'); }
-        this.scrape = .15; this.rub = Math.min(1, this.rub + dt * 2.7); // a touch costs nothing, leaning on it does
-      }
-      if (into > 0) this.h -= this.h * damp(16, dt); // slide along it
-    }
+    this.progress += ds; p.frame(this.progress, f0); this.h = turned(this.h - Math.atan2(f0.tan.dot(f.right), f0.tan.dot(f.tan))); // the road bends away under it, the nose stays where it is
+    this.over(along, move); if (this.spring(s0, ds, along, move)) { this.airborne = true; this.hush = false; this.onEvent('hop'); } else this.crest(along, move);
+    if (this.flying) { this.skew = turned(this.h - Math.atan2(this.across, this.fore)); this.lateral += this.across * dt; this.slide = this.across; return; }
+    if (ds > 0) this.checkPads(s0, s0 + ds, this.lateral);
+    this.lateral += move * dt; this.away.edge(dt, move); if (this.away.on) return;
     this.slide = (this.lateral - was) / Math.max(dt, 1e-4);
-    const out = Math.abs(this.lateral) - p.hw[i];
-    if (!this.offRoad && out > .5) { this.offRoad = true; this.offTime = 0; this.drop(); this.onEvent('off'); }
-    else if (this.offRoad && out < -.3) { this.offRoad = false; this.guard = 1.3; this.onEvent('back'); }
+  }
+  /** Rolled over the edge of a jump, forwards at the lip or the wrong way at its far side: from there it flies, only as fast as it was going. */
+  private over(along: number, across: number) {
+    const p = this.world.path; if (this.flying || !p.gap[p.index(this.progress)]) return; if (along >= 0) { this.lip(along, across); return; }
+    const s = p.wrap(this.progress), j = this.lim.jumps.reduce((a, b) => p.wrap(b.b * p.ds - s) < p.wrap(a.b * p.ds - s) ? b : a); this.hush = false; this.leave(along, across); this.y = p.pos[j.b].y + p.right[j.b].y * this.lateral; this.alt = this.y - this.bed();
   }
 
   /** Leaving the ground and coming back to it. Down straight and tidy is worth a little push. */
@@ -623,32 +651,21 @@ export class PlayerCar extends Car {
   }
 
   private pose(dt: number, shake = 0) {
-    const p = this.world.path, side = Math.sign(this.lateral), down = this.flying ? 0 : clamp((Math.abs(this.lateral) - p.widthAt(this.progress)) / 2.4, 0, 1);
-    p.frame(this.progress, f);
-    this.pos.copy(f.pos).addScaledVector(f.right, this.lateral); if (this.flying) this.pos.y = this.y;
-    const y = this.pos.y; if (down) { // off the object: it drops to the table as anything does, and climbs back up over the edge
-      const bed = lerp(y, p.base[p.index(this.progress)] || 0, down * down * (3 - 2 * down)); this.low += this.sink * dt - GRAVITY / 2 * dt * dt; this.sink -= GRAVITY * dt;
-      if (this.low > bed) this.dropped = true; else { if (this.dropped && this.sink < -4) { this.impact = -this.sink; this.landings++; } this.dropped = false; this.low = bed; this.sink = Math.min(0, (bed - this.rest) / Math.max(dt, 1e-4)); }
-      this.rest = bed;
-      this.pos.y = this.low;
-    } else { this.low = this.rest = y; this.sink = this.dropped || this.flying ? 0 : Math.min(0, f.tan.y * this.v); this.dropped = false; this.pos.y += this.flying ? 0 : this.sag; }
+    const p = this.world.path; p.frame(this.progress, f);
+    this.pos.copy(f.pos).addScaledVector(f.right, this.lateral); if (this.flying) this.pos.y = this.y; else this.pos.y += this.sag;
     this.pos.y += Math.abs(Math.sin(this.clock * 47)) * .09 * shake;
-    this.tilt += (clamp((y - (p.base[p.index(this.progress)] || 0)) * down * (1 - down) * 1.2, 0, .35) * side - this.tilt) * damp(14, dt);
-    this.pos.add(this.ease); this.ease.multiplyScalar(1 - damp(9, dt));
-    this.stance(dt, this.h + this.slip + Math.sin(this.clock * 9) * .16 * this.slick, this.roll(dt) + this.tilt + Math.sin(this.clock * 53) * .03 * shake);
+    this.stance(dt, this.h + this.slip + Math.sin(this.clock * 9) * .16 * this.slick, this.roll(dt) + Math.sin(this.clock * 53) * .03 * shake);
   }
 
   /** How far it leans over on purpose. Cars only sway a little on their springs. */
   protected roll(_dt: number) { return this.steer * -.05; }
 
-  protected fell() { this.safe = this.progress + this.before(); this.respawn(); }
-  /** Back to the middle of the road, rolling and pointing the right way. The picture catches up smoothly. */
+  protected fell() { this.away.fell(); }
+  /** Back on the middle of the road where it left it, standing, and pointing the right way. The picture cuts there at once. */
   respawn() {
-    const was = this.pos.clone();
-    this.progress = this.safe; this.lateral = this.h = this.slip = this.tilt = this.slide = this.idle = this.lat = this.alt = this.vy = this.slick = this.kick = this.rub = this.contact = this.loose = this.skew = this.sag = this.airTime = 0; this.v = 24;
-    this.offRoad = this.airborne = this.flying = this.wrongWay = false; this.drop(); this.drifting = 0; this.ghost = 1.5;
-    this.ease.set(0, 0, 0); this.pose(0); this.ease.copy(was).sub(this.pos); this.pos.copy(was);
-    this.onEvent('respawn');
+    this.progress = this.safe = this.away.place(); this.v = this.lateral = this.h = this.slip = this.slide = this.lat = this.alt = this.vy = this.slick = this.kick = this.rub = this.contact = this.loose = this.skew = this.sag = this.settle = this.rock = this.airTime = 0;
+    this.lost = this.skid = this.yaw = this.throttle = this.push = this.turbo = this.astray = this.padTime = 0; this.offRoad = this.airborne = this.flying = this.wrongWay = this.burning = this.boosting = false; this.drop(); this.drifting = 0; this.ghost = 1.5; this.again = this.progress > 40 ? 1.5 : 0; // no trick for the start
+    this.pose(0); this.onEvent('respawn');
   }
 }
 
@@ -679,6 +696,8 @@ export function clash(a: Racer, b: Racer) {
   along(ra, aw + bw * cos + bl * sin); along(rb, bw + aw * cos + al * sin); along(fa, al + bl * cos + bw * sin); along(fb, bl + al * cos + aw * sin);
   return Math.max(0, least);
 }
+/** 1, or -1 for a player who faces the wrong way, and the speed along the road that comes of it. */
+const facing = (r: Racer) => r.isPlayer && (r as PlayerCar).onward < 0 ? -1 : 1, speed = (r: Racer) => r.v * facing(r);
 /** Keeps cars apart. The rival does nearly all of the moving, so that they never stand in each other and the player hardly feels it. onBump gets real knocks only, with a strength of 0 to 1. */
 export function bumpCars(racers: Racer[], onBump: (strength: number) => void) {
   for (const r of racers) r.pack = racers;
@@ -691,7 +710,7 @@ export function bumpCars(racers: Racer[], onBump: (strength: number) => void) {
     const k = p.index(a.progress), t = p.tan[k], r = p.right[k], on = out.dot(t), over = out.dot(r), nose = Math.abs(on) > Math.abs(over);
     const back = ds > 0 ? b : a, front = ds > 0 ? a : b, fresh = a.now - (a.knocks.get(b) ?? -9) > 1.2;
     // Nose to tail counts the speed difference, side by side counts how fast they came together.
-    const knock = clamp(((nose ? back.v - front.v : (b.slide - a.slide) * Math.sign(dl)) - 5) / 13, 0, 1);
+    const knock = clamp(((nose ? speed(back) - speed(front) : (b.slide - a.slide) * Math.sign(dl)) - 5) / 13, 0, 1);
     const roomy = (a.lateral + b.lateral > 0) === a.isPlayer ? 1 : -1, dir = Math.abs(dl) > .2 ? Math.sign(dl) : roomy; // dead in line: the rival takes the wider side
     const { firm, rim } = takes(a.spec.kind), apart = Math.min(firm, deep * firm + 1.5) * a.step, most = 30 * a.step, edge = p.widthAt(a.progress) - rim; let left = apart;
     const move = (r: Racer, s: number, k: number) => { const was = r.lateral; if (was * s < edge) r.lateral = s * Math.min(edge, was * s + k); const by = r.lateral - was; r.pos.addScaledVector(p.right[p.index(r.progress)], by); left -= Math.abs(by); return Math.abs(by); }; // never off the road
@@ -704,7 +723,7 @@ export function bumpCars(racers: Racer[], onBump: (strength: number) => void) {
     if (!nose) first.slide = way * clamp(second.slide * way, first.slide * way, 22); // carried along by the shove, or it would steer straight back into it
     part(first, way, second.isPlayer ? 1 : .5); if (second.isPlayer) move(second, -way, Math.max(0, left)); else part(second, -way, .5); // whatever the first has no room for, the second does
   // Nose into tail: both end up at the same speed and nothing is gained; the player's car is the heavier one, as it feels better that way. Side by side the one behind lifts off.
-    if (back.v > front.v) { if (back.isPlayer && Math.abs(ds) > 1) { const d = back.v - front.v; front.v += d * .87; back.v -= d * .13; } else if (!back.isPlayer) { if (nose && fresh) front.v += (back.v - front.v) * .13; back.v = Math.max(front.v, nose ? 0 : back.v - 60 * a.step); } else front.v -= 20 * a.step; }
+    let v0 = speed(back), v1 = speed(front); if (v0 > v1) { if (back.isPlayer && Math.abs(ds) > 1) { const d = v0 - v1; v1 += d * .87; v0 -= d * .13; } else if (!back.isPlayer) { if (nose && fresh) v1 += (v0 - v1) * .13; v0 = Math.max(v1, nose || front.isPlayer && v0 < 1 ? 0 : v0 - 60 * a.step); } else if (v1 > 0) v1 -= 20 * a.step; back.v = v0 * facing(back); front.v = v1 * facing(front); }
     if (knock > 0 && fresh && (a.isPlayer || b.isPlayer)) { a.knocks.set(b, a.now); onBump(knock); }
   }
 }

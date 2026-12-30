@@ -2,6 +2,7 @@ import { Layout, box, cyl } from '../layout';
 import { Path, PathDef, clamp } from '../path';
 import type { Collider } from '../racers';
 import { trackLayout } from '../track';
+import '../beside/garage';
 
 export { GARAGE_ART as ART } from './garage_art';
 

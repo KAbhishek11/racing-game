@@ -4,7 +4,7 @@ import { Racer } from '../racers';
 import { Path, clamp } from '../path';
 import { RaceInfo } from '../races';
 import { isMuted, toggleMute } from '../audio';
-import { touch } from '../input';
+import { readControls, touch } from '../input';
 import { read, store } from '../store';
 import { calm, clock, ordinal, ui } from './dom';
 import { icon } from './icons';
@@ -12,7 +12,7 @@ import { glyph } from './keys';
 import { Corner, arrowPath, corners } from './corners';
 import { countdown } from './intro';
 
-type Me = Racer & { boost: number; wrongWay: boolean; offRoad?: boolean; stage?: number; stageFill?: number };
+type Me = Racer & { boost: number; wrongWay: boolean; offRoad?: boolean; onward?: number; hold?: number; stage?: number; stageFill?: number };
 /** Best time through each third of the lap. */
 type Splits = [number, number, number];
 /** Drawn here because the shared 'reset' does not say road: a hop back onto the lane. */
@@ -33,7 +33,7 @@ export function ringOf(p: Racer) { const g = p.world.gates, all = g.filter(x => 
 export class Hud {
   private last = new Map<string, string>(); private el: Record<string, HTMLElement> = {}; private leaning: HTMLElement[]; private lean = 0;
   private turns: Corner[]; private corner?: Corner; private plane: boolean; private rises: boolean; private flash = 0; private t = 0;
-  private place = 0; private rival = { place: 0, for: 0 }; private trouble = 0; private mark = { at: 0, t: 0 };
+  private place = 0; private rival = { place: 0, for: 0 }; private trouble = 0; private away = 0; private back = 0; private near = 0; private mark = { at: 0, t: 0 };
   /** Where a single lap turns for home. */ private home: number; private key: string; private best: Splits; private third = -1; private since = 0;
   private chart: { c: CanvasRenderingContext2D; road: CanvasRenderingContext2D; dpr: number; at: (x: number, z: number) => [number, number]; turned: boolean; order: number[]; done: string };
   constructor(private path: Path, private laps: number, private count: number, ev: RaceInfo, h: { pause: () => void; reset: () => void }) {
@@ -43,6 +43,7 @@ export class Hud {
         <div class="gaps"><p class="got" id="h-stars" role="img">${icon('star')}<b></b></p><p id="h-ahead" aria-hidden="true" hidden><i></i><b></b></p><p id="h-behind" aria-hidden="true" hidden><i></i><b></b></p></div></div>
       <div class="call" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path class="edge"/><path/></svg><b id="h-grade"></b><span><em id="h-feel"></em><i id="h-far"></i></span></div>
       <p class="warn" hidden><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M5 23V10a7 7 0 0 1 14 0v3h4l-6 7-6-7h4v-3a3 3 0 0 0-6 0v13z"/></svg>Wrong way!</p>
+      <p class="note" role="status" hidden></p>
       <canvas class="map" aria-hidden="true"></canvas>
       <div class="dash"><p class="speed"><span id="h-speed">0</span><small>km/h</small></p><div class="stages" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="tank">${glyph('boost')}${FLAME}<div class="meter" role="img" aria-label="Boost"><i class="soon"></i><i class="full"></i></div></div></div>
@@ -54,7 +55,7 @@ export class Hud {
     const hud = ui().firstElementChild as HTMLElement, q = (s: string, from: ParentNode = hud) => from.querySelector<HTMLElement>(s)!, pads = document.getElementById('touch')!;
     for (const id of ['place', 'time', 'lap', 'best', 'ahead', 'behind', 'grade', 'feel', 'far', 'speed', 'stars']) this.el[id] = q('#h-' + id);
     // On a phone the meters live round the thumb buttons instead.
-    Object.assign(this.el, { call: q('.call'), warn: q('.warn'), reset: q('#reset'), sound: q('#sound'), digit: q('.place b'), suffix: q('.place i'), tank: touch ? q('.tbw.boost', pads) : q('.tank'), stages: touch ? q('.tbw.drift', pads) : q('.stages') });
+    Object.assign(this.el, { note: q('.note'), call: q('.call'), warn: q('.warn'), reset: q('#reset'), sound: q('#sound'), digit: q('.place b'), suffix: q('.place i'), tank: touch ? q('.tbw.boost', pads) : q('.tank'), stages: touch ? q('.tbw.drift', pads) : q('.stages') });
     this.el.fill = touch ? q('.arc', this.el.tank) : q('.meter .full'); this.el.soon = q('.meter .soon'); this.el.press = q('.tank .glyph'); pads.classList.toggle('flying', this.plane); pads.classList.toggle('riding', ev.kind === 'bike');
     this.leaning = ['.info', '.map', '.dash', '.call'].map(s => q(s)); this.turns = corners(path); this.home = turning(path);
     // A button that keeps the focus would be pressed again by the drift key.
@@ -81,7 +82,7 @@ export class Hud {
     if (frame % 2 === 0) { this.set('time', clock(p.finish || Math.max(0, time))); if (!this.plane) this.callout(p); }
     if (frame % 3 === 0) this.draw(p, all);
     if (frame % 15 === 0) { this.gaps(p, all); this.hear(); }
-    this.tank(p); this.sectors(p, time); this.rescue(p, time, dt);
+    this.tank(p); this.sectors(p, time); this.rescue(p, time, dt); if (!this.plane) this.notice(p, dt);
   }
   /** Place and lap. Two cars side by side swap places many times a second, so a new place has to last a moment before it shows. */
   private standing(p: Me, place: number, dt: number) {
@@ -131,21 +132,36 @@ export class Hud {
   private rescue(p: Me, time: number, dt: number) {
     const m = this.mark; if (time < 1 || Math.abs(p.progress - m.at) > 5) { m.at = p.progress; m.t = time; }
     // A helicopter hangs still, or goes straight up, on purpose.
-    const bad = !p.finish && (p.wrongWay || !!p.offRoad || time - m.t > (this.rises ? 4 : .8)); this.trouble = bad ? Math.min(2, this.trouble + dt) : Math.max(0, Math.min(1.3, this.trouble) - dt * 4);
-    if (this.fresh('lost', String(this.trouble > 1.1))) this.el.reset.classList.toggle('needed', this.trouble > 1.1); if (this.fresh('wrong', String(p.wrongWay && !p.finish))) this.el.warn.hidden = !p.wrongWay || !!p.finish;
+    const turned = this.turned(p, dt), idle = !this.plane && !this.trying(p); if (idle) m.t = time; // left standing is not stuck
+    const bad = !p.finish && !this.lost(p) && (turned || time - m.t > (this.rises ? 4 : .8)); this.trouble = bad ? Math.min(2, this.trouble + dt) : Math.max(0, Math.min(1.3, this.trouble) - dt * 4);
+    if (this.fresh('lost', String(this.trouble > 1.1))) this.el.reset.classList.toggle('needed', this.trouble > 1.1); if (this.fresh('wrong', String(turned))) this.el.warn.hidden = !turned;
+  }
+  /** A car that is falling, or being put back. A plane has a number of its own by that name. */
+  private lost(p: Me) { return !this.plane && !!(p as { lost?: number }).lost; }
+  private trying(p: Me) { const c = readControls(false); return c.gas || c.brake || Math.abs(p.v) > 5; }
+  /** Driving the wrong way round, which the vehicle knows itself, or standing with the back to where the road goes for longer than turning round takes. */
+  private turned(p: Me, dt: number) {
+    this.back = !p.finish && !this.lost(p) && !p.offRoad && !p.drifting && (p.onward ?? 1) < -.35 && Math.abs(p.v) < 8 ? this.back + dt : 0; return !p.finish && !this.lost(p) && !p.offRoad && (p.wrongWay || this.back > 1.4);
+  }
+  /** Beside the road, or on the way back to it. A wheel over the edge for a moment is not worth a word. */
+  private notice(p: Me, dt: number) {
+    this.away = p.offRoad && !this.lost(p) && !p.finish ? this.away + dt : 0; const say = this.lost(p) && !p.finish ? 'lost' : this.away > .45 ? 'off' : ''; if (!this.fresh('note', say)) return;
+    const e = this.el.note; e.hidden = !say; if (say) e.innerHTML = say === 'lost' ? '<b>Back to the track</b>' : `<b>Off the track</b><span>Steer back, or ${touch ? 'tap' : 'press'} ${glyph('reset', { always: true })}</span>`;
   }
   private callout(p: Me) {
-    const s = this.path.wrap(p.progress), see = Math.max(34, p.v * 1.7); let best: Corner | undefined, dist = Infinity;
-    if (!p.finish && !p.offRoad && !p.wrongWay) for (const c of this.turns) {
+    const s = this.path.wrap(p.progress), fast = Math.max(20, p.v), see = (c: Corner) => Math.max(34, fast * (c.grade && c.grade < 3 ? 2.3 : 1.7)); let best: Corner | undefined, dist = Infinity, first = Infinity; // the sharp ones need slowing down for, so they are called sooner, and before a gentle one that comes first
+    if (!p.finish && !p.offRoad && !this.lost(p) && this.el.warn.hidden) for (const c of this.turns) {
       const len = c.to - c.from, d = this.path.wrap(c.from - s), inside = this.path.length - d; // how far past the entry we are
-      if (inside < Math.min(len * .45, 26)) { best = c; dist = 0; break; } if (d < see && d < dist) { best = c; dist = d; }
+      if (inside < Math.min(len * .45, 26)) { best = c; dist = 0; break; } const rank = d - (c.grade && c.grade < 3 ? fast * .6 : 0); if (d < see(c) && rank < first) { best = c; dist = d; first = rank; }
     }
     const { call } = this.el; if (best !== this.corner) {
       this.corner = best; call.hidden = !best; if (!best) return;
-      const d = arrowPath(best); call.querySelectorAll('path').forEach(e => e.setAttribute('d', d)); this.set('grade', best.grade ? String(best.grade) : ''); this.set('feel', best.label || FEEL[best.grade]);
+      const d = arrowPath(best); call.querySelectorAll('path').forEach(e => e.setAttribute('d', d)); this.set('grade', best.grade ? String(best.grade) : ''); 
       call.dataset.g = best.grade > 4 ? 'easy' : best.grade > 2 || !best.grade ? 'mid' : 'hard'; if (!calm()) call.animate([{ opacity: 0, transform: 'translateY(-12px) scale(1.25)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,1.3,.4,1)' });
     }
-    if (best) this.set('far', dist ? `${Math.ceil(dist / 5) * 5} cm` : 'Now');
+    if (!best) return; this.set('far', dist ? `${Math.ceil(dist / 5) * 5} cm` : 'Now');
+    // Faster than the tyres will hold in it: the name of the bend gives way to what to do.
+    const most = best.k && p.hold ? Math.sqrt(p.hold / best.k) : 99, hot = !p.drifting && p.v > most * ((best.angle > 120 ? 1.05 : 1.14) - this.near * .06) && dist < p.v * 1.5; this.near = +hot; if (this.fresh('hot', String(hot))) call.classList.toggle('hot', hot); this.set('feel', hot ? 'Slow down' : best.label || FEEL[best.grade]);
   }
   /** Fits the whole course into the map, lying down if it is tall. */
   private plot(cv: HTMLCanvasElement) {

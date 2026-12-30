@@ -10,7 +10,8 @@ const TAU = Math.PI * 2, ease = (t: number) => { t = clamp(t, 0, 1); return t * 
 export const turnTo = (from: number, to: number) => { const d = (to - from) % TAU; return d > Math.PI ? d - TAU : d < -Math.PI ? d + TAU : d; };
 
 /** How the field lines up: rivals' skill and lanes, grid spacing and offset, and speed off the line. */
-export const PLANE_GRID = { skills: [.97, .935, .86], lanes: [-2.2, 2.2, 0], slot: 4.5, side: 2.3, v0: 12 };
+/** closer: so much nearer to the quickest are the others when all are at their keenest. */
+export const PLANE_GRID = { skills: [.97, .935, .86], closer: .75, lanes: [-2.2, 2.2, 0], slot: 4.5, side: 2.3, v0: 12 };
 
 /** Size of a plane for touching things: smaller than it looks, so a wing tip never costs anything. */
 const R = 1.05;
@@ -155,7 +156,7 @@ const TIGHT = 12;
 const RUB = 2;
 /** Computer pilot: follows the course in its own lane, through every hoop, and round anything that moves. */
 export class AiPlane extends Racer {
-  protected limit: Float32Array; private way: World; private room: Float32Array; private x = new Spring(); private y = new Spring(); protected bank = new Spring(); /** More room for others than wings need. */ protected wide = 0; private next = 0; private round = new Map<Mover, THREE.Vector2>(); /** Which way something solid ahead presses it, sideways and up. */ private hem = new THREE.Vector2(); private charge = .4; private set = false; private idle = 0;
+  protected limit: Float32Array; private way: World; private room: Float32Array; private x = new Spring(); private y = new Spring(); protected bank = new Spring(); /** More room for others than wings need. */ protected wide = 0; private next = 0; private round = new Map<Mover, THREE.Vector2>(); /** 0 to 1: how little it eases off when it leads, set by makeField. */ keen = 0; /** Which way something solid ahead presses it, sideways and up. */ private hem = new THREE.Vector2(); private charge = .4; private set = false; private idle = 0;
   /** `waits`: the slowest of the field, who hangs back for the player when ahead or only just behind, so that a beginner too has someone to race. */
   constructor(spec: Spec, world: World, public skill: number, private lane: number, private waits = false) {
     super(spec, world, false);
@@ -181,7 +182,7 @@ export class AiPlane extends Racer {
     const ahead = p.k[p.index(this.progress + this.v * .4)], left = p.length * w.laps - this.progress;
     // Gentle rubber band keeps the pack in sight without ever teleporting. It lets go over the last lap, so the finish is earned; only for someone well behind do they ease off right to the end, and not for a plane that nobody has touched for a while (`c` is what the player does).
     this.idle = c.steer || c.pitch ? 0 : this.idle + dt;
-    const lag = leader - this.progress, alone = this.idle > 5, band = 1 + clamp(lag / 240, alone ? 0 : -.11, .06) * clamp(left / p.length, .35, 1) + (alone ? 0 : this.waits ? clamp((lag - 40) / 250, -.25, 0) : clamp((lag + 60) / 900, -.22, 0));
+    const lag = leader - this.progress, alone = this.idle > 5, kind = 1 - this.keen * .5, band = 1 + clamp(lag / 240, alone ? 0 : -.11 * kind, .06) * clamp(left / p.length, .35, 1) + (alone ? 0 : this.waits ? clamp((lag - 40) / 250, -.25, 0) : clamp((lag + 60) / 900, -.22, 0)) * (1 - this.keen);
     let target = this.limit[i] * this.skill * band;
     if (this.charge > 1 && !this.finish && Math.abs(p.k[i]) + Math.abs(ahead) + Math.abs(p.k[p.index(this.progress + this.v)]) < .03) { this.charge = 0; this.padTime = .9; }
     this.boosting = this.padTime > 0; if (this.boosting) target *= 1.14;
