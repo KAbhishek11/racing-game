@@ -42,6 +42,7 @@ import { corners } from './ui/corners';
 import { Intro } from './ui/intro';
 import { paused } from './ui/pause';
 import { settingsSheet } from './ui/options';
+import { warmTrophy } from './ui/cup';
 import { results } from './ui/results';
 import { loading } from './ui/loading';
 import { opening } from './ui/opening';
@@ -51,6 +52,7 @@ import { feel } from './ui/feel';
 import { initInput, pollPad, readControls, setAction, touch } from './input';
 import { drive, fly } from './bot';
 import { GRAVITY } from './physics';
+import { Governor } from './quality';
 
 const query = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -79,15 +81,14 @@ function applyQuality() {
 const small = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); let quiet = false;
 const prepare = (o: THREE.Object3D) => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(TIERS[tier].taps ? small : null); const p = renderer.compileAsync(o, camera, (race ?? show)?.scene); /* shaders depend on the lights around it */ renderer.setRenderTarget(was); return p; };
 catFile.warm = o => { o.traverse(x => { const u = ((x as THREE.Mesh).material as THREE.ShaderMaterial | undefined)?.uniforms; if (u) for (const k of ['map', 'hair']) renderer.initTexture(u[k].value); }); return prepare(o); };
-/** Watches real frame times and trades resolution, then features, for smoothness. */
-const perf = { sum: 0, n: 0, fps: 60 };
+/** Trades resolution, then features, for smoothness while racing, and gives them back: see quality.ts. Nothing changes with ?q. */
+const governor = new Governor(tier), perf = { fps: 60 }; let watched = 0;
 function watch(ms: number) {
-  if (ms > 250) return; perf.sum += ms; perf.n++;
-  if (perf.sum < 1600) return;
-  const avg = perf.sum / perf.n; perf.fps = 1000 / avg; perf.sum = perf.n = 0;
-  if (query.has('q')) return;
-  if (avg > 20) { if (scale > .8) scale -= .12; else if (tier > 0) { tier--; scale = 1; if (race?.dust) race.dust.mesh.visible = tier > 0; } else if (scale > .55) scale -= .1; else return; applyQuality(); }
+  watched = performance.now(); if (query.has('q')) return; const other = governor.frame(ms); perf.fps = 1000 / governor.ms; if (!other) return;
+  ({ tier, scale } = governor.rung); if (race?.dust) race.dust.mesh.visible = TIERS[tier].dust > 0; applyQuality();
 }
+/** Every race starts as good-looking as this computer lets it. */
+function refresh() { if (!query.has('q') && governor.fresh(watched ? performance.now() - watched : 0)) { ({ tier, scale } = governor.rung); } }
 
 // ---------------------------------------------------------------- race
 interface Race { /** The planes, hoops and stars of a second leg, made and drawn once before the start. */ later?: Later; cat?: Cat; ground?: Ground; ev: number; leg: number; world: World; dust?: Dust; lit: number; room: Room; scene: THREE.Scene; player: Player; racers: Racer[]; models: Model[]; trails: { r: Ribbon; of: number; at: THREE.Vector3; always: boolean }[]; blobs: THREE.Mesh[]; sparks: Sparks; comic: ComicHit; streak: DriftStreak; marks: TyreMarks; debris: Debris; lines: SpeedLines; rings?: Rings; stars: Stars; /** Stars caught so far, and how many in quick succession. */ got: number; chain: number; caught: number; sun: THREE.DirectionalLight; hud: Hud; coach: Coach; marker?: Marker; time: number; /** What is shown before the countdown, the first time. */ intro?: Intro; count: number; done: number; shake: number; /** Where a race of one lap turns for home, until it has. */ home: number; /** Seconds the player has got no further since all the others were home, and how far that was; and whether the race was ended over it. */ wait: number; far: number; out?: boolean; /** Nothing has been drawn yet, or the player was just put somewhere else: everything goes to its place at once. */ fresh: boolean }
@@ -139,7 +140,7 @@ function scrap(r: Race) {
 let ticket = 0;
 /** Loads the room if it is not ready yet, behind a photograph of it, then starts. */
 async function startRace() {
-  const mine = ++ticket, i = evi; audio.unlock(); offer = undefined; let room: Room; if (!cast.length) lineUp();
+  const mine = ++ticket, i = evi; audio.unlock(); offer = undefined; refresh(); let room: Room; if (!cast.length) lineUp();
   const wait = Promise.all([loadRoom(i, renderer, tier), need(...cast.flat().map(s => s.id)), ...cast.map(([s]) => fetchLook(s.id, lookOf(s)))]).then(([r]) => r); if (race?.ev !== i && roomProgress(i) < 1) { enter('load'); clear(); backdrop(RACES[i].id); loading(roomProgress(i), RACES[i], cast[0]); }
   const beat = setInterval(() => { if (mine === ticket && mode === 'load') loading(roomProgress(i), RACES[i], cast[0]); }, 120);
   try { room = await wait; } catch (e) { console.error('Room failed to load', e); if (mine === ticket) openTitle(); return; } finally { clearInterval(beat); }
@@ -162,7 +163,7 @@ function begin(room: Room, carry?: { time: number; behind: number[]; v: number; 
   racers.forEach((r, i) => { const add = (c: string, wd: number, at: THREE.Vector3, always: boolean) => { const t = new Ribbon(c, wd, always ? 14 : 20); scene.add(t.mesh); trails.push({ r: t, of: i, at, always }); }; add(r.spec.color, .5, V(0, .35, 1.5), false); const [x, y, z] = TIPS[r.spec.id] ?? [1.9, .05, .9]; if (plane && w.kind !== 'copter') for (const s of [-1, 1]) add('#fffdf5', .07, V(s * x, y, z), true); });
   const blobMat = contactShadow(); blobMat.vertexColors = true; const ground = plane ? undefined : groundOf(room, w);
   const blobs = !plane ? racers.map((_, i) => { const b = new THREE.Mesh(shadowSheet(2.5 * shadowWidth(models[i].feet), 4), blobMat); b.frustumCulled = false; scene.add(b); return b; }) : [];
-  const dust = TIERS[tier].dust && !room.open ? new Dust(room, TIERS[tier].dust) : undefined; if (dust) scene.add(dust.mesh);
+  const dust = Dust.in(room, TIERS[tier].dust); if (dust) scene.add(dust.mesh);
   const sparks = new Sparks(), lines = new SpeedLines(); scene.add(sparks.mesh, lines.mesh);
   const comic = new ComicHit().warm(), streak = new DriftStreak(), marks = new TyreMarks(), debris = new Debris(); scene.add(comic.group, streak.mesh, marks.mesh, debris.mesh);
   const rings = carry?.later ? carry.later.rings : hoops(w); if (rings) scene.add(rings.group);
@@ -173,7 +174,7 @@ function begin(room: Room, carry?: { time: number; behind: number[]; v: number; 
   player.onEvent = onEvent; awards = 0; hud.stars(race.got);
   const g = document.getElementById('touch')!; g.hidden = !touch; document.getElementById('t-drift')!.textContent = plane ? 'Turn' : 'Drift'; document.getElementById('t-brake')!.lastChild!.textContent = w.kind === 'copter' ? 'Hover' : 'Brake';
   cam.fwd.set(0, 0, -1).applyQuaternion(player.quat); cam.up.set(0, 1, 0); cam.cut = !plane;
-  if (!carry) { applyQuality(); warm(race); } else renderer.compile(camera, camera, scene); /* only makes the lights known, or the first shadows need shaders of their own */ audio.startEngine(w.kind); audio.startMusic(ev.mood);
+  if (!carry) { applyQuality(); warm(race); } else renderer.compile(camera, camera, scene); /* only makes the lights known, or the first shadows need shaders of their own */ audio.startEngine(w.kind); audio.startMusic(ev.mood, w.kind);
 }
 
 const right = V(), up = V(), fwd = V(), tmp = V(), level = new THREE.Quaternion(), ROLL = V(0, 0, 1); let fast = 0;
@@ -229,7 +230,7 @@ function giveUp(r: Race, dt: number) {
   r.done = 1e-3; r.out = true; r.hud.pop('Race over', '#fffdf5', true); audio.play.lose(); audio.stopMusic();
 }
 function finish() {
-  if (race!.done) return; const r = race!, place = order(r).indexOf(r.player) + 1; r.done = 1e-3;
+  if (race!.done) return; const r = race!, place = order(r).indexOf(r.player) + 1; r.done = 1e-3; warmTrophy(cupFor(place));
   r.hud.pop(place === 1 ? 'Winner!' : 'Finish!', '#ffd21f', true); if (place < 4) { audio.play.win(); audio.play.cheer(); } else audio.play.lose(); audio.stopMusic();
 }
 function showResults() {

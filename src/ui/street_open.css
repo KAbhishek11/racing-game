@@ -1,13 +1,11 @@
-/* The van that opens and the hoops in the sky, street_open.ts. sv- the van, sk- the sky. */
+/* The van that opens, street_open.ts. Classes start with sv-. The sky is in street_sky.css. */
 .pv-over > * { position: absolute; } .pv-over i { background-repeat: no-repeat; }
-.sv-shut, .sv-open, .sv-hatch, .sv-cone, .sv-bulb, .sv-glow { opacity: 0; } .van-near .sv-shut, .van-near .sv-hatch, .van-lit .sv-open, .van-lit .sv-cone { opacity: 1; }
+.sv-body > * { position: absolute; } .van-away .sv-drive { transform: var(--away); } /* before the houses that are still dark */ .van-away .pv-over { z-index: 1; }
+.sv-wheel, .sv-open, .sv-hatch, .sv-cone, .sv-bulb, .sv-glow { opacity: 0; } .van-near .sv-hatch.is-up, .van-lit .sv-open, .van-lit .sv-cone { opacity: 1; }
 /* The lights come on like the ones in the houses: two flickers, then they stay. */
 .van-near.van-lit .sv-open, .van-near.van-lit .sv-cone { animation: sv-light .7s linear; } @keyframes sv-light { 0% { opacity: 0; } 8% { opacity: .8; } 18% { opacity: .1; } 38% { opacity: .15; } 46% { opacity: .9; } 58% { opacity: .55; } 100% { opacity: 1; } }
 /* and spill over the grass for a moment */ .sv-glow { background: radial-gradient(closest-side, #ffcf7a, #ffb35a40 60%, #0000); mix-blend-mode: screen; scale: 1.35; } .van-near.van-lit .sv-glow { animation: sv-glow 1.9s ease-out; } @keyframes sv-glow { 0%, 12% { opacity: 0; } 24% { opacity: .5; } 100% { opacity: 0; } }
 .sv-bulb { width: .7%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; mix-blend-mode: screen; background: radial-gradient(closest-side, #ffe9b0, #ffc86a80 40%, #0000); } .van-lit .sv-bulb { animation: sv-bulb 2.4s ease-in-out infinite; } @keyframes sv-bulb { 0%, 100% { opacity: 0; } 50% { opacity: .4; } } /* the picture has a halo round each bulb already */
-
-.sk-hoop { opacity: 0; } .sk-hoop i { position: absolute; inset: 0; animation: sk-sway calc(3.4s + var(--n) * .23s) calc(var(--n) * -.9s) ease-in-out infinite alternate; } @keyframes sk-sway { from { rotate: -1.6deg; translate: 0 1.2%; } to { rotate: 1.6deg; translate: 0 -1.2%; } }
-.sky-on .sk-hoop { opacity: 1; } .sky-new .sk-hoop { animation: sk-pop .5s calc(.5s + var(--n) * .13s) both; } @keyframes sk-pop { 0% { opacity: 0; scale: .2; animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 45% { opacity: 1; scale: 1.18; } 72% { scale: .95; } 100% { opacity: 1; scale: 1; } }
 
 /* While the van opens there is nothing else on the screen. */
 .street > header, .street > .st-go, .street .pv-plate { transition: opacity .3s; } .is-away > header, .is-away > .st-go, .is-away .pv-plate, .is-away .pv-line, .is-away .pv-lock { opacity: 0; visibility: hidden; }
@@ -27,4 +25,3 @@
 @media (max-height: 460px) and (orientation: landscape) { .sv-sign { font-size: min(5.4vw, 11.5vh); } .sv-words { font-size: 14px; } }
 @media (max-aspect-ratio: 85/100) { .sv-foot { flex-direction: column; align-items: stretch; text-align: center; } .sv-words { text-align: center; } .sv-acts { justify-content: center; } }
 @media (prefers-reduced-motion: reduce) { .sv, .sv *, .sv::before { animation: none !important; transition: none !important; } }
-/* the sign of the sky waits for its hoops */ .is-late { visibility: hidden; } .is-late * { visibility: hidden !important; pointer-events: none; }

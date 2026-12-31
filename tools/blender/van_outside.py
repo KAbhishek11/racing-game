@@ -10,6 +10,7 @@ smooth = lambda t: (lambda q: q * q * (3 - 2 * q))(np.clip(t, 0, 1))
 
 
 class Outside:
+    turn = 0.   # how far the wheels have rolled forwards, in radians
     def __init__(s, H): s.H = H; s.R = np.random.default_rng(3); s._shape()
     def palette(s):
         m = s.H.mat; paint = dict(rough=.3, var=.0, dirt=.10, coat=.7)
@@ -106,7 +107,7 @@ class Outside:
                 H.cyl('v_dark', (x, o(-.2), .43), (x, o(.006), .43), .47, n=40)   # the dark of the arch
                 H.box('v_dark', x, o(-.06), .1, .9, .13, .34, bev=0)
                 with H.at(x, o(-.19), .36, rx=k * -pi / 2):
-                    H.lathe('v_rubber', [(.20, 0), (.33, .0), (.36, .03), (.365, .10), (.36, .19), (.33, .225), (.235, .232)], n=44); H.lathe('v_pink', [(.245, .222), (.235, .240), (.215, .238), (.200, .19)], n=40); H.lathe('v_dark', [(.205, .17), (0, .17)], n=30); [H.beam('v_pink', (cos(a) * .06, sin(a) * .06, .212), (cos(a) * .215, sin(a) * .215, .215), .058) for a in np.linspace(0, 2 * pi, 6)[:-1]]; H.lathe('v_chrome', [(.135, .205), (.125, .235), (.06, .262), (0, .27)], n=28)
+                    H.lathe('v_rubber', [(.20, 0), (.33, .0), (.36, .03), (.365, .10), (.36, .19), (.33, .225), (.235, .232)], n=44); H.lathe('v_pink', [(.245, .222), (.235, .240), (.215, .238), (.200, .19)], n=40); H.lathe('v_dark', [(.205, .17), (0, .17)], n=30); [H.beam('v_pink', (cos(a) * .06, sin(a) * .06, .212), (cos(a) * .215, sin(a) * .215, .215), .058) for a in np.linspace(0, 2 * pi, 6)[:-1] - k * s.turn]; H.lathe('v_chrome', [(.135, .205), (.125, .235), (.06, .262), (0, .27)], n=28)
                 # mint wings, rounded over the wheel
                 A = np.linspace(-.22, pi + .22, 30); pr = [(.0, .475), (.085, .475), (.105, .49), (.105, .515), (.08, .545), (.0, .575)]; v = [(x + cos(a) * r, o(d), .43 + sin(a) * r) for a in A for d, r in pr]; f = [(i * 6 + j, i * 6 + j + 1, i * 6 + j + 7, i * 6 + j + 6) for i in range(len(A) - 1) for j in range(5)]; f += [tuple(range(6)), tuple(range((len(A) - 1) * 6, len(A) * 6))[::-1]]; H.put('v_mint', v, f if k > 0 else [q[::-1] for q in f], 0, True)
         for k in (-1, 1): H.box('v_steel', .15, k * (W + .03), .40, 1.9, .12, .05, bev=.015)   # the step between them

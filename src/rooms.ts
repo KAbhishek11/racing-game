@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { addArt, artwork } from './art';
-import { BREEZE, type Breeze, FRAGMENT, VERTEX, airs, drafts, flicker, loosen, outside, steam, wind } from './breeze';
+import { BREEZE, type Breeze, FRAGMENT, VERTEX, airs, drafts, flicker, loosen, outside, petals, plumes, steam, wind, wisps as warmth } from './breeze';
 import { Works } from './launch';
 import type { Layout, Window } from './layout';
 import { Mover, World, moverPose } from './racers';
@@ -28,6 +28,9 @@ export interface Room {
 interface Finish { surf?: string; rough?: number; metal?: number; normal?: number }
 interface Meta { pages: Record<string, { scale: number }>; sun: { dir: [number, number, number]; color: [number, number, number]; strength: number }; windows: Window[]; materials: Record<string, Finish>; exposure?: number; /** Picture of the sky, in surfaces/, for a place out of doors. */ sky?: string }
 
+/** Rooms that stand in the open air, yet have walls: their baked light is shown as it is, warm sun against blue shade, without the window light of daylight.ts. The sky has the colours it is painted in. exposure: set so that a white wall in the sun stays just under white. adapt: how much bright light is held back. soft: where the race goes soft. */
+const AIRY: Record<string, { exposure: number; adapt: number; soft: [number, number] }> = { balcony: { exposure: 1, adapt: .16, soft: [330, 1700] } };
+
 const BASE = import.meta.env.BASE_URL;
 const images = new THREE.ImageLoader(), surfaces = new Map<string, Promise<THREE.Texture | undefined>>();
 async function texture(url: string, srgb: boolean, max = 4096) {
@@ -47,7 +50,7 @@ function baked(m: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>,
     Object.assign(s.uniforms, u, own?.uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX.head}`).replace('#include <begin_vertex>', `#include <begin_vertex>${VERTEX.body}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec3 uSun; uniform vec4 uDaylight; uniform float uLevel, uTide; ${FRAGMENT.head} ${roomHead} ${scatter ? shaftHead : ''} ${own?.head ?? ''}`)
+      .replace('#include <common>', `#include <common>\nuniform vec3 uSun; uniform vec4 uDaylight; uniform float uLevel, uTide, uAdapt; ${FRAGMENT.head} ${roomHead} ${scatter ? shaftHead : ''} ${own?.head ?? ''}`)
       .replace('#include <map_fragment>', `
         ${sea ? 'diffuseColor *= .5 * (texture2D(map, vMapUv + uTide * vec2(.011, .006)) + texture2D(map, vMapUv.yx * .43 - uTide * vec2(.005, .007)));' : '#include <map_fragment>'}
         ${detail ? `{ vec3 W = vec3(.3, .5, .2); float a = dot(textureLod(map, vMapUv, 9.).rgb, W);
@@ -68,7 +71,7 @@ function baked(m: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>,
             if (receiveShadow) shade = getShadow(directionalShadowMap[0], dls.shadowMapSize, dls.shadowIntensity, dls.shadowBias, dls.shadowRadius, vDirectionalShadowCoord[0]);
           #endif
           bakedE -= min(bakedE * .94, sunE) * sunlit * (1. - shade);
-          bakedE /= 1. + max(0., dot(bakedE, vec3(.333)) / uLevel - 1.4) * .34; // like eyes adapting: sun patches keep their colour and texture
+          bakedE /= 1. + max(0., dot(bakedE, vec3(.333)) / uLevel - 1.4) * uAdapt; // like eyes adapting: sun patches keep their colour and texture
           ${FRAGMENT.dapple}
           ${roomLight}
           bakedE *= max(.35, 1. + dot(geometryNormal - nonPerturbedNormal, L) * 1.1);
@@ -129,14 +132,14 @@ async function build(i: number, renderer: THREE.WebGLRenderer, lite: boolean, pr
   const sunColor = new THREE.Color(...meta.sun.color).multiplyScalar(meta.sun.strength), sun = new THREE.Vector3(...meta.sun.dir).normalize(), breeze: Breeze = BREEZE[layout.id] ?? (layout.open ? { leaves: [0, 0] } : {}), air = wind(breeze, sun), uniforms = {
     uWindows: { value: windowBeams(meta.windows ?? layout.windows, sun) },
     uSlope: { value: Math.abs(sun.x) < .01 ? new THREE.Vector2() : new THREE.Vector2(sun.y / sun.x, sun.z / sun.x) },
-    uDaylight: { value: new THREE.Vector4() }, uSun: { value: sunColor }, uLevel: { value: level * Math.PI }, uTide: { value: 0 }, ...air };
-  const exposure = meta.exposure ?? .93 / Math.sqrt(level), own = climate({ layout, level, exposure, sun, sunColor, lite }); let breath = 0;
+    uDaylight: { value: new THREE.Vector4() }, uSun: { value: sunColor }, uLevel: { value: level * Math.PI }, uTide: { value: 0 }, uAdapt: { value: AIRY[layout.id]?.adapt ?? .34 }, ...air };
+  const exposure = meta.exposure ?? AIRY[layout.id]?.exposure ?? .93 / Math.sqrt(level), own = climate({ layout, level, exposure, sun, sunColor, lite }); let breath = 0;
   const pad = pads(level), made = new Map<string, THREE.Material>(), lamps: { m: THREE.MeshStandardMaterial; full: number }[] = [];
   const material = (name: string, page: string, moves = false): THREE.Material => {
     const key = page + '/' + name + (moves ? '~' : ''), old = made.get(key); if (old) return old;
     const f = meta.materials[name] ?? {}, art = name.startsWith('art_') ? artwork(name) : undefined, lm = light[page]; let m: THREE.Material;
     if (name === 'pad') m = pad;
-    else if (name === 'sky') { const s = m = new THREE.MeshBasicMaterial({ map: (meta.sky ? surf.get(meta.sky) : undefined) ?? artwork('sky_' + layout.id) ?? artwork('sky'), color: new THREE.Color().setScalar(meta.sky ? 1 / exposure : level * 5), fog: false }); if (breeze.sky) outside(s, breeze.sky, air); }
+    else if (name === 'sky') { const s = m = new THREE.MeshBasicMaterial({ map: (meta.sky ? surf.get(meta.sky) : undefined) ?? artwork('sky_' + layout.id) ?? artwork('sky'), color: new THREE.Color().setScalar(meta.sky || AIRY[layout.id] ? 1 / exposure : level * 5), fog: false }); if (breeze.sky) outside(s, breeze.sky, air); }
     else if (name === 'beam') m = ray(level);
     else {
       const map = art ?? (f.surf ? surf.get(f.surf) : undefined), normalMap = f.surf ? surf.get(f.surf + '_n') : undefined, scuff = SCUFFED.has(name) ? surf.get('scuff') : undefined, n = f.normal ?? 1;
@@ -173,7 +176,8 @@ async function build(i: number, renderer: THREE.WebGLRenderer, lite: boolean, pr
   addBouquet(layout.id, group, meshes, lite, air.uAir);
   bindBooks(layout.id, meshes, material);
   const mug = breeze.steam && steam(breeze.steam, level, air); if (mug) group.add(mug);
-  const paper = [layout.world, layout.next].find(w => w?.kind === 'paper'), dusty = paper && drafts(paper.winds, level, layout.open ? 3 : 1); if (dusty) group.add(dusty.mesh); // dust in the warm air that lifts paper planes
+  const wisps = breeze.plumes && plumes(breeze.plumes, 1 / exposure, sun, air, lite); if (wisps) group.add(wisps);
+  const paper = [layout.world, layout.next].find(w => w?.kind === 'paper'), dusty = paper && (breeze.petals ? petals(paper.winds, breeze.petals, 1 / exposure, lite) : breeze.wisps ? warmth(paper.winds, breeze.wisps, 1 / exposure, lite) : drafts(paper.winds, level, layout.open ? 3 : 1)); if (dusty) group.add(dusty.mesh); // dust or wisps in the warm air that lifts paper planes
   const airy = layout.airs?.length ? airs(layout.airs, level, lite) : undefined; if (airy) group.add(airy.mesh); // smoke and petals out of doors
   if (own?.add?.length) group.add(...own.add);
   const still = () => meshes.filter(m => !loose.has(m) && (m.material as THREE.Material).name !== 'sky'), works = [layout.world, layout.next].filter(w => w && !flies(w.kind)).map(w => new Works(w!, still(), material)); for (const w of works) group.add(w.group);
@@ -185,11 +189,11 @@ async function build(i: number, renderer: THREE.WebGLRenderer, lite: boolean, pr
     tick(t, clock, raceMotion) {
       // The title and garage already animate the room through air(). Keep those
       // scenes separate from the race, even when the cached room is reused.
-      if (raceMotion !== undefined && !layout.open) daylight(uniforms.uDaylight.value, t, raceMotion, layout.id);
+      if (raceMotion !== undefined && !layout.open && !AIRY[layout.id]) daylight(uniforms.uDaylight.value, t, raceMotion, layout.id);
       else uniforms.uDaylight.value.set(0, 0, 0, 0);
-      pad.uniforms.t.value = t; uniforms.uTide.value = t; dusty?.tick(clock); airy?.tick(clock); own?.tick?.(t, raceMotion ?? breath > 0, raceMotion !== undefined); for (const { o, m } of moving) moverPose(m, m.parks && raceMotion === undefined ? 0 : clock, o.position, o.quaternion); lay(); },
-    air(t, k) { breath = k; air.uAir.value.set(t, k); if (mug) mug.visible = k > 0; if (dusty) dusty.mesh.visible = !k; lamps.forEach(({ m, full }, i) => { m.emissiveIntensity = full * (1 + .05 * k * flicker(t, i)); }); },
-    release() { dusty?.mesh.geometry.dispose(); airy?.mesh.geometry.dispose(); own?.release?.(); for (const { s } of patches) s.geometry.dispose(); under?.dispose(); for (const w of works) w.release(); for (const m of meshes) m.geometry.dispose(); for (const t of owned) t.dispose(); },
+      pad.uniforms.t.value = t; uniforms.uTide.value = t; if (dusty) { dusty.mesh.visible = raceMotion !== undefined; /* only in a race */ dusty.tick(clock, raceMotion); } if (raceMotion !== undefined && breeze.race) air.uAir.value.set(raceMotion ? t : 20, +raceMotion); airy?.tick(clock); own?.tick?.(t, raceMotion ?? breath > 0, raceMotion !== undefined); for (const { o, m } of moving) moverPose(m, m.parks && raceMotion === undefined ? 0 : clock, o.position, o.quaternion); lay(); },
+    air(t, k) { breath = k; air.uAir.value.set(t, k); if (mug) mug.visible = k > 0; lamps.forEach(({ m, full }, i) => { m.emissiveIntensity = full * (1 + .05 * k * flicker(t, i)); }); },
+    release() { dusty?.mesh.geometry.dispose(); wisps?.geometry.dispose(); airy?.mesh.geometry.dispose(); own?.release?.(); for (const { s } of patches) s.geometry.dispose(); under?.dispose(); for (const w of works) w.release(); for (const m of meshes) m.geometry.dispose(); for (const t of owned) t.dispose(); },
   };
 }
 
@@ -208,7 +212,7 @@ export function air(room: Room, scene: THREE.Scene, camera: THREE.PerspectiveCam
   scene.fog = room.open ? new THREE.Fog(new THREE.Color(room.open.haze).multiplyScalar(1 / room.exposure), room.open.clear, room.open.far) : null;
 }
 /** Where the race goes soft: far off, and out of doors much further. */
-export const softens = (room: Room, flying: boolean): [number, number] => room.open ? [room.open.clear * .8, room.open.far] : flying ? [90, 685] : [85, 650];
+export const softens = (room: Room, flying: boolean): [number, number] => room.open ? [room.open.clear * .8, room.open.far] : AIRY[room.id] ? AIRY[room.id].soft : flying ? [90, 685] : [85, 650];
 
 /** How much direct sun reaches a point: 0 in shade, 1 in a sun patch. */
 export function sunAt(p: THREE.Vector3, sun: THREE.Vector3, windows: Window[], world: World) {
@@ -226,10 +230,12 @@ export function sunAt(p: THREE.Vector3, sun: THREE.Vector3, windows: Window[], w
 }
 
 /** The specks are the same everywhere, so every room shares them. */ const specks = new Map<number, THREE.BufferGeometry>();
+/** Indoors, but with no sunbeam to be seen in the air: there the lit specks would only look like stray white dots on dark wood and carpet. */ const BEAMLESS = new Set(['stairs']);
 /** Dust drifting through the sunbeams. Each speck checks for itself whether window light reaches it. */
 export class Dust {
   mesh: THREE.Points; private m: THREE.ShaderMaterial;
-  constructor(room: Room, n: number) {
+  /** The dust of a room, or none where it has no place. */ static in(room: Room, n: number) { return n && !room.open && !BEAMLESS.has(room.id) ? new Dust(room, n) : undefined; }
+  private constructor(room: Room, n: number) {
     let g = specks.get(n); if (!g) { const a = new Float32Array(n * 3); for (let i = 0; i < a.length; i++) a[i] = Math.random(); specks.set(n, g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(a, 3))); }
     const w = [0, 1].map(i => room.windows[i] ?? { wall: 1, y0: 1, y1: 0, z0: 1, z1: 0 });
     this.m = new THREE.ShaderMaterial({

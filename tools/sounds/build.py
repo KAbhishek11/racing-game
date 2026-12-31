@@ -5,7 +5,7 @@
   python3 -I tools/sounds/check.py <scratch>                     measures the results
 
 <downloads>/fsd/<id>/<id>.wav holds the Freesound clips, <downloads>/fsdmeta/{dev,eval}.json their licences,
-<downloads>/bsb_<id>/<id>.wav (with page.html) the BigSoundBank ones and <downloads>/m_<name>/m_<name>.wav the music.
+<downloads>/bsb_<id>/<id>.wav (with page.html) the BigSoundBank ones. songs.py makes the music.
 
 Loops are stored with a little of themselves repeated at both ends. Any window one loop long inside the file is then
 seamless, so the silence AAC encoders add at the start (which browsers trim differently) cannot open a gap.
@@ -255,18 +255,6 @@ hall = lambda x: shape(np.concatenate([x, np.zeros(SR)]) + .5*np.roll(np.concate
 blip = mix(*[(rate(shot(clip(348883), .5), 2**(k/12)), .8, i*.13) for i, k in enumerate((0, 4, 7, 12))]); bell = shot(clip(171067), 1.1)
 put_loop('room_games', norm(shape(fit(clip('2118', 0, None)[:15*SR] if len(clip('2118')) > 15*SR else np.resize(loop(clip('2118'), len(clip('2118'))/SR-1, .5), 16*SR), S), 60, 900, 1, wrap=True), -49) + hush(330265, 4, 70, 1400, -46) + spot(S*SR, (hall(blip), -37, 2.2), (hall(bell), -41, 6.4), (hall(rate(blip, 1.33)), -39, 10.9)), ['2118', 330265, 348883, 171067], 'a humming light, a fan, and a far-off pinball bell and glockenspiel notes, filtered and mixed into one loop', -44, 48)
 
-# ---- Music --------------------------------------------------------------------------------------------------------
-def tune(name, bpm, bars):
-    np.seterr(all='ignore'); x = wav(f'{SRC}/m_{name}/m_{name}.wav')[0]; bar = 240/bpm*SR; n = int(round(bars*bar)); F = int(.03*SR); N = int(len(x)/bar) - bars; w = int(bar)
-    def feat(i): s = np.abs(np.fft.rfft(x[i:i+w] * np.hanning(w)))[:6000]; return s / np.linalg.norm(s)
-    # Leave from a bar that sounds like the one before the start, so the join falls where the tune repeats itself.
-    q = max((float(feat(int(b*bar)) @ feat(min(int((b+bars)*bar), len(x)-w))) + (float(feat(int((b-1)*bar)) @ feat(int((b+bars-1)*bar))) if b else 0), b) for b in range(0, N, 4)); b = q[1]; i = int(b*bar)
-    t = np.linspace(0, 1, F); y = x[i:i+n].copy(); y[-F:] = y[-F:]*np.cos(t*np.pi/2)**2 + x[max(0, i-F):i][-F:]*np.sin(t*np.pi/2)**2 if i >= F else y[-F:]; print(f'{name}: bars {b}-{b+bars}, match {q[0]:.3f}'); return shape(y, 45, 13000, wrap=True)
-KART, CAMP = 'https://archive.org/details/komiku-incredible-kart-game', 'https://archive.org/details/komiku-animal-summer-music-camp'
-for m, name, bpm, bars, title in (('kitchen', 'country', 150, 32, 'Country Circuit'), ('cosy', 'rock', 125, 24, "Rock'n Roll Circuit"), ('attic', 'flamenco', 130, 24, 'Flamenco Circuit'),
-    ('garden', 'together', 120, 16, 'Together to play !'), ('seaside', 'city', 120, 16, 'Visiting the city with your kart'), ('games', 'boss', 370/3, 16, 'Boss Fight Circuit')):
-    put_loop(f'music_{m}', tune(name, bpm, bars), [(title, 'Komiku', CAMP if name == 'together' else KART)], f'{bars} bars looped, mixed to mono', -20, 44)
-
 # ---- Hand over ----------------------------------------------------------------------------------------------------
 meta = json.load(open(f'{SRC}/fsdmeta/dev.json')); meta.update(json.load(open(f'{SRC}/fsdmeta/eval.json')))
 with open(f'{OUT}/encode.sh', 'w') as f:
@@ -284,14 +272,14 @@ for k, v in FILES.items():
         rows.append(f"| {k}.m4a | {t.replace('|', '/')} | {a} | {u} | CC0 1.0 | {v['how']} |"); used[i] = a
 open(os.path.join(DEST, 'CREDITS.md'), 'w').write(f"""# Sound credits
 
-Every sound here is dedicated to the public domain under [CC0 1.0]({PLAIN}), so no credit is required. It is given gladly.
+Every recording here but the music is dedicated to the public domain under [CC0 1.0]({PLAIN}), so no credit is required. It is given gladly.
 
 Sources with a freesound.org address are recordings from Freesound. They were downloaded from
 [FSD50K](https://zenodo.org/records/4060432) (Fonseca, Favory, Pons, Font and Serra, 2020), the research collection
 published by the Freesound team, through its [Hugging Face copy](https://huggingface.co/datasets/Fhrozen/FSD50k). The
 title, author and licence of each clip are as recorded in that collection's metadata. Those with a bigsoundbank.com
-address come from [BigSoundBank](https://bigsoundbank.com), whose page for each sound states CC0. The music is by Komiku,
-from two albums their archive.org pages mark CC0.
+address come from [BigSoundBank](https://bigsoundbank.com), whose page for each sound states CC0. The songs are by Kevin MacLeod and
+are the one thing here that must be credited; `tools/sounds/songs.py` cuts them and adds their rows.
 
 Files were cut and mixed by `tools/sounds/build.py`. A file made from several recordings has one row for each.
 

@@ -1,5 +1,5 @@
-/* the stars to spend: the same small plate wherever they are shown */
-.purse { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: .4em; min-height: 40px; padding: 0 .85em 0 .7em; font: 900 clamp(18px, 1.6vw, 24px)/1 var(--display); color: var(--white); white-space: nowrap; }
-.purse::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 3px; background: var(--glass); }
-.purse .ico { font-size: 1.12em; color: var(--yellow); } .purse .hi { fill: #ffee9c; } .purse .lo { fill: #eda200; } .purse b { font: inherit; font-variant-numeric: tabular-nums; }
-@media (max-height: 460px) { .purse { min-height: 36px; font-size: 17px; } }
+/* the stars to spend, the same wherever they are shown: a big star of gold plastic lying over the end of a dark tray. The tray is sunk in, where a button stands up, so it does not ask to be pressed. */
+.purse { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: .3em; min-height: 42px; margin-left: .5em; padding: 0 .8em 0 0; font: 900 clamp(21px, 1.9vw, 29px)/1 var(--display); color: var(--white); white-space: nowrap; }
+.purse::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-8deg); border-radius: 9px; background: linear-gradient(#1d1326, #33253f); box-shadow: inset 0 3px 5px #0a060cb3, inset 0 -1.500px 0 #ffffff2e, 0 3px 10px #0a060c59; }
+.purse .ico { font-size: max(2.150em, 54px); margin: -.2em 0 -.2em -.32em; rotate: -9deg; filter: drop-shadow(0 .05em .05em #0a060c99); } .purse b { padding-top: .14em; font: inherit; font-variant-numeric: tabular-nums; text-align: right; }
+@media (max-height: 460px) { .purse { min-height: 36px; font-size: 20px; } .purse .ico { font-size: 46px; } }

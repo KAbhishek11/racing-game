@@ -7,7 +7,7 @@ export interface RaceModule { layout(): Layout; ART?: Record<string, Art> }
 export interface RaceInfo {
   id: string; house: number; title: string; sub: string; kind: Kind; /** Vehicle for the second leg, if there is one. */ then?: Kind;
   color: string; /** Changes when the course does, so old records do not stand against a different lap. */ rev?: number; /** Added to the rivals' skill, to even out easy and hard courses. */ harder?: number; /** The same for the second leg, where there is one. */ harderThen?: number;
-  /** Which music and room sound suit it. */ mood: 'kitchen' | 'cosy' | 'attic' | 'garden' | 'seaside' | 'games' | 'garage' | 'tower' | 'van' | 'sky';
+  /** Which room sound suits it. The music goes with the vehicle. */ mood: 'kitchen' | 'cosy' | 'attic' | 'garden' | 'seaside' | 'games' | 'garage' | 'tower' | 'van' | 'sky';
   /** Rooms whose keys open this one; all of them are needed. The first room of a house has none. */ after?: string[];
   load(): Promise<RaceModule>;
 }

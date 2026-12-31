@@ -23,7 +23,8 @@ export function settingsSheet(closed?: () => void) {
   const from = document.activeElement as HTMLElement | null;
   const e = overlay('options', `<div class="op-box"><h2 class="word">Settings</h2>
     <div class="desk">${flip('sound', 'Sound', glyph('mute'))}${fader('music', 'music', 'Music')}${fader('effects', 'sound', 'Effects')}${flip('shake', 'Shake and speed blur')}${page.fullscreenEnabled ? flip('full', 'Full screen') : ''}${flip('hints', 'Driving hints')}<button class="btn alt small again" data-do="again">${icon('restart')}<span aria-live="polite">Show hints again</span></button></div>
-    <button class="btn" data-do="close" data-back data-first>Done</button></div>`);
+    <button class="btn" data-do="close" data-back data-first>Done</button>
+    <p class="thanks">Music: Kevin MacLeod, incompetech.com. <a href="${import.meta.env.BASE_URL}sounds/CREDITS.md" target="_blank" rel="noopener" tabindex="0">Songs</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" tabindex="0">CC BY 4.0</a>, cut to loop.</p></div>`);
   e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', 'Settings'); if (!calm()) e.classList.add('enter');
   const faders = [...e.querySelectorAll<HTMLInputElement>('[data-vol]')];
   const refresh = () => {

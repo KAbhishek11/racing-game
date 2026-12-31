@@ -48,6 +48,31 @@ export function flock(birds: Bird[], t: THREE.IUniform, by: number, [back, belly
       void main() { vec3 n = cross(dFdx(place), dFdy(place)); float up = dot(n, (viewMatrix * vec4(0., 1., 0., 0.)).xyz) / max(length(n), 1e-9); gl_FragColor = vec4(mix(mix(mix(belly, back, smoothstep(-.3, .3, up)), tip, smoothstep(.72, .86, out_)), haze, far), 1.); ${OUT} }` });
 }
 
+/**
+ * Gulls close enough to be looked at: a rounded body, long bent wings with dark tips, seen from below against the sky with the sun coming through the feathers. They glide most of the time, lean into the turn, and beat their wings now and then. They fly as `birdAt` says.
+ */
+export function gulls(birds: Bird[], t: THREE.IUniform, by: number, sun: THREE.Vector3) {
+  const at: number[] = [], way: number[] = [], ring: number[] = [], fly: number[] = [], index: number[] = []; // at: x out along the wing, y up, z to the front; way: how it faces, and what it is: 0 body, 1 wing, 2 bill
+  const body: [number, number, number][] = [[.5, 0, .005], [.45, .005, .012], [.42, .015, .038], [.35, .02, .05], [.28, .005, .056], [.12, -.01, .088], [-.06, -.005, .078], [-.22, .008, .042], [-.3, .012, .02]], S = 7;
+  // Across the wing from the shoulder: how far out, front edge, back edge, how thick
+  const wing: [number, number, number, number][] = [[.05, .19, -.13, .03], [.2, .235, -.09, .024], [.42, .25, -.055, .018], [.62, .19, -.06, .012], [.82, .07, -.1, .008], [1, -.1, -.14, .002]];
+  birds.forEach((b, i) => { const add = (x: number, y: number, z: number, nx: number, ny: number, nz: number, kind: number) => { at.push(x, y, z); way.push(nx, ny, nz, kind); ring.push(...b.at, b.r); fly.push(Math.PI * 2 / b.time, b.phase, b.wide / 2, i); return at.length / 3 - 1; };
+    const o = at.length / 3; body.forEach(([z, y, r], j) => { for (let k = 0; k <= S; k++) { const a = k / S * Math.PI * 2; add(Math.cos(a) * r, y + Math.sin(a) * r * .9, z, Math.cos(a), Math.sin(a), 0, j < 2 ? 2 : 0); if (j && k) { const q = o + j * (S + 1) + k; index.push(q, q - 1, q - S - 2, q, q - S - 2, q - S - 1); } } });
+    const tail = [add(-.03, .012, -.22, 0, 1, 0, 0), add(.03, .012, -.22, 0, 1, 0, 0), add(.075, .012, -.42, 0, 1, 0, 0), add(-.075, .012, -.42, 0, 1, 0, 0)]; index.push(tail[0], tail[1], tail[2], tail[0], tail[2], tail[3]);
+    for (const s of [-1, 1]) for (const up of [1, -1]) { const w = at.length / 3; wing.forEach(([x, f, r, d], j) => { for (const [z, y] of [[f, 0], [f + (r - f) * .3, up > 0 ? d : d * .2], [r, 0]]) add(x * s, y, z, 0, up, z === f ? .5 : 0, 1); if (j) for (const c of [0, 1]) { const q = w + j * 3 + c; index.push(q, q - 3, q - 2, q, q - 2, q + 1); } }); } });
+  return mesh('birds', { position: [3, at], way: [4, way], ring: [4, ring], fly: [4, fly] }, index, {
+    uniforms: { t, by: { value: by }, sun: { value: sun } },
+    vertexShader: `uniform float t; uniform vec3 sun; attribute vec4 way, ring, fly; varying vec3 look; varying vec2 lit; varying float kind;
+      void main() { float a = fly.y + t * fly.x, s = abs(position.x), turn = sign(fly.x), beat = smoothstep(.25, .7, sin(t * .55 + fly.w * 2.4)), w = sin(t * (12. + fract(fly.w * .37) * 2.) - s * 1.1) * beat;
+        vec3 on = vec3(cos(a), 0., sin(a)), ahead = vec3(-on.z, 0., on.x) * turn, side = -on * turn, up = vec3(0., 1., 0.); float bank = -.38 * turn; vec3 out_ = side * cos(bank) + up * sin(bank), top = up * cos(bank) - side * sin(bank);
+        float arm = min(s, .44), hand = max(0., s - .44), wing_ = step(.5, way.w) * step(way.w, 1.5), lift = wing_ * (arm * (.26 + .62 * w) - hand * (.2 - .55 * sin(t * (12. + fract(fly.w * .37) * 2.) - 1.9) * beat)), slope = wing_ * (s < .44 ? .26 + .62 * w : -.2 + .5 * w) * sign(position.x);
+        vec3 p = ring.xyz + on * ring.w + vec3(0., sin(a * 2. + fly.y) * ring.w * .06, 0.) + (out_ * position.x * (1. - .1 * abs(w) * s) + top * (position.y + lift) + ahead * position.z) * fly.z;
+        vec3 n = normalize(out_ * (way.x - slope * way.y) + top * way.y + ahead * way.z); look = vec3(s, way.y, position.z); kind = way.w; lit = vec2(dot(n, sun), n.y); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+    fragmentShader: `uniform float by; varying vec3 look; varying vec2 lit; varying float kind;
+      void main() { float wing = step(.5, kind) * step(kind, 1.5), upper = smoothstep(-.1, .1, look.y); vec3 c = vec3(.86, .85, .82); c = mix(c, mix(c, vec3(.36, .41, .48), upper), max(wing, smoothstep(.02, .06, look.x) * step(look.z, .15) * step(-.24, look.z) * step(.3, look.y))); c = mix(c, vec3(.05, .05, .06), wing * smoothstep(.8, .86, look.x - look.z * .25)); if (kind > 1.5) c = vec3(.8, .48, .1);
+        float thin = wing * max(0., -lit.x) * .4; vec3 light = vec3(.42, .52, .66) * (.75 + .25 * lit.y) + vec3(1., .82, .6) * (.75 * max(0., lit.x) + thin); gl_FragColor = vec4(c * light * by, 1.); ${OUT} }` });
+}
+
 /** A flake falls from `top` to `low`, over x and z, and starts again. */
 export interface Flake { x: number; z: number; top: number; low: number }
 /** How far a flake gets to the side as it flutters. */ export const FLUTTER = 2.2;
@@ -104,17 +129,4 @@ export function mistedGlass(walls: [number, number, number, number][], [y0, y1]:
       void main() { vec3 m = texture2D(map, q / 46.).rgb; float v = q.y / tall, e = abs(fract(q.x / pane) - .5) * 2., corner = e * e * e, thick = 1.15 * smoothstep(.62, .0, v) + .34 * corner * smoothstep(1., .2, v) + .18 * smoothstep(.86, 1., v);
         float fog = smoothstep(.42, 1.15, thick + (m.r - .5) * .9), a = fog * (1. - .72 * m.g) * .5; float bead = m.b * smoothstep(.1, .45, fog) * smoothstep(110., 30., far);
         gl_FragColor = vec4(col * (1. + .7 * bead), min(.75, a + bead * .3)); ${OUT} }` });
-}
-
-/** Sun on moving water, for a sea that is only painted on the sky: glints on a piece of that dome. `mid` and `r` as the dome has them; from `az` to `az` degrees round (0 is +x), down from `el` degrees below the horizon. */
-export function glitter(mid: V3, r: number, sun: THREE.Vector3, wide: number, el: [number, number], t: THREE.IUniform, by: number, colour: string) {
-  const at: number[] = [], index: number[] = [], n = 16, m = 8, s = Math.atan2(sun.z, sun.x), RAD = Math.PI / 180;
-  for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = s + (i / n - .5) * 2 * wide * RAD, e = -(el[0] + (el[1] - el[0]) * (j / m) ** 1.6) * RAD; at.push(mid[0] + r * Math.cos(e) * Math.cos(a), mid[1] + r * Math.sin(e), mid[2] + r * Math.cos(e) * Math.sin(a)); if (i < n && j < m) { const k = j * (n + 1) + i; index.push(k, k + 1, k + n + 2, k, k + n + 2, k + n + 1); } }
-  return mesh('glitter', { position: [3, at] }, index, {
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t, col: tone(colour, by), mid: { value: new THREE.Vector3(...mid) }, sun: { value: s }, wide: { value: wide * RAD }, low: { value: el[1] * RAD } },
-    vertexShader: 'uniform vec3 mid; varying vec3 p; void main() { p = position - mid; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform float t, sun, wide, low; uniform vec3 col; varying vec3 p; ${NOISE}
-      void main() { float e = -p.y / length(p.xz), a = atan(p.z, p.x) - sun; vec2 sea = vec2(a * 46., 9. * log2(max(e, .004))); float band = exp(-a * a / (wide * wide) * (5. - 3. * min(1., e / low))) * smoothstep(.006, .03, e) * smoothstep(low, low * .45, e), v = 0.;
-        for (int i = 0; i < 2; i++) { vec2 q = sea * (i == 0 ? vec2(1., 2.2) : vec2(1.9, 3.7)) + float(i) * 7.3 + vec2(t * .16, t * .1); vec2 k = floor(q), f = (q - k - .5) * 2.; float h = airDot(k), on = max(0., sin(t * (1.1 + h * 1.7) + h * 43.)); v += on * on * on * smoothstep(.75, .1, length(f * vec2(1.05, 1.7))) * step(.62, h); }
-        gl_FragColor = vec4(col * v * band, 1.); ${OUT} }` });
 }

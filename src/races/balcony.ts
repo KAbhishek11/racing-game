@@ -2,6 +2,7 @@ import { type Art, type Ctx, fill, grain, oval, poly, random, serif } from '../a
 import { Layout, box, cyl, gate, hoops } from '../layout';
 import { Path, PathDef } from '../path';
 import { Collider } from '../racers';
+import { bay } from './balcony_sky';
 
 /** Upper balcony against the house (x = -186), with a sun deck one flight below it towards the sea. */
 export const PLACE = { x: 186, z: 134, up: 36, edge: -35, rail: 32 };
@@ -52,7 +53,7 @@ export function layout(): Layout {
     ]),
     gate(path, 5, 66, -93, 5, { gold: [11, -9] }), gate(path, 153, 65, 42, 5, { gold: [-9, 14] }), gate(path, 42, 57, -37, 5, { gold: [-2, 4] }),
   ].sort((a, b) => a.s - b.s);
-  return { id: 'balcony', sun: [1, .62, .36], windows: [{ wall: X + 34, y0: -20, y1: 420, z0: -420, z1: 420 }],
+  return { id: 'balcony', sun: [.603, .545, .583], windows: [{ wall: X + 34, y0: -20, y1: 620, z0: -420, z1: 620 }],
     world: { kind: 'paper', path, laps: 3, colliders: c, gates, bounds: { x: X, y: 190, z: Z },
       movers: [
         towel('towel_a', LINES[0], -114, 4.9, 0), towel('towel_b', LINES[0], -66, 5.1, .2), towel('towel_c', LINES[1], -96, 5, .5), towel('towel_d', LINES[1], -39, 4.8, .7),
@@ -70,38 +71,6 @@ export function layout(): Layout {
 }
 
 // ---------------------------------------------------------------- printed and painted things
-/** The backdrop is a dome drawn all the way round: these turn a direction in degrees (0 out to sea, + to the south; up from the horizon) into 0..1 of the picture. room_balcony.py uses the same two bends. */
-const bend = (v: number, p: [number, number][]) => { let i = 1; while (i < p.length - 1 && v > p[i][0]) i++; const [a, x] = p[i - 1], [b, y] = p[i]; return x + (y - x) * (v - a) / (b - a); };
-const AZ: [number, number][] = [[-180, 0], [-130, .04], [130, .96], [180, 1]], EL: [number, number][] = [[-40, 0], [0, .36], [36, .86], [90, 1]];
-/** Out of doors the game shows the sky about nine times as bright as painted, so it is painted dark. Raise or lower this if the baked room says so. */
-const DIM = .58;
-/** Late afternoon over the bay: sun to the south-west, headlands either side, islands, sails. */
-function bay(c: Ctx, w: number, h: number) {
-  const X_ = (a: number) => bend(a, AZ) * w, Y_ = (e: number) => (1 - bend(e, EL)) * h, n = Y_(0), r = random(23), grad = (y0: number, y1: number, s: [number, string][]) => { const g = c.createLinearGradient(0, y0, 0, y1); s.forEach(([k, q]) => g.addColorStop(k, q)); return g; };
-  c.fillStyle = grad(0, n, [[0, '#4f8fc6'], [.2, '#6ba5d3'], [.55, '#a9cbe0'], [.82, '#e3e2d2'], [1, '#fbdfb4']]); c.fillRect(0, 0, w, n + 1);
-  const sx = X_(20), sy = Y_(30), glow = (rad: number, a: number, q: string) => { const g = c.createRadialGradient(sx, sy, 0, sx, sy, rad); g.addColorStop(0, `rgba(${q},${a})`); g.addColorStop(.35, `rgba(${q},${a * .35})`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.fillRect(0, 0, w, n); };
-  glow(h * .9, .75, '255,226,170'); glow(h * .3, .9, '255,244,214');
-  // Fair-weather cloud: soft puffs, warm on the side of the sun and grey underneath, smaller and paler towards the horizon
-  const puff = (x: number, y: number, a: number, b: number, q: string, k: number) => { c.save(); c.translate(x, y); c.scale(a, b); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${q},${k})`); g.addColorStop(.45, `rgba(${q},${k * .72})`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); };
-  const cloud = (x: number, y: number, s: number, k: number) => { const m = 26, p = Array.from({ length: m }, () => { const t = r() + r() - 1, top = (1 - t * t) * (.35 + r() * .65); return [x + t * s * 1.7, top * s * .42, s * (.16 + r() * .2) * (1 - Math.abs(t) * .5)]; }), sun = Math.sign(sx - x);
-    for (const [px, up, pr] of p) puff(px, y - up * .5 + s * .07, pr * 1.7, pr * .62, '176,172,180', .3 * k); for (const [px, up, pr] of p) puff(px, y - up, pr * 1.35, pr * .85, '244,232,216', .42 * k); for (const [px, up, pr] of p) if (up > s * .1) puff(px + sun * pr * .3, y - up - pr * .24, pr * .85, pr * .55, '255,248,232', .55 * k); };
-  for (const [a, e, s, k] of [[-122, 5, 34, .6], [-104, 11, 88, .9], [-88, 4, 40, .5], [-70, 6.5, 46, .7], [-52, 13, 76, .85], [-40, 3.6, 30, .5], [-30, 5.4, 38, .6], [-12, 9, 52, .7], [0, 3.4, 26, .45], [40, 4.4, 34, .5], [52, 12, 82, .85], [64, 5, 44, .6], [80, 9, 62, .8], [97, 15, 104, .9], [112, 5, 44, .6], [126, 10, 70, .8]]) cloud(X_(a), Y_(e), s, k);
-  for (let i = 0; i < 60; i++) { puff(r() * w, Y_(24 + r() * 40), 90 + r() * 240, 3 + r() * 9, '255,250,240', .05 + r() * .12); }
-  // Sea: pale at the horizon, deep and green close in
-  c.globalAlpha = 1; c.fillStyle = grad(n, h, [[0, '#a9c3c4'], [.05, '#6fa6b4'], [.3, '#3b8397'], [.7, '#256a80'], [1, '#1f5c6c']]); c.fillRect(0, n, w, h - n);
-  for (let i = 0; i < 900; i++) { const t = r() ** 1.7, y = n + 2 + t * (h - n); c.globalAlpha = .10 + r() * .14; oval(c, r() * w, y, 5 + t * 46, .5 + t * 3, i % 3 ? '#1d5a6e' : '#a7d2d4'); }
-  for (let i = 0; i < 520; i++) { const t = r() ** 1.3, y = n + 1 + t * (h - n) * .95; c.globalAlpha = .35 + r() * .5; oval(c, sx + (r() + r() - 1) * (34 + t * 240), y, 3 + t * 22, .6 + t * 2.4, '#ffe9bd'); }
-  // Far shore, two islands, and headlands closing the bay
-  const land = (a0: number, a1: number, hi: number, col: string, rough: number, lo = 0) => { const p = [X_(a0), n + 2]; for (let i = 0; i <= 40; i++) { const t = i / 40, a = a0 + (a1 - a0) * t; p.push(X_(a), Y_(lo + hi * Math.max(0, Math.sin(Math.PI * t)) ** .8 * (1 + rough * (Math.sin(t * 17 + a0) * .5 + Math.sin(t * 41 + a1) * .25)))); } p.push(X_(a1), n + 2); c.globalAlpha = 1; poly(c, p, col); };
-  land(-120, -44, 3.2, '#b3bfc4', .2); land(46, 130, 3.8, '#c2c1b6', .2); land(-34, -23, 1.5, '#a9b9be', .3); land(-20, -16, .6, '#a3b4ba', .3); land(-178, -70, 7.5, '#8a9c92', .2); land(72, 178, 8.4, '#99a08c', .18);
-  for (let i = 0; i < 1500; i++) { const s = i % 2 ? 1 : -1, t = .03 + r() * .94, a = s * (72 + t * 106), e = r() * .92 * (s > 0 ? 7.4 : 6.4) * Math.sin(Math.PI * t) ** .8; c.globalAlpha = .16 + r() * .2; oval(c, X_(a), Y_(e), 2 + r() * 5, 1 + r() * 2.6, ['#5d7260', '#6f8068', '#a9ab8c'][i % 3]); }
-  for (let i = 0; i < 46; i++) { const s = i % 2 ? 1 : -1, a = s * (84 + r() * 34), e = .3 + r() * r() * 3, q = 2.5 + r() * 3.5; c.globalAlpha = .8; const x = X_(a), y = Y_(e); fill(c, '#fff3df', x, y - q, q * 1.5, q); fill(c, '#d9c3a8', x + q * 1.05, y - q, q * .45, q); fill(c, '#c4704a', x - 1, y - q - 2, q * 1.5 + 2, 1.8); }
-  c.globalAlpha = .7; for (const [a0, a1] of [[-100, -82], [84, 102]]) { c.fillStyle = '#f1e7d2'; c.fillRect(X_(a0), n + 1, X_(a1) - X_(a0), 2.4); }
-  c.globalAlpha = 1; for (const [a, b] of [[Y_(5), n + 2]]) { c.fillStyle = grad(a, b, [[0, 'rgba(250,226,190,0)'], [1, 'rgba(250,226,190,.42)']]); c.fillRect(0, a, w, b - a); } c.fillStyle = grad(n, n + 60, [[0, 'rgba(250,226,190,.4)'], [1, 'rgba(250,226,190,0)']]); c.fillRect(0, n, w, 60);
-  // Sails
-  for (const [a, k, q] of [[-52, .6, '#fffaf0'], [-44, .4, '#f3e4cc'], [-12, .85, '#fffaf0'], [4, .45, '#f2d9bd'], [37, .7, '#fff6e6'], [58, .5, '#e9825e'], [-68, .5, '#fffaf0']] as const) { const x = X_(a), y = n + 4 + k * 7; c.globalAlpha = 1; poly(c, [x, y - 2, x, y - 34 * k, x + 13 * k, y - 4 * k], q); poly(c, [x - 2, y - 4 * k, x - 2, y - 27 * k, x - 10 * k, y - 4 * k], '#e6d5bb'); poly(c, [x - 13 * k, y - 2, x + 15 * k, y - 2, x + 10 * k, y + 4 * k, x - 9 * k, y + 4 * k], '#5e4236'); c.globalAlpha = .25; oval(c, x, y + 9 * k, 12 * k, 3 * k, '#fff6e6'); }
-  c.globalAlpha = 1 - DIM; fill(c, '#000', 0, 0, w, h); c.globalAlpha = 1;
-}
 /** Glazed floor tile, one of two patterns that take turns, quarter turns making the big star. */
 function tile(c: Ctx, x: number, y: number, s: number, k: number) {
   c.save(); c.translate(x + s / 2, y + s / 2); fill(c, '#a89f8e', -s / 2, -s / 2, s, s); const q = s * .485; fill(c, '#efe9db', -q, -q, q * 2, q * 2); c.beginPath(); c.rect(-q, -q, q * 2, q * 2); c.clip();

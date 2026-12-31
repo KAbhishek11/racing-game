@@ -4,6 +4,7 @@
 .op-box { position: relative; isolation: isolate; width: min(700px, 100%); height: 100%; padding: max(4vh, var(--edge-y)) max(4.500vw, var(--edge-x)) max(4vh, var(--edge-y)) calc(8vh + 26px); display: grid; align-content: center; gap: clamp(14px, 3vh, 34px); }
 .op-box::before { content: ""; position: absolute; inset: 0 -240px 0 0; z-index: -1; transform: skewX(-8deg); background: linear-gradient(270deg, #fff0 82%, #ffffff0d) var(--tray); box-shadow: inset 2px 0 0 #ffffff2b, 0 0 36px #0a060c99; }
 .op-box .word { font-size: clamp(36px, 8vh, 76px); } .op-box > .btn { justify-self: start; min-width: 7em; }
+.options .thanks { margin: 0; text-wrap: balance; font-size: clamp(13px, 1.8vh, 15px); color: var(--dim); } .options .thanks a { position: relative; color: inherit; text-underline-offset: 3px; border-radius: 4px; } .options .thanks a::after { content: ""; position: absolute; inset: -14px -8px; }
 .options .desk { display: grid; gap: clamp(4px, 1.3vh, 14px); font-size: clamp(17px, 2.5vh, 21px); }
 
 /* a fader: a moulded knob in a slot */
