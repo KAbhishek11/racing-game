@@ -22,6 +22,7 @@ VIEWS = [
     ((-100, 124, -30), (90, 70, -60), 66),   # from the gallery down the stairs
     ((20, 30, 60), (-60, 40, -100), 62),     # under the gallery
 ]
+RUG = [(x, y) for y, xs in ((2.95, (6.9, 13, 19.1)), (13, (9.95, 16.05)), (19.2, (6.9, 13, 19.1))) for x in xs]     # diamonds on the runner over one step: riser, tread, tread
 WOOD, IVORY, BRASS, IRON = '#ffffff', '#efe6d2', '#c9a158', '#2b2928'
 MATS = {'velvet': ('fabric', 14, .95, 0, .5), 'mirror': (None, 30, .05, 1, 0), 'china': (None, 30, .16, 0, 0), 'art_hallfloor': (None, 0, .3, 0, 0), 'art_neonglass': (None, 0, .3, 0, 0), 'art_wallpaper': (None, 0, .85, 0, 0), 'art_runner': (None, 0, .95, 0, 0), 'art_hallrug': (None, 0, .95, 0, 0)}
 ART = {'art_portrait1': '#4d3d2a', 'art_portrait2': '#40352a', 'art_portrait3': '#5a3c26', 'art_harbour': '#8f8f7a', 'art_cottage': '#a3a274', 'art_clockface': '#d8c8a0'}
@@ -72,7 +73,7 @@ def pictures():
         f(s(o) < .3, '#8a9270'); f((s(o) < 3) & ((y * .9 + s(o) * .8) % 1.63 < .7), '#99a27e')
         for yy, q, cc in ((8, 2.3, '#c0937b'), (24, 2.3, '#c0937b')): f(np.hypot(x - o - 2.6 * (1 if yy < 16 else -1), (y - yy - v + 16.25) % 32.5 - 16.25) < q, cc)
     painted('art_wallpaper', im)
-    im, x, y, f = raster(192, 96, 26, 14, '#7d2a28'); e = np.minimum(x, 26 - x); f(e < 1, '#2b2a38'); f((e > 1) & (e < 1.45), '#d0ab62'); f((e > 1.7) & (e < 3.2), '#4d5a43'); f((e > 3.5) & (e < 3.8), '#d0ab62'); d = abs((x - 13 + 4) % 8 - 4) / 2.1 + abs(y % 7 - 3.5) / 2.6
+    im, x, y, f = raster(192, 174, 26, REPEAT, '#7d2a28'); e = np.minimum(x, 26 - x); f(e < 1, '#2b2a38'); f((e > 1) & (e < 1.45), '#d0ab62'); f((e > 1.7) & (e < 3.2), '#4d5a43'); f((e > 3.5) & (e < 3.8), '#d0ab62'); d = np.min([abs(x - a) / 2.05 + abs(y - b) / 2.3 for a, b in RUG], 0)
     for q, cc in ((1, '#2f3550'), (.72, '#d0ab62'), (.45, '#8f302b')): f((d < q) & (e > 4.4), cc)
     painted('art_runner', im)
     im, x, y, f = raster(256, 176, 100, 69, '#28304a'); e = np.minimum(np.minimum(x, 100 - x), np.minimum(y, 69 - y))
@@ -125,7 +126,10 @@ def door(wall, u, y, w, h, c='#e9dfca', knob=-1, fan=False):
     on(wall, u, d, .8, y)
 
 
-def baluster(h, seg=7): return lathe([(r, y * h) for r, y in ((.95, 0), (.95, .1), (.55, .14), (.95, .19), (.5, .25), (1.0, .42), (.7, .56), (.48, .74), (.9, .84), (.55, .88), (.8, .92), (.8, 1))], seg)
+def baluster(h, seg=12):
+    """Turned between two square blocks: ring, vase with its belly low down, long neck, ring."""
+    k = ((.72, .13), (.88, .15), (.88, .175), (.6, .2), (.5, .23), (.68, .28), (.88, .34), (.95, .4), (.88, .46), (.7, .54), (.54, .63), (.46, .73), (.5, .79), (.8, .815), (.8, .84), (.55, .86), (.62, .89))
+    return join(box(1.7, h * .14, 1.7, .12, 1), lathe([(r, y * h) for r, y in k], seg), box(1.7, h * .13, 1.7, .12, 1).at(0, h * .87, 0))
 RAIL = [(-1.4, 0), (1.4, 0), (1.75, .8), (1.4, 1.7), (.6, 2.2), (-.6, 2.2), (-1.4, 1.7), (-1.75, .8)]
 def beam(poly, p, q, m, c, w=.8, page='stair'):
     """Runs a profile (across, up) from p to q, which share their z."""
@@ -220,14 +224,16 @@ def sash_window(w):
 
 
 # ---------------------------------------------------------------- the staircase
+NOSE = [(.35, -2), (1.2, -1.85), (1.75, -1.45), (1.95, -.8), (1.75, -.2), (1.2, .2), (.4, .35)]     # the runner round the edge of a tread: in front of the riser, over the tread
+REPEAT = RISE - 2.35 + sum(math.dist(a, b) for a, b in zip(NOSE, NOSE[1:])) + TREAD + .05     # its length over one step, and so of its pattern: see 'runner' in stairs.ts
 def carpet(pts, z, w=26, along='x'):
-    """Runner over a line of points (along, height), one repeat of the pattern to every 22 of its length."""
-    p = np.array(pts, float); s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; q = sorted({round(float(k), 4) for k in s} | {k * 22.0 for k in range(1, int(s[-1] / 22) + 1)}); a, h = np.interp(q, s, p[:, 0]), np.interp(q, s, p[:, 1]); up = 1 if p[-1, 0] > p[0, 0] else -1
+    """Runner over a line of points (along, height), one repeat of the pattern to every step, so that each looks the same."""
+    p = np.array(pts, float); s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; q = sorted([float(k) for k in s] + [c for c in (k * REPEAT for k in range(1, int(s[-1] / REPEAT) + 1)) if min(abs(s - c)) > .05]); a, h = np.interp(q, s, p[:, 0]), np.interp(q, s, p[:, 1]); up = 1 if p[-1, 0] > p[0, 0] else -1
     if along == 'x': v = [(a[i], h[i], z + e * w / 2) for i in range(len(q)) for e in (-1, 1)]
     else: v = [(z + e * w / 2, h[i], a[i]) for i in range(len(q)) for e in (1, -1)]
     f, uv = [], []
     for i in range(len(q) - 1):
-        k = math.floor((q[i] + q[i + 1]) / 44); t = [q[i] / 22 - k, q[i + 1] / 22 - k]; f.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2)[::up]); uv += [(0, t[0]), (1, t[0]), (1, t[1]), (0, t[1])][::up]
+        k = math.floor((q[i] + q[i + 1]) / 2 / REPEAT); t = [q[i] / REPEAT - k, q[i + 1] / REPEAT - k]; f.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2)[::up]); uv += [(0, t[0]), (1, t[0]), (1, t[1]), (0, t[1])][::up]
     add('stair', 'art_runner', Geo(v, f, np.array(uv)), '#ffffff', 1.4, 50)
 
 
@@ -238,11 +244,11 @@ def stairs():
         path = []; zm, zw = (z0 + z1) / 2, z1 - z0; n = 6
         for k in range(n):
             x, y0, y1 = foot + d * TREAD * k, base + RISE * k, base + RISE * (k + 1); W(box(1, RISE - 1.4, zw, 0), '#e6dcd4', .7, x=x + d * .5, y=y0, z=zm)
-            path += [(x - d * .35, y0 + .35), (x - d * .35, y1 - 2), (x - d * 1.6, y1 - 1.7), (x - d * 1.85, y1 - .8), (x - d * 1.4, y1 + .25), (x - d * .4, y1 + .35)]
+            path += [(x - d * .35, y0 + .35)] + [(x - d * a, y1 + b) for a, b in NOSE]
             if k < n - 1: W(box(TREAD + 1.4, 1.5, zw, .6, 2), x=x + d * (TREAD / 2 - .7), y=y1 - 1.5, z=zm)
             else: W(box(3, 1.5, zw, .6, 2), x=x + d * .1, y=y1 - 1.5, z=zm)
-            r = (x - d * .75, y0 + .95); add('stair', 'metal', tube([(*r, cz - 14.4), (*r, cz + 14.4)], .36, 8), BRASS, .2)
-            for s in (-1, 1): add('stair', 'metal', ball(.7, 10, 8).at(r[0], r[1] - .7, cz + s * 14.8), BRASS, .1)
+            r = (x - d * .75, y0 + .95); add('stair', 'metal', tube([(*r, cz - 14.4), (*r, cz + 14.4)], .36, 14), BRASS, .2)
+            for s in (-1, 1): add('stair', 'metal', ball(.7, 18, 12).at(r[0], r[1] - .7, cz + s * 14.8), BRASS, .1)
         carpet(path + ([(x + d * 8, y1 + .35)] if d > 0 else [(-126, y1 + .35)]), cz)
     # Half-landing: boards, and the runner turning across them
     add('stair', 'floor', sheet(46, 85).at(107, HALF, -15, rx=-PI / 2), '#b9aa9c', 1); g = sheet(46, 85);
@@ -259,7 +265,7 @@ def stairs():
         beam(RAIL, (x0, line(x0) + top, z), (x1, line(x1) + top, z), 'walnut', '#fff2e6', 1)
     flight(16, 82, low, -15, 14); flight(82, 16, high, -57, 14); flight(86, 130, lambda x: HALF, -15, 9, .8, 12.8); flight(-130, 12, lambda x: TOP, -57, 28, .8, 12.8)
     for x, z, y0, y1 in ((84, -57, 48, 74), (84, -15, 48, 69), (14, -15, 0, 27), (14, -57, 88, 116)):
-        W(box(4, y1 - y0 - 5.4, 4, .4, 2), x=x, y=y0, z=z); W(box(5, 1.2, 5, .4, 2), x=x, y=y1 - 5.6, z=z); W(lathe([(1.5, 0), (1.1, .6), (1.9, 1.6), (2.1, 2.7), (1.7, 3.8), (.7, 4.4), (0, 4.5)], 20), '#fff2e6', x=x, y=y1 - 4.5, z=z)
+        W(box(4, y1 - y0 - 5.4, 4, .4, 2), x=x, y=y0, z=z); W(box(5, 1.2, 5, .4, 2), x=x, y=y1 - 5.6, z=z); W(lathe([(1.7, 0), (1.7, .3), (1.1, .55), (1.1, .8)] + [(2.1 * math.sin(t), 2.75 - 2.1 * math.cos(t)) for t in np.linspace(.6, PI, 14)[:-1]] + [(0, 4.85)], 32), '#fff2e6', x=x, y=y1 - 4.5, z=z)
         for q in range(4): W(box(2.2, max(3, y1 - y0 - 15), .5, .2, 1).at(0, 0, 2).at(ry=q * PI / 2), '#fff2e6', .3, x=x, y=y0 + 5, z=z)
     for x in (-104, -10):
         add('stair', 'satin', lathe([(3, 0), (3, 5), (2.5, 6), (2.9, 7), (2.3, 8.4), (2.5, 14), (2.35, 60), (2.1, 76), (2.7, 77), (2.1, 78), (2.3, 81), (3, 84), (3, 88)], 28).at(x, 0, -60), IVORY, 1)
@@ -269,7 +275,9 @@ def stairs():
     for a, b in ((24, 41), (45, 62), (66, 83)): field('land', [(a, 7.6), (b, 7.6), (b, low(b) - 11), (a, max(8.4, low(a) - 11))])
     on('land', 107, [('walnut', grain(box(26, 36, 1.2, .25, 1)).at(0, 5.6, .5), '#fff4ea')] + [('walnut', grain(box(9, h, .9, .35, 1)).at(s * 5.8, y, 1), '#fff4ea') for s in (-1, 1) for y, h in ((8, 17), (28, 11))] + [('metal', ball(.9, 14, 8).at(-10.8, 22, 2), BRASS)] + [('metal', box(3, .8, .4, .1, 1).at(11, y, 1.2), BRASS) for y in (10, 35)], .7, page='stair')
     for s in (-1, 1): on('land', 107 + s * 18.4, [('walnut', grain(box(6, 34, .9, .35, 1)).at(0, 7.6, .4), '#fff4ea')], .5, page='stair')
-    face('spandrel', [(14, 0), (FOOT, HALF), (FOOT, high(FOOT)), (14, high(14))])
+    face('spandrel', [(14, 0), (FOOT, 0), (FOOT, high(FOOT)), (14, high(14))])     # down to the floor: cut along the steps it left a hole behind each
+    # Skirting that climbs the wall with the steps
+    W(slab([(14, 0), (FOOT, low(FOOT) - 8), (FOOT, low(FOOT) + 3), (14, low(14) + 3)], 1.4, .2), z=-56.3); beam([(-.8, 0), (.9, 0), (.9, .5), (.4, 1.1), (-.8, 1.1)], (14, low(14) + 2.9, -56.3), (FOOT, low(FOOT) + 2.9, -56.3), 'walnut', WOOD, .5)
     for a, b in ((18, 33), (37, 52), (56, 68)): field('spandrel', [(a, low(a) + 6), (b, low(b) + 6), (b, high(b) - 10), (a, high(a) - 10)])
     # Window seat with a buttoned cushion and two pillows; the cat who sleeps on it is not part of the room (src/cat)
     W(box(10, 7.6, 58, .3, 1), x=125, y=HALF, z=-58, w=.7); [W(box(.9, 5, 12, .35, 1), '#fff4ea', .4, x=119.8, y=HALF + 1.4, z=-58 + i * 14) for i in (-1.5, -.5, .5, 1.5)]; W(box(11, 1, 58.6, .3, 1), x=124.8, y=HALF + 7.2, z=-58)

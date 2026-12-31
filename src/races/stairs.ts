@@ -15,6 +15,7 @@ export const STAIRS: PathDef = {
 export const ROOM = { x: 130, y: 160, z: 100 };
 /** Five treads to a flight, 8 up and 14 along, from x = 14 to the half-landing at x = 84. Repeated in tools/blender/room_stairs.py. */
 const TREAD = 14, RISE = 8, FOOT = 84, HALF = 48, TOP = 96;
+/** Length of the stair runner over one step. */ const RUNNER = 24.05;
 
 export function layout(): Layout {
   const path = new Path(STAIRS), c: Collider[] = [];
@@ -51,7 +52,7 @@ export function layout(): Layout {
     world: { kind: 'paper', path, laps: 3, colliders: c, gates,
       movers: [
         { id: 'lantern', r: 9, h: 25, tip: [0, -94, 0], move: { k: 'swing', at: [0, 172, 34], angle: .13, time: 9.9, axis: 'x' } },
-        { id: 'stairlift', r: 5, h: 17, move: { k: 'slide', by: 'motor', a: [21, 8, -21.5], b: [77, 40, -21.5], time: 15, rest: .15 } },
+        { id: 'stairlift', r: 5, h: 17, parks: true, move: { k: 'slide', by: 'motor', a: [21, 8, -21.5], b: [77, 40, -21.5], time: 15, rest: .15 } },
         { id: 'pendulum', r: 0, h: 0, move: { k: 'swing', at: [-116.6, 66, 38], angle: .1, time: 7, axis: 'x' } },
       ],
       winds: [
@@ -128,11 +129,12 @@ export const ART: Record<string, Art> = {
     for (let i = 0; i < 14; i++) { const q = Math.PI / 14; wedge(9.5, 20, i * q, (i + 1) * q, ['#f0a92c', '#f6d272'][i % 2]); wedge(20, 27.6, i * q, (i + 1) * q, ['#2f59b4', '#7fb2d8', '#c8383a'][i % 3]); } wedge(0, 9.5, 0, Math.PI, '#e8592a');
     c.globalAlpha = .1; for (let i = 0; i < 260; i++) oval(c, r() * w, r() * h, 3 + r() * 16, 2 + r() * 5, i % 3 ? '#ffffff' : '#201810', r() * 3); c.globalAlpha = 1;
   }],
-  // Stair runner, one tread's worth across its full width.
-  runner: [512, 256, (c, w, h) => {
+  // Stair runner, exactly one step of it: from the foot of a riser (below) over the edge and along the tread. Lengths as in RUG and REPEAT in tools/blender/room_stairs.py.
+  runner: [512, 464, (c, w, h) => {
+    const u = w / 26, L = h / RUNNER;
     fill(c, '#7d2a28'); for (const [x, q, k] of [[0, 20, '#2b2a38'], [20, 8, '#d0ab62'], [34, 30, '#4d5a43'], [70, 6, '#d0ab62']] as [number, number, string][]) { fill(c, k, x, 0, q, h); fill(c, k, w - x - q, 0, q, h); }
-    for (let j = 0; j < 4; j++) for (const x of [49, w - 49]) poly(c, [x, j * 64 + 14, x + 11, j * 64 + 32, x, j * 64 + 50, x - 11, j * 64 + 32], '#d9b973');
-    for (const [x, y] of [[176, 64], [336, 64], [256, 192], [96, 192], [416, 192]]) { poly(c, [x, y - 46, x + 40, y, x, y + 46, x - 40, y], '#2f3550'); poly(c, [x, y - 33, x + 28, y, x, y + 33, x - 28, y], '#d0ab62'); poly(c, [x, y - 21, x + 17, y, x, y + 21, x - 17, y], '#8f302b'); oval(c, x, y, 6, 6, '#efe0b4'); }
+    for (let j = 0; j < 8; j++) for (const x of [49, w - 49]) { const y = (j + .5) * h / 8; poly(c, [x, y - 18, x + 11, y, x, y + 18, x - 11, y], '#d9b973'); }
+    for (const [s, xs] of [[2.95, [6.9, 13, 19.1]], [13, [9.95, 16.05]], [19.2, [6.9, 13, 19.1]]] as const) for (const a of xs) { const x = a * u, y = h - s * L; for (const [q, k] of [[1, '#2f3550'], [.72, '#d0ab62'], [.45, '#8f302b']] as const) poly(c, [x, y - 46 * q, x + 40 * q, y, x, y + 46 * q, x - 40 * q, y], k); oval(c, x, y, 6, 6, '#efe0b4'); }
     cloth(c, .34, 0, 0, w, h); grain(c, .16);
   }],
   hallrug: [1024, 704, (c, w, h) => {

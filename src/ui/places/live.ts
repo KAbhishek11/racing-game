@@ -85,16 +85,62 @@ function piece(b: Bit, sheet: HTMLImageElement, url: string, still: boolean) {
   if (!b.inside) return out; const c = document.createElement('div'); c.className = 'lv-in'; c.style.clipPath = `polygon(${b.inside.map(([a, d]) => `${a}% ${d}%`).join(',')})`; c.append(out); return c;
 }
 
+/** The original sky mask predates the new silhouettes. Suppress cloud drift
+ * over them and within its sampling reach, keeping wind and water intact.
+ * Computed once per view at load, with no additional shader samples. */
+function shelter(sheet: HTMLImageElement, trees: HTMLImageElement[]) {
+  if (!trees.length) return sheet;
+  const mask = document.createElement('canvas'), w = mask.width = 320, h = mask.height = 180;
+  const c = mask.getContext('2d')!;
+  for (const layer of trees) c.drawImage(layer, 0, 0, w, h);
+  c.globalCompositeOperation = 'source-in';
+  c.fillStyle = '#ff0'; c.fillRect(0, 0, w, h);
+  // The largest cloud offset is 2.5% of the frame. Expand the silhouettes
+  // by that much horizontally, with two rows of clearance for filtering.
+  const margin = document.createElement('canvas'); margin.width = w; margin.height = h;
+  const m = margin.getContext('2d')!;
+  m.globalCompositeOperation = 'lighter';
+  for (let x = -9; x <= 9; x++) m.drawImage(mask, x, 0);
+  c.globalCompositeOperation = 'lighter';
+  for (let y = -2; y <= 2; y++) c.drawImage(margin, 0, y);
+  const result = document.createElement('canvas'), width = result.width = sheet.naturalWidth, height = result.height = sheet.naturalHeight;
+  const g = result.getContext('2d')!;
+  g.drawImage(sheet, 0, 0);
+  // Yellow multiplied into the RGB sheet attenuates only its blue channel.
+  g.globalCompositeOperation = 'multiply';
+  g.drawImage(mask, 0, 0, width, height);
+  return result;
+}
+
 /** Brings the picture of a place to life. It lies between the picture and the cat, so everything locked, chosen or written stays over it. Only the wide picture moves: upright windows are rare and keep the still one. Without WebGL, or before anything is loaded, the still picture is simply what one sees. */
 export function living(picture: HTMLImageElement) {
   let el: HTMLElement | undefined, run = 0;
   const stop = () => { run++; el?.remove(); el = undefined; };
   async function start(id: string, tall: boolean) {
-    stop(); const live = LIVES[id], me = ++run; if (!live || tall) return; const still = calm(), gone = () => me !== run || !picture.isConnected;
+    stop();
+    const live = LIVES[id], me = ++run;
+    const layers = id === 'street' ? ['hills', 'leaves'] : id === 'grandma' ? ['leaves'] : [];
+    if (!live || (tall && !layers.length)) return;
+    const still = calm(), gone = () => me !== run || !picture.isConnected;
     try {
-      const url = file(id, '_bits'), [bits, sheet] = await Promise.all([live.bits?.length ? load(url) : undefined, live.sheet && !still ? load(file(id)) : undefined, picture.decode()]); if (gone()) return;
+      // Keep the same scenery beneath the wind pass, for calm areas and reduced motion.
+      const url = file(id, '_bits');
+      const [bits, sheet, scenery] = await Promise.all([
+        !tall && live.bits?.length ? load(url) : undefined,
+        !tall && live.sheet && !still ? load(file(id)) : undefined,
+        Promise.all(layers.map(layer => load(`${import.meta.env.BASE_URL}map/${id}_${layer}${tall ? '_tall' : ''}.webp`).catch(() => undefined))),
+        picture.decode(),
+      ]);
+      if (gone()) return;
+      const trees = scenery.filter((layer): layer is HTMLImageElement => !!layer);
       el = document.createElement('div'); el.className = 'pv-live'; el.setAttribute('aria-hidden', 'true'); const over: HTMLElement[] = [], under: HTMLElement[] = [];
       if (bits) for (const b of live.bits!) (b.under ? under : over).push(piece(b, bits, url, still));
+      for (const layer of trees) {
+        layer.className = 'lv-in'; layer.draggable = false; layer.alt = '';
+        layer.style.width = layer.style.height = '100%';
+        under.push(layer);
+      }
+      if (tall) { el.append(...under); picture.after(el); return; }
       if (!still) {
         for (const g of live.glows ?? []) { const i = document.createElement('i'); i.className = `lv-glow is-${g.kind}`; Object.assign(i.style, { left: `${g.x}%`, top: `${g.y}%`, width: `${g.r * 2}%`, animationDuration: g.s ? `${g.s}s` : '', animationDelay: `${-(g.late ?? 0)}s` }); i.style.setProperty('--c', g.color); over.push(i); }
         for (const [x, y, r] of live.smoke ?? []) for (let k = 0; k < 14; k++) /* no two chimneys in step */ { const i = document.createElement('i'); i.className = 'lv-puff'; Object.assign(i.style, { left: `${x}%`, top: `${y}%`, width: `${r * 2}%`, animationDelay: `${-k * .65 - x % 1 * 3}s` }); i.style.setProperty('--n', String((k * 37 % 10) / 10)); over.push(i); }
@@ -105,9 +151,14 @@ export function living(picture: HTMLImageElement) {
       const { gl, canvas, at } = p, W = Math.min(picture.naturalWidth, matchMedia('(pointer: coarse)').matches ? 1600 : 2560); canvas.width = W; canvas.height = Math.round(W * picture.naturalHeight / picture.naturalWidth); gl.viewport(0, 0, W, canvas.height);
       // The ground behind a boat that was taken out is filled in first, or the water would bring the boat back.
       let whole: HTMLImageElement | HTMLCanvasElement = picture; const ground = bits ? live.bits!.filter(b => b.under && !b.moves?.length) : [];
-      if (ground.length) { const c = whole = document.createElement('canvas'), w = c.width = picture.naturalWidth, h = c.height = picture.naturalHeight, g = c.getContext('2d')!; g.drawImage(picture, 0, 0); for (const { src, at: [x, y, bw, bh] } of ground) g.drawImage(bits!, ...src, x * w / 100, y * h / 100, bw * w / 100, bh * h / 100); }
+      if (ground.length || trees.length) {
+        const c = whole = document.createElement('canvas'), w = c.width = picture.naturalWidth, h = c.height = picture.naturalHeight, g = c.getContext('2d')!;
+        g.drawImage(picture, 0, 0);
+        for (const { src, at: [x, y, bw, bh] } of ground) g.drawImage(bits!, ...src, x * w / 100, y * h / 100, bw * w / 100, bh * h / 100);
+        for (const layer of trees) g.drawImage(layer, 0, 0, w, h);
+      }
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, p.pic); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, whole); gl.generateMipmap(gl.TEXTURE_2D); if (whole !== picture) whole.width = 0;
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, p.sheet); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet!);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, p.sheet); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, shelter(sheet!, trees));
       gl.uniform1f(at.wind, (live.wind ?? .5) / 100); gl.uniform1f(at.horizon, (live.horizon ?? 0) / 100); gl.uniform1f(at.ripple, live.ripple ?? 1); gl.uniform1f(at.aspect, picture.naturalWidth / picture.naturalHeight);
       under.length ? under.at(-1)!.after(canvas) : el!.prepend(canvas); const from = performance.now();
       const draw = (now: number) => { if (gone() || gl.isContextLost()) return; requestAnimationFrame(draw); const t = (now - from) / 1000, up = Math.min(1, t / 1.6); gl.uniform1f(at.t, t + 20); gl.uniform1f(at.up, up * up * (3 - 2 * up)); gl.drawArrays(gl.TRIANGLES, 0, 3); }; requestAnimationFrame(draw);
