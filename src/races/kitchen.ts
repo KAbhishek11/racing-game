@@ -76,7 +76,7 @@ export function layout(): Layout {
   const path = new Path(KITCHEN), y = ISLAND.y;
   const colliders: Collider[] = [...ON_STONE.map(([x, z, r, h]) => cyl(x, z, r, 0, h)), ...ON_ISLAND.map(([x, z, r, h]) => cyl(x, z, r, y, y + h)), box(6, 50, -138, 64, 20, 44), cyl(PROP.x, PROP.z, PROP.r, PROP.seat, PROP.pot), cyl(PROP.x, PROP.z, 16.5, PROP.seat - 3.4, PROP.seat), ...trackLayout(path).colliders];
   return { id: 'kitchen', sun: [1, .34, .12], windows: [{ wall: 206, y0: 22, y1: 112, z0: -104, z1: 30 }, { wall: 206, y0: 22, y1: 112, z0: 50, z1: 108 }, { wall: 206, y0: -84, y1: 112, z0: 140, z1: 206 }],
-    world: { kind: 'car', path, laps: 4, colliders, gates: [], winds: [], bounds: { x: 206, y: 200, z: 160 }, movers: [
+    world: { kind: 'car', path, laps: 3, colliders, gates: [], winds: [], bounds: { x: 206, y: 200, z: 160 }, movers: [
       { id: 'ladle', r: 2.7, h: 8, tip: [0, -40.5, 0], move: { k: 'swing', at: [8, 44, -115], angle: .3, time: 6.4, axis: 'x' } },
       { id: 'vacuum', r: 0, h: 0, floor: FLOOR, move: { k: 'circle', at: [95, FLOOR, 9], r: 11, time: 11 } },
     ] } };

@@ -86,7 +86,7 @@ const SUN: [number, number, number] = [1, .55, -1.05], LIGHT: Window[] = [{ wall
 export function layout(): Layout {
   const path = new Path(CAB), on = (list: [number, number, number, number][], y: number) => list.map(([x, z, r, h]) => cyl(x, z, r, y, y + h)), b = (c: typeof CARTON) => box((c.x0 + c.x1) / 2, c.y0, (c.z0 + c.z1) / 2, c.x1 - c.x0, c.y - c.y0 - .1, c.z1 - c.z0);
   const colliders: Collider[] = [...on(ON_DASH, DASH.y), ...on(ON_WORKTOP, 0), ...on(ON_COUNTER, 0), b(CARTON), b(COOLBOX), box(SEATS[0].x, -45, SEATS[0].z + 20, SEATS[0].w * 2, SEATS[0].top + 45, 10), ...trackLayout(path).colliders];
-  return { id: 'cab', sun: SUN, windows: LIGHT, world: { kind: 'car', path, laps: 4, colliders, gates: [], movers: [
+  return { id: 'cab', sun: SUN, windows: LIGHT, world: { kind: 'car', path, laps: 3, colliders, gates: [], movers: [
     { id: 'charm', r: 2.2, h: 6, tip: [0, -CORD - 3.4, 0], move: { k: 'swing', at: HOOK, angle: .1, time: +swingTime(CORD, .1).toFixed(2), axis: 'x' } },
     { id: 'nodder', r: 0, h: 0, move: { k: 'swing', at: NECK, angle: .16, time: +swingTime(2.4, .16).toFixed(2), axis: 'x' } },
   ], winds: [], bounds: { x: 115, y: 200, z: 255 } } };

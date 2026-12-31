@@ -72,7 +72,7 @@ export function layout(): Layout {
   // The fan really blows
   const winds: Wind[] = [{ min: [38, 24, -53], max: [88, 86, -3], push: [0, -13, 0] }];
   return { id: 'garden', sun: [1, .8, .35], windows: [{ wall: X, y0: WALL, y1: 250, z0: -Z, z1: Z }],
-    world: { kind: 'plane', path, laps: 4, colliders: c, gates, movers, winds, bounds: { x: X, y: H, z: Z } } };
+    world: { kind: 'plane', path, laps: 3, colliders: c, gates, movers, winds, bounds: { x: X, y: H, z: Z } } };
 }
 
 /** The backdrop is a dome drawn all the way round: these turn a direction in degrees (0 towards +x, + towards +z; up from the horizon) into 0..1 of the picture. room_garden.py uses the same two bends. */

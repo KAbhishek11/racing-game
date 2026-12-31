@@ -54,7 +54,7 @@ export function layout(): Layout {
     gate(path, 5, 66, -93, 5, { gold: [11, -9] }), gate(path, 153, 65, 42, 5, { gold: [-9, 14] }), gate(path, 42, 57, -37, 5, { gold: [-2, 4] }),
   ].sort((a, b) => a.s - b.s);
   return { id: 'balcony', sun: [.603, .545, .583], windows: [{ wall: X + 34, y0: -20, y1: 620, z0: -420, z1: 620 }],
-    world: { kind: 'paper', path, laps: 4, colliders: c, gates, bounds: { x: X, y: 190, z: Z },
+    world: { kind: 'paper', path, laps: 3, colliders: c, gates, bounds: { x: X, y: 190, z: Z },
       movers: [
         towel('towel_a', LINES[0], -114, 4.9, 0), towel('towel_b', LINES[0], -66, 5.1, .2), towel('towel_c', LINES[1], -96, 5, .5), towel('towel_d', LINES[1], -39, 4.8, .7),
         { id: 'chime', r: 2.6, h: 13, tip: [0, -19, 0], move: { k: 'swing', at: [-120, 110, -16], angle: .16, time: 4.1, axis: 'x' } },

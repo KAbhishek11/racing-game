@@ -68,7 +68,7 @@ export function layout(): Layout {
     g(-4, 60, 27, 4.2, { gold: [14, 8.6] }), // right under the fan blades, against the downdraught
   ].sort((a, b) => a.s - b.s);
   return { id: 'living', sun: [1, .62, .42], windows: [{ wall: 130, y0: 22, y1: 88, z0: -8, z1: 62 }],
-    world: { kind: 'plane', path, laps: 4, colliders: c, gates, movers: [
+    world: { kind: 'plane', path, laps: 3, colliders: c, gates, movers: [
       { id: 'fan', r: 0, h: 0, move: { k: 'spin', at: [FAN.x, 78, FAN.z], time: 1.26 } },
       { id: 'train', r: 3.4, h: 9, move: { k: 'circle', at: [RAIL.x, .9, RAIL.z], r: RAIL.r, time: 7 } },
       { id: 'wagon', r: 3.2, h: 6.6, phase: -.125, move: { k: 'circle', at: [RAIL.x, .9, RAIL.z], r: RAIL.r, time: 7 } },
