@@ -90,7 +90,7 @@ export const PROPS: { id: string; cyl?: [number, number, number, number, number]
 export function layout(): Layout {
   const solid = PROPS.map((p): Collider => p.cyl ? cyl(...p.cyl) : box(...p.box!)), pane = (z0: number) => ({ wall: 190, y0: 88, y1: 112, z0, z1: z0 + 32 });
   return { id: 'garage', sun: [1, .36, .3], windows: [pane(-78), { wall: 190, y0: 50, y1: 100, z0: 108, z1: 144 }, pane(-36), pane(4), pane(46)],
-    world: { kind: 'bike', path: TRACK, laps: 3, colliders: [...solid, ...trackLayout(TRACK).colliders], gates: [], winds: [], bounds: { x: 188, y: 148, z: 148 }, movers: [
+    world: { kind: 'bike', path: TRACK, laps: 4, colliders: [...solid, ...trackLayout(TRACK).colliders], gates: [], winds: [], bounds: { x: 188, y: 148, z: 148 }, movers: [
       /* Walks in and out of the left half only: bikes come off the last hump just before it */ { id: 'robot', r: 2, h: 7.5, floor: 0, move: { k: 'slide', by: 'motor', a: [-76, 0, 79], b: [-76, 0, 92], time: 7, rest: .22, face: true, step: 1.6 } },
     ] } };
 }

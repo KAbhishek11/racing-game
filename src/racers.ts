@@ -51,7 +51,10 @@ export interface World {
 }
 export type RaceEvent = 'boost' | 'pad' | 'hit' | 'drift' | 'gate' | 'miss' | 'respawn' | 'jump' | 'land' | 'off' | 'back' | 'lap'
   /** Threw off a spring pad; lost grip on a spill; stuck in one; rattled over crumbs; caught by moving air. */ | 'hop' | 'slip' | 'stick' | 'rattle' | 'gust'
-  /** Cars and bikes: went over the lip or rail beside the road; fell off the edge of the table; ran into something standing beside the road. */ | 'over' | 'fall' | 'bump';
+  /** Cars and bikes: went over the lip or rail beside the road; fell off the edge of the table; ran into something standing beside the road. */ | 'over' | 'fall' | 'bump'
+  /** A power-up: the player's ram has knocked somebody off course. */ | 'ram';
+/** What a power-up has done to a rival. glue: it crawls. knock: it was thrown off the course and has to find its way back. t: seconds since; side: which way it went, -1 or 1. */
+export interface Woe { kind: 'glue' | 'knock'; t: number; side: number }
 
 const basis = new THREE.Matrix4(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler();
 
@@ -105,6 +108,8 @@ export abstract class Racer {
   /** Seconds left in which no other car can touch this one. */ ghost = 0;
   /** Everyone in the race, filled in by bumpRacers. */ pack: Racer[] = [];
   /** Race clock, length of the last step, and when each other racer was last knocked. */ now = 0; step = 0; knocks = new Map<Racer, number>();
+  /** Power-ups (power.ts): seconds of extra speed left, and seconds in which touching a rival knocks it off course. */ rush = 0; ram = 0; /** What one is doing to this vehicle, until it has got over it. */ woe?: Woe;
+  /** Hit by a power-up of `by`. False if it does nothing: to the player, to somebody still getting over the last one, or after the flag. */ struck(_kind: Woe['kind'], _by: Racer): boolean { return false; }
   onEvent: (e: RaceEvent) => void = () => {};
   constructor(public spec: Spec, public world: World, public isPlayer: boolean) { this.tune = tuning(spec); }
   abstract update(dt: number, time: number, c: Controls, leader: number): void;
@@ -112,7 +117,7 @@ export abstract class Racer {
   get surface(): SurfaceKind { return this.world.path.surfaceAt(this.progress); }
 
   protected countLaps(time: number) {
-    const L = this.world.path.length; this.step = time - this.now; this.now = time;
+    const L = this.world.path.length; this.step = time - this.now; this.now = time; const gone = Math.min(this.step, .1); this.rush = Math.max(0, this.rush - gone); this.ram = Math.max(0, this.ram - gone);
     while (!this.finish && this.reached >= (this.lap + 1) * L) {
       this.lap++;
       this.lapTimes.push(time - this.start - this.lapTimes.reduce((a, b) => a + b, 0));

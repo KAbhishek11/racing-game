@@ -118,7 +118,7 @@ export const ART: Record<string, Art> = {
 
 export function layout(): Layout {
   const path = TRACK, colliders: Collider[] = [...TUBS.map(([x, z, r, h]) => cyl(x, z, r, 0, h)), box(-98.5, 0, -59, 33, 66, 31), box(-77.2, 0, -59, 9.6, 2.6, 26), ...leaning(), ...STANDING.map(([x, z, r, h, y = 0]) => cyl(x, z, r, y, y + h)), ...trackLayout(path).colliders];
-  return { id: 'counter', sun: SUN, windows: WINDOWS, world: { kind: 'car', path, laps: 3, colliders, gates: [], winds: [], bounds: { x: VAN.x, y: 200, z: 255 }, movers: [
+  return { id: 'counter', sun: SUN, windows: WINDOWS, world: { kind: 'car', path, laps: 4, colliders, gates: [], winds: [], bounds: { x: VAN.x, y: 200, z: 255 }, movers: [
     { id: 'rack', r: 2, h: 4, tip: [RACK.spoon, .3, 0], move: { k: 'spin', at: [RACK.x, 0, RACK.z], time: 9 } },
   ] } };
 }

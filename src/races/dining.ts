@@ -128,5 +128,5 @@ export function layout(): Layout {
   const path = TRACK;
   const colliders = [...STANDING.map(([x, z, r, h, y = 0]) => cyl(x, z, r, y, y + h)), ...trackLayout(path).colliders];
   return { id: 'dining', sun: [1, .4, .3], windows: [{ wall: 230, y0: -12, y1: 112, z0: -92, z1: -4 }, { wall: 230, y0: -12, y1: 112, z0: 14, z1: 102 }],
-    world: { kind: 'car', path, laps: 3, colliders, gates: [], movers: [{ id: 'chick', r: 2, h: 6, floor: .3, move: { k: 'slide', by: 'motor', a: [44, .3, 46.6], b: [44, .3, 61.4], time: 8, rest: .2, face: true, step: 1.5 } }], winds: [], bounds: { x: TABLE.x, y: 200, z: TABLE.z } } };
+    world: { kind: 'car', path, laps: 4, colliders, gates: [], movers: [{ id: 'chick', r: 2, h: 6, floor: .3, move: { k: 'slide', by: 'motor', a: [44, .3, 46.6], b: [44, .3, 61.4], time: 8, rest: .2, face: true, step: 1.5 } }], winds: [], bounds: { x: TABLE.x, y: 200, z: TABLE.z } } };
 }

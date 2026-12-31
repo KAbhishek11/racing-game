@@ -53,7 +53,7 @@ export function layout(): Layout {
   const gates = [...hoops(path, HOOPS), gate(path, 98, 56, 66, 5.6, { gold: [-9, -5] }), gate(path, -112, 69, 9, 5.6, { gold: [-8, 6] }), gate(path, 57, 65, -18, 5.6, { gold: [-9, 5] })];
   return { id: 'games', sun: [1, .36, .2], windows: [{ wall: 150, y0: 25, y1: 84, z0: -42, z1: 42 }],
     world: {
-      kind: 'plane', path, laps: 3, colliders: c, gates: gates.sort((a, b) => a.s - b.s),
+      kind: 'plane', path, laps: 4, colliders: c, gates: gates.sort((a, b) => a.s - b.s),
       movers: [
         { id: 'disco', r: 0, h: 0, move: { k: 'spin', at: [44, 74, 24], time: 9 } },
         { id: 'blades', r: 0, h: 0, move: { k: 'spin', at: [-121, 5.5, -14], time: .7 } },

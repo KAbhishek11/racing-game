@@ -101,7 +101,7 @@ export const PROPS: { id: string; cyl?: [number, number, number, number, number]
 
 export function layout(): Layout {
   const solid = PROPS.map((p): Collider => p.cyl ? cyl(...p.cyl) : box(...p.box!));
-  return { id: 'freezer', sun: SUN, windows: WINDOWS, world: { kind: 'bike', path: TRACK, laps: 2, colliders: [...solid, ...trackLayout(TRACK).colliders], gates: [], winds: [], bounds: { x: VAN.x - 2, y: VAN.ceiling, z: VAN.back }, movers: [
+  return { id: 'freezer', sun: SUN, windows: WINDOWS, world: { kind: 'bike', path: TRACK, laps: 3, colliders: [...solid, ...trackLayout(TRACK).colliders], gates: [], winds: [], bounds: { x: VAN.x - 2, y: VAN.ceiling, z: VAN.back }, movers: [
     /* Comes and goes on the inside of the icy bend */ { id: 'penguin', r: 2, h: 7, floor: SNOW, move: { k: 'slide', by: 'motor', a: [-80, SNOW + .05, 116], b: [-62.5, SNOW + .05, 116], time: 9, rest: .2, face: true, step: 1.4 } },
   ] } };
 }

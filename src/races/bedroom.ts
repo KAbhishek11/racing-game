@@ -61,7 +61,7 @@ export function layout(): Layout {
   /** Planets hang from one turning mobile; each is solid on its own. */
   const planet = (id: string, r: number, reach: number, drop: number, phase: number) => ({ id, r, h: r * 2, tip: [reach, drop, 0] as [number, number, number], phase, move: { k: 'spin' as const, at: [82, 82, 8] as [number, number, number], time: 17 } });
   return { id: 'bedroom', sun: [-1, .43, .16], windows: [{ wall: -140, y0: 27, y1: 92, z0: -45, z1: 35 }],
-    world: { kind: 'paper', path, laps: 3, colliders: c, gates,
+    world: { kind: 'paper', path, laps: 4, colliders: c, gates,
       movers: [planet('saturn', 4.6, 21, -26, 0), planet('jupiter', 5, 20, -19, .34), planet('mars', 3.4, 17, -30, .67), { id: 'biplane', r: 6.5, h: 7, tip: [0, -62, 0], move: { k: 'swing', at: [-36, 116, 76], angle: .42, time: 8.6, axis: 'x' } }, { id: 'sheer', r: 0, h: 0, move: { k: 'swing', at: [-134.5, 98, 20], angle: .07, time: 7.6, axis: 'z' } }],
       winds: [
         { min: [-136, 0, -30], max: [-86, 72, 36], push: [0, 18, 0] }, // radiator under the window

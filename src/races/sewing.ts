@@ -57,7 +57,7 @@ export function layout(): Layout {
   const path = new Path(SEWING);
   const colliders: Collider[] = [...ON_TABLE.map(([x, z, r, h]) => cyl(x, z, r, 0, h)), ...ON_DRESSER.map(([x, z, r, h]) => cyl(x, z, r, DRESSER, DRESSER + h)), ...UNDER.map(([x, z, r, a, b]) => cyl(x, z, r, a, b, true)), box(9, 16, 28, 11, 11, 44), ...trackLayout(path).colliders];
   return { id: 'sewing', sun: [-1, .35, .1], windows: [{ wall: -170, y0: 2, y1: 106, z0: -98, z1: -14 }, { wall: -170, y0: 2, y1: 106, z0: 6, z1: 90 }],
-    world: { kind: 'car', path, laps: 3, colliders, gates: [], winds: [], bounds: { x: 126, y: 200, z: 114 }, movers: [
+    world: { kind: 'car', path, laps: 4, colliders, gates: [], winds: [], bounds: { x: 126, y: 200, z: 114 }, movers: [
       { id: 'needle', r: 1.3, h: 12, move: { k: 'slide', a: [9, 6.5, 36.2], b: [9, .9, 36.2], time: 1.9 } },
       { id: 'pendulum', r: 0, h: 0, move: { k: 'swing', at: [150, 62, -150], angle: .16, time: 6.1, axis: 'z' } },
     ] } };

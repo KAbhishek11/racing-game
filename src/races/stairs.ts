@@ -49,7 +49,7 @@ export function layout(): Layout {
     gate(path, 58, 42, -35, 6, { gold: [-9, -2] }), gate(path, -45, 15, -33, 6, { gold: [36, 12] }), gate(path, -26, 94.5, 65, 6, { gold: [-13, -13] }),
   ].sort((a, b) => a.s - b.s);
   return { id: 'stairs', sun: [1, .52, -.3], windows: [{ wall: 130, y0: 70, y1: 154, z0: -86, z1: -30 }, { wall: 130, y0: 40, y1: 112, z0: 14, z1: 66 }],
-    world: { kind: 'paper', path, laps: 3, colliders: c, gates,
+    world: { kind: 'paper', path, laps: 4, colliders: c, gates,
       movers: [
         { id: 'lantern', r: 9, h: 25, tip: [0, -94, 0], move: { k: 'swing', at: [0, 172, 34], angle: .13, time: 9.9, axis: 'x' } },
         { id: 'stairlift', r: 5, h: 17, parks: true, move: { k: 'slide', by: 'motor', a: [21, 8, -21.5], b: [77, 40, -21.5], time: 15, rest: .15 } },

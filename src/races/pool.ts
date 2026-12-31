@@ -74,7 +74,7 @@ export function layout(): Layout {
   const path = new Path(POOL);
   const colliders: Collider[] = [...BALLS.map(([x, z]) => cyl(x, z, 2.86, 0, 5.72)), ...PROPS.map(([x, z, r, h]) => cyl(x, z, r, 0, h)), ...FEET.map(([x, z]) => cyl(x, z, 1.6, 0, 3.6, true)), ...STOPS.map(([x, z]) => cyl(x, z, 2.4, 0, 3)), ...trackLayout(path).colliders];
   return { id: 'pool', sun: [-1, .36, -.2], windows: [{ wall: -245, y0: -70, y1: 104, z0: -132, z1: -16 }, { wall: -245, y0: -70, y1: 104, z0: 4, z1: 120 }],
-    world: { kind: 'car', path, laps: 3, colliders, gates: [], winds: [], bounds: { x: FELT.x + RAIL.out, y: 200, z: FELT.z + RAIL.out },
+    world: { kind: 'car', path, laps: 4, colliders, gates: [], winds: [], bounds: { x: FELT.x + RAIL.out, y: 200, z: FELT.z + RAIL.out },
       movers: [roll('cue_ball', [-30, 36.4], [-30, 62.1], 13, [.25, 0]), roll('red_ball', [33.4, 0], [50.6, 0], 11, [.25, .25], .3), roll('blue_ball', [92.4, 11], [122.1, 11], 15, [.25, 0], .6)] } };
 }
 

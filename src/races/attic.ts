@@ -70,7 +70,7 @@ export function layout(): Layout {
   // Draught through the slipped tiles above the birdcage
   const winds: Wind[] = [{ min: [-76, 62, -30], max: [-36, 108, 40], push: [0, -5, -9], time: 6.7 }];
   return { id: 'attic', sun: [1, .45, .4], windows: [{ wall: X, y0: 58, y1: 98, z0: -20, z1: 20 }],
-    world: { kind: 'plane', path, laps: 3, colliders: c, gates, movers, winds, bounds: { x: X, y: RIDGE - 4, z: Z } } };
+    world: { kind: 'plane', path, laps: 4, colliders: c, gates, movers, winds, bounds: { x: X, y: RIDGE - 4, z: Z } } };
 }
 
 // ---------------------------------------------------------------- printed things, all of them old

@@ -87,5 +87,5 @@ export function layout(): Layout {
   const winds: Wind[] = [{ min: [6, 26, 44], max: [52, 70, 88], push: [0, 9, 0] }]; // warm air over the stove
   return { id: 'tower', sun: [1, .5, .3], windows: [{ wall: 89, y0: 24, y1: 68, z0: -11, z1: 11 }, { wall: 89, y0: 86, y1: 122, z0: -11, z1: 11 }, { wall: 88, y0: 136, y1: 184, z0: -24, z1: 24 },
     { wall: 83, y0: 30, y1: 66, z0: 27, z1: 40 }, { wall: 82, y0: 30, y1: 66, z0: -43, z1: -30 }, { wall: 63, y0: 80, y1: 116, z0: 57, z1: 70 }],
-    world: { kind: 'copter', path, laps: 3, colliders: c, gates, movers, winds, bounds: { x: R, y: TOP, z: R, round: true } } };
+    world: { kind: 'copter', path, laps: 4, colliders: c, gates, movers, winds, bounds: { x: R, y: TOP, z: R, round: true } } };
 }

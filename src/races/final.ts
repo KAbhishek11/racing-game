@@ -18,7 +18,7 @@ const KICK: [number, number][] = [[11, 10.5], [13, 10.56], [15.5, 10.8], [18, 11
 /** Down one ramp and straight up the next, their shared end only once. */
 const over = (a: [number, number, number][], b: [number, number, number][]) => [...a, ...b.slice(1)];
 
-/** Two laps of the party table: presents, the runway and its jump, round the cake, cheese and crackers, juice, under the rulers and back over them. */
+/** Three laps of the party table: presents, the runway and its jump, round the cake, cheese and crackers, juice, under the rulers and back over them. */
 export const FINAL: PathDef = {
   halfWidth: 5.2, bank: .055, grounds: [{ x0: -TABLE.x, x1: TABLE.x, z0: -TABLE.z, z1: TABLE.z, y: T, kind: 'cloth' }],
   points: up([
@@ -156,7 +156,7 @@ export function layout(): Layout {
     { id: 'balloonB', r: 6, h: 14, tip: [0, -7, 0], phase: .7, move: { k: 'slide', by: 'air', a: [-108, 80, 26], b: [-116, 66, 28], wide: 2.5, time: 10 } },
   ];
   return { id: 'final', sun: [1, .3, -.16], windows: [{ wall: 200, y0: 3, y1: 116, z0: -100, z1: -8 }, { wall: 200, y0: 3, y1: 116, z0: 0, z1: 92 }],
-    world: { kind: 'car', path: road, laps: 2, colliders, gates: [], movers: toy, winds: [], bounds: { x: TABLE.x, y: 200, z: TABLE.z } },
+    world: { kind: 'car', path: road, laps: 3, colliders, gates: [], movers: toy, winds: [], bounds: { x: TABLE.x, y: 200, z: TABLE.z } },
     next: {
       kind: 'plane', path, laps: 2, colliders, gates: gates.sort((a, b) => a.s - b.s), movers: drift,
       winds: [{ min: [130, 45, 2], max: [200, 110, 90], push: [-10, 2, 0], time: 5 }], bounds: ROOM,
