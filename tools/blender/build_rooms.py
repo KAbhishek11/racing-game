@@ -7,6 +7,7 @@ blender -b --factory-startup --python tools/blender/build_rooms.py -- <room> <pr
 """
 import bpy, sys, os, json, math, importlib, time, numpy as np
 from mathutils import Vector, Matrix
+from mathutils.kdtree import KDTree
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
 import geo
 arg = sys.argv[sys.argv.index('--') + 1:]; ID, MODE = arg[0], arg[1]; SIZE = int(arg[2]) if len(arg) > 2 else 2048; SPP = int(arg[3]) if len(arg) > 3 else 512; ONLY = arg[4].split(',') if len(arg) > 4 else None
@@ -163,12 +164,42 @@ def pack(me, uv, w, tot, size, dot=3):
     at, q, turn, own = got; f = (uv - lo[lr]) / box[lr]; f = np.where(turn[lr][:, None], f[:, ::-1], f); print(f'  {m} charts in {len(own)} boxes, {gap} apart, {a * math.sqrt(flat.sum() / ar.sum()):.2f} texels per unit at weight 1, boxes fill {(q[own, 0] * q[own, 1]).sum() / size ** 2:.2f}'); return ((at[lr] + gap / 2 + f * q[lr]) / size).astype(np.float32)
 
 
+def shape(me):
+    """What tells one face from another whatever its number: its middle, the way it faces, and the corners it has, in order."""
+    n = len(me.polygons); mid, nor, tot = np.empty(n * 3, np.float32), np.empty(n * 3, np.float32), np.empty(n, np.int32); me.polygons.foreach_get('center', mid); me.polygons.foreach_get('normal', nor); me.polygons.foreach_get('loop_total', tot)
+    v, k = np.empty(len(me.vertices) * 3, np.float32), np.empty(len(me.loops), np.int32); me.vertices.foreach_get('co', v); me.loops.foreach_get('vertex_index', k); return mid.reshape(-1, 3), nor.reshape(-1, 3), tot, v.reshape(-1, 3)[k]
+
+
+def replace(me, old, was):
+    """Puts a saved layout back on the faces it was made for. Blender numbers the faces of bevelled and extruded parts differently on every run, so going by number would light a face with its neighbour's patch. Gives None if the mesh is no longer the same."""
+    (m0, n0, t0, c0), (m1, n1, t1, c1) = was, shape(me); old = old.reshape(-1, 2)
+    if len(t0) != len(t1) or len(c0) != len(c1): return None
+    s0, s1 = np.cumsum(t0) - t0, np.cumsum(t1) - t1; tree = KDTree(len(m0)); [tree.insert(p, i) for i, p in enumerate(m0)]; tree.balance(); used, out = np.zeros(len(m0), bool), np.empty_like(old)
+    for i in range(len(m1)):
+        c, best = c1[s1[i]:s1[i] + t1[i]], None
+        for _, j, _ in tree.find_range(m1[i], .002):
+            if used[j] or t0[j] != t1[i] or n0[j] @ n1[i] < .9 and max(np.ptp(c, 0)) > .05: continue
+            q = c0[s0[j]:s0[j] + t0[j]]; r = min(range(len(c)), key=lambda r: abs(np.roll(q, r, 0) - c).max()); far = abs(np.roll(q, r, 0) - c).max()
+            if far < .005 and (best is None or (far, j != i) < best[0]): best = (far, j != i), j, r
+        if best is None: return None
+        _, j, r = best; used[j] = True; out[s1[i]:s1[i] + t1[i]] = np.roll(old[s0[j]:s0[j] + t0[j]], r, 0)
+    print(f'  {(abs(out - old).max(1) > 1e-6).sum()} of {len(out)} corners had changed number'); return out.ravel()
+
+
+def keep(f, uv, me):
+    """Saves a layout along with the faces it belongs to."""
+    np.save(f, uv); np.savez(f[:-4] + '_at.npz', *shape(me))
+
+
 def unwrap(o, size):
     """Packing differs a little on every run, so a page that is not baked now must reuse the layout of its last bake."""
     f = os.path.join(ROOT, 'tools', '.cache', 'layout', f'{ID}_{o.name}_uv.npy'); lay = o.data.uv_layers['Light'].data
     if (MODE == 'export' or (ONLY and o.name not in ONLY)) and os.path.exists(f):
-        old = np.load(f)
-        if len(old) == len(lay) * 2: lay.foreach_set('uv', old); print('kept layout of', o.name); return
+        old, at = np.load(f), f[:-4] + '_at.npz'
+        if os.path.exists(at):
+            with np.load(at) as z: old = replace(o.data, old, [z[k] for k in z.files])
+        else: print(f'WARNING: the layout of {o.name} was saved without its faces, so some may get the wrong patch of light; bake it again')
+        if old is not None and len(old) == len(lay) * 2: lay.foreach_set('uv', old); print('kept layout of', o.name); return
         print(f'WARNING: {o.name} changed shape since its last bake; bake it again')
     elif MODE == 'export' or ONLY and o.name not in ONLY: print(f'WARNING: no saved layout for {o.name}; its baked light will not line up until it is baked again')
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; o.data.uv_layers.active_index = 1; o.data.uv_layers['Light'].active = True; t = time.time()
@@ -177,11 +208,11 @@ def unwrap(o, size):
     me = o.data; n = len(me.loops); uv = np.empty(n * 2, np.float32); lay = me.uv_layers['Light'].data; lay.foreach_get('uv', uv); w = np.empty(len(me.polygons), np.float32); me.attributes['weight'].data.foreach_get('value', w); tot = np.empty(len(w), np.int32); me.polygons.foreach_get('loop_total', tot)
     if L.get('open'):
         uv = pack(me, uv.reshape(-1, 2), w, tot, size).ravel(); lay.foreach_set('uv', uv); print(f'unwrap {o.name} {time.time() - t:.1f}s', flush=True)
-        if MODE == 'bake': np.save(f, uv)
+        if MODE == 'bake': keep(f, uv, me)
         return
     uv = uv.reshape(-1, 2) * np.repeat(island_weights(me, uv.reshape(-1, 2), w, tot, size), tot)[:, None]; lay.foreach_set('uv', uv.ravel())
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=3.0 / size, shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT'); print(f'unwrap {o.name} {time.time() - t:.1f}s', flush=True)
-    if MODE == 'bake': uv = np.empty(n * 2, np.float32); o.data.uv_layers['Light'].data.foreach_get('uv', uv); np.save(f, uv)
+    if MODE == 'bake': uv = np.empty(n * 2, np.float32); o.data.uv_layers['Light'].data.foreach_get('uv', uv); keep(f, uv, me)
 
 
 def bake(o, size, scale_info):

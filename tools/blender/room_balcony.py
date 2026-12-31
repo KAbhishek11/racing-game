@@ -7,10 +7,10 @@ from room_pool import quad, flat, frame, flip, grad, mix, plan, cell, surfboard
 
 PI = math.pi
 X, Z, UP, EDGE, RAIL = 186, 134, 36, -35, 32
-AMBIENT = .40
-SUN = {'color': [1, .78, .52], 'strength': 7.0}
-SKY = {'color': [1, .86, .68], 'radiance': .05}   # the whole seaward side counts as one window; the open sky does the work
-MATS = {'linen': ('linen', 11, 1, 0, .3), 'teak': ('oak', 80, .72, 0, .7), 'canvas': ('linen', 16, .95, 0, .5), 'wicker': ('fabric', 9, .8, 0, 1), 'glass': (None, 30, .08, .35, 0), 'water': ('peel', 60, .05, 0, .6), 'clay': ('plaster', 40, .85, 0, .5), 'terry': ('wool', 6, 1, 0, 1)}
+AMBIENT, AIR = .84, (.44, .71, 1)   # blue sky all round: it alone lights the shade
+SUN = {'color': [1, .80, .55], 'strength': 6.2}
+SKY = {'color': [.80, .90, 1], 'radiance': .02}   # the whole seaward side counts as one window; the open sky does the work
+MATS = {'linen': ('linen', 11, 1, 0, .3), 'teak': ('oak', 80, .72, 0, .7), 'canvas': ('linen', 16, .95, 0, .5), 'wicker': ('fabric', 9, .8, 0, 1), 'glass': (None, 30, .08, .35, 0), 'water': ('peel', 60, .05, 0, .12), 'plaster': ('plaster', 70, .92, 0, .55), 'clay': ('plaster', 40, .85, 0, .5), 'terry': ('wool', 6, 1, 0, 1)}
 ART = {'art_tiles': '#a9b4b2', 'art_towels': '#d9a06a', 'art_novel': '#1f5a63', 'art_plate': '#efe9db', 'art_mosaic': '#b9a878'}
 PANO = (30, 62, 20)
 WHITE, CREAM, BLUE, TEAK, IRON, CLAY, CORAL, STEEL = '#f4efe5', '#f3e8d0', '#3d7391', '#c3b9a8', '#33424a', '#c8764e', '#dc6a4c', '#c3c6c6'
@@ -26,7 +26,7 @@ def lap_views(L, n=18):
 
 
 def lamps(L):
-    return [dict(type='point', pos=(152, 38, -23), size=3, dir=(0, 1, 0), color='#ff7a30', radiance=9), dict(type='point', pos=(-212, 96, -14), size=4, dir=(0, -1, 0), color='#ffbf80', radiance=34)]
+    return [dict(type='point', pos=(152, 38, -23), size=3, dir=(0, 1, 0), color='#ff7a30', radiance=9), dict(type='point', pos=(-212, 96, -14), size=4, dir=(0, -1, 0), color='#ffd9ae', radiance=9)]
 
 
 # ---------------------------------------------------------------- helpers
@@ -121,12 +121,15 @@ def house(rng):
     def face(z0, z1, y0, y1, n=6):
         """Hand-trowelled wall, very slightly uneven, a little grey and stained near the ground and under the eaves."""
         m = max(1, round((z1 - z0) / 16)); k = max(1, round((y1 - y0) / 16)); g = sheet(z1 - z0, y1 - y0, m, k, lambda x, y, z: (x, y, 0)); g.uv = g.uv * (z1 - z0, y1 - y0); q = g.at(-X, y0, (z0 + z1) / 2, ry=PI / 2)
-        geo.add('room', 'plaster', q, grad(q, lambda a, b, c: mix(WHITE, '#cdbfa6', max(0, .45 - (b - UP) * .035) + .10 * (.5 + .5 * math.sin(c * .13 + b * .05)) + max(0, (b - 236) * .012))), 1.0 if abs(z0) < 200 and y0 < 150 else .5)
+        geo.add('room', 'plaster', q, grad(q, lambda a, b, c: mix(WHITE, '#cdbfa6', max(0, .45 - (b - UP) * .035) + .10 * (.5 + .5 * math.sin(c * .13 + b * .05)) + max(0, (b - 236) * .012))), (.05 if y1 <= UP and abs(z0 + z1) < 2 * Z else 1.0 if abs(z0) < 200 and y0 < 150 else .5))   # behind the terrace nobody sees it
     holes = [(D0, D1, UP, UP + DH), (80, 114, 78, 126), (-72, -40, 160, 214), (4, 36, 160, 214), (80, 112, 160, 214), (-176, -146, 70, 122), (-176, -146, 160, 214), (176, 206, 160, 214)]
-    zs = sorted({-300, 300, *[q for h in holes for q in h[:2]]})
+    zs = sorted({-300, -Z, Z, 300, *[q for h in holes for q in h[:2]]})
     for a, b in zip(zs, zs[1:]):
         y = -110
-        for h in sorted([h for h in holes if h[0] <= a and h[1] >= b], key=lambda h: h[2]): face(a, b, y, h[2]); y = h[3]
+        if abs(a + b) < 2 * Z: face(a, b, y, UP); y = UP
+        for h in sorted([h for h in holes if h[0] <= a and h[1] >= b], key=lambda h: h[2]):
+            if h[2] > y: face(a, b, y, h[2])
+            y = h[3]
         face(a, b, y, H)
     for h in holes[1:]: window((h[0] + h[1]) / 2, h[2], h[1] - h[0], h[3] - h[2])
     # Eaves: rafters and the ends of clay tiles
@@ -138,7 +141,7 @@ def house(rng):
     R('clay', join(*g), '#c67a54', .35); wall('clay', quad(600, 100).at(0, 0, 0, rx=-1.13), 0, H - 2.5, 27, '#a85f3f', .2)
     # Doorway: frame, leaves folded back, a warm room behind a blowing curtain
     zc, w = (D0 + D1) / 2, D1 - D0; wall('satin', frame(w, DH, [(0, .6), (0, -12)]), zc, UP + DH / 2, 0, WHITE); wall('satin', frame(w + 11, DH + 11, [(0, 0), (0, 1.4), (5, 1.8), (5.6, .6), (5.6, 0)]), zc, UP + DH / 2, 0, WHITE, .8)
-    wall('floor', flat(w + 40, 52), zc, UP + .1, -38, '#e0bd96', .6); q = '#d8a878'
+    wall('floor', flat(w + 40, 52), zc, UP + .1, -38, '#e0bd96', .6); q = '#e2d0b8'
     wall('plaster', quad(w + 40, 90), zc, UP, -64, q, .5); wall('plaster', flat(w + 40, 52).at(0, 0, 0, rx=PI), zc, UP + 82, -38, '#eadcc6', .2)
     for s in (-1, 1): wall('plaster', quad(52, 90).at(0, 0, 0, ry=s * PI / 2), zc + s * (w / 2 + 20), UP, -38, q, .3); wall('plaster', quad(20, 90).at(0, 0, 0, ry=PI), zc + s * (w / 2 + 10), UP, -12, q, .2)
     wall('plaster', quad(w, 10).at(0, 0, 0, ry=PI), zc, UP + DH, -12, q, .2)
@@ -161,9 +164,9 @@ def terrace(rng):
     """Upper level: glazed tiles, white wall down to the deck, steps, turned railing."""
     n, m = 5, 9; w, d = (X + EDGE - 3) / n, 2 * Z / m
     for i in range(n):
-        for j in range(m): R('art_tiles', sheet(w, d).at(0, -d / 2, 0).at(-X + (i + .5) * w, UP, -Z + (j + .5) * d, rx=-PI / 2), '#ffffff', 1.4)
+        for j in range(m): R('art_tiles', sheet(w, d).at(0, -d / 2, 0).at(-X + (i + .5) * w, UP, -Z + (j + .5) * d, rx=-PI / 2), '#ffffff', 1.9)
     R('clay', box(4.4, 2, 2 * Z, .5, 1).at(EDGE - 1.6, UP - 1.9, 0), CLAY, .9)
-    g = sheet(2 * Z, UP - 2, 18, 3); g.uv = g.uv * (2 * Z, UP - 2); q = g.at(EDGE, 0, 0, ry=PI / 2); geo.add('room', 'plaster', q, grad(q, lambda a, b, c: mix('#f1eadc', '#bfae90', max(0, .5 - b * .05) + .12 * (.5 + .5 * math.sin(c * .2)))), 1.3)
+    g = sheet(2 * Z, UP - 2, 18, 3); g.uv = g.uv * (2 * Z, UP - 2); q = g.at(EDGE, 0, 0, ry=PI / 2); geo.add('room', 'plaster', q, grad(q, lambda a, b, c: mix('#f1eadc', '#bfae90', max(0, .5 - b * .05) + .12 * (.5 + .5 * math.sin(c * .2)))), 1.6)
     for z in (-Z, Z): R('plaster', quad(X + EDGE, UP + 110).at((EDGE - X) / 2, -110, z, ry=0 if z > 0 else PI), WHITE, .3)
     # Cupboard doors under the terrace and a band of tiles
     for z in (30, 58, 86): R('satin', box(1.2, 27, 26, .3, 1).at(EDGE + .4, 1, z), BLUE, .8); [R('satin', box(.5, 26, .5, 0).at(EDGE + 1.1, 1.5, z + k * 5.2), '#2f5c76', .3) for k in (-2, -1, 0, 1, 2)]; R('metal', ball(.9, 10, 6).at(EDGE + 1.6, 14, z + 9), '#b98f4e', .2)
@@ -184,11 +187,11 @@ def terrace(rng):
 
 def deck(rng):
     """Sun deck of silvered teak, and a sea rail of steel wires on teak posts."""
-    R('matte', flat(X - EDGE + 4, 2 * Z + 4).at((X + EDGE) / 2, -2, 0), '#241d18', .3); n = 30; w = 2 * Z / n; tone = ['#a9b2b6', '#b6bcbb', '#9ba6ac', '#bdbfb8', '#97a0a5', '#aeb3ae']
+    R('matte', flat(X - EDGE + 4, 2 * Z + 4).at((X + EDGE) / 2, -2, 0), '#241d18', .3); n = 30; w = 2 * Z / n; tone = ['#ccd6da', '#dbe2e1', '#bbc8cf', '#e3e5dd', '#b6c1c7', '#d2d7d2']
     for i in range(n):
         a = EDGE
         for b in sorted(rng.choice(np.arange(EDGE + 30, X - 24, 22), 2, False)) + [X]:
-            R('teak', box(b - a - .5, 1.6, w - .7, .25, 1).at((a + b) / 2, -1.6, -Z + (i + .5) * w), tone[int(rng.integers(6))], 1.1); [R('matte', flat(.8, .8).at(q, .02, -Z + (i + .5) * w + s * 2.4), '#5d554b', .02) for q in (a + 2, b - 2) for s in (-1, 1)]; a = b
+            R('teak', box(b - a - .5, 1.6, w - .7, .25, 1).at((a + b) / 2, -1.6, -Z + (i + .5) * w), tone[int(rng.integers(6))], 1.5); [R('matte', flat(.8, .8).at(q, .02, -Z + (i + .5) * w + s * 2.4), '#5d554b', .02) for q in (a + 2, b - 2) for s in (-1, 1)]; a = b
     R('teak', box(3, 12, 2 * Z + 6, .3, 1).at(X + 1, -13, 0), '#8f8b84', .3); x = X - 1.5
     def run(a, b, nposts):
         a, b = np.array(a, float), np.array(b, float); R('teak', bar(a + (0, 28.6, 0), b + (0, 28.6, 0), 5.4, 2.8, .9, 2), TEAK, 1)
@@ -284,7 +287,6 @@ def tub(rng, x, z):
     for y in (4, 20.4): A('metal', lathe([(19.6, y), (20.0, y + .1), (20.0, y + 1.5), (19.6, y + 1.6)], 40), '#8f8a80', .3)
     A('teak', lathe([(16.2, 25), (20, 25), (20.2, 25.8), (19.8, 27), (16.6, 27), (16.2, 26)], 40), '#d2bda4', .8)
     g = lathe([(16.8, 23.4), (12, 23.4), (7, 23.4), (3, 23.4), (0, 23.4)], 34); r = np.hypot(g.v[:, 0], g.v[:, 2]); g.v[:, 1] += .35 * np.sin(g.v[:, 0] * .9) * np.cos(g.v[:, 2] * .7); A('water', g, np.array([mix('#5fb8bc', '#bfe6e2', q / 17) for q in r]), .8)
-    for i in range(70): a, q = (i // 10) * .9 + rng.normal(0, .22), rng.uniform(9, 16) if i % 3 else rng.uniform(3, 12); s = rng.uniform(.3, .95); A('satin', ball(s, 7, 4, .4).at(math.cos(a) * q, 23.3, math.sin(a) * q), '#e4f0ec', .05)
     D = adder(A, .4, x=5, y=23, z=6, ry=.7); y = '#f3c224'; D('gloss', blob([((0, 1.6, 0), (3, 1.8, 2.2), 0), ((-2.6, 2.9, 0), (1.2, .7, .9), -.6), ((1.7, 4.4, 0), (1.55, 1.5, 1.45), 0)], .3, 4, 700), y); D('gloss', ball(.75, 10, 6, .45).at(3.3, 4, 0, s=np.array([1.3, 1, 1])), '#e8702a'); [D('gloss', ball(.26, 8, 6).at(2.7, 4.7, s * .85), '#1b1b1d', .1) for s in (-1, 1)]
     A('teak', box(9, 1.6, 17, .4, 1).at(-24.6, 4, 0), '#d2bda4', .5)
     for s in (-1, 1): A('teak', box(8, 4, 1.6, .3, 1).at(-24.6, 0, s * 6.6), '#b3a48f', .2)

@@ -1,7 +1,8 @@
 import type * as THREE from 'three';
 import type { World } from '../racers';
 import type { Climate, Make, Setting } from './index';
-import { type Bird, FLUTTER, type Flake, HALO, NOISE, type Splash, type V3, confetti, flock, glitter, mistedGlass, seeded, spray, tone, wedge } from './shore_air';
+import { type Bird, FLUTTER, type Flake, HALO, NOISE, type Splash, type V3, confetti, flock, gulls, mistedGlass, seeded, spray, tone, wedge } from './shore_air';
+import { baySea } from './bay_sea';
 
 /** The greenhouse, the Beach House and the open air: one or two true things to each. */
 /** Sizes of the races these belong to. Their files load one by one, so nothing is imported from them here; test/climate_shore.test.ts keeps the two in step. */
@@ -12,7 +13,6 @@ const clock = () => { const t = { value: 20 }; return { t, tick: (now: number, m
 const free = (add: THREE.Mesh[]): Pick<Climate, 'add' | 'release'> => ({ add, release: () => add.forEach(m => m.geometry.dispose()) });
 /** Out of doors a colour is as it looks on screen, like the haze in rooms.ts. */
 const seen = (s: Setting) => 1 / s.exposure;
-const GULL: [string, string, string] = ['#f7f4ee', '#8894a4', '#3c4048'];
 
 // ---------------------------------------------------------------- Grandma's greenhouse
 /** Breath on the panes, dew on the leaves, and air so damp that the far end is a little pale. */
@@ -34,10 +34,23 @@ const pool: Make = s => { const c = clock(); return { tick: c.tick, shade: { uni
   haze: `{ float k = 0.; for (int i = -1; i < 2; i++) k += airHalo(climateAt, vec3(float(i) * ${LAMPS[2][0]}., ${LAMPS[0][1]}., 0.), 11.); outgoingLight += uLamp * k * (.85 + .13 * sin(uSmoke * .23 + climateAt.x * .02)); }` } }; };
 
 /** The gulls of the bay, out over the water. */
-export const BAY: Bird[] = [{ at: [330, 96, 60], r: 62, time: 21, phase: .4, wide: 27 }, { at: [350, 122, 20], r: 84, time: -27, phase: 2.1, wide: 26 }, { at: [310, 74, -90], r: 48, time: 18, phase: 4, wide: 25 }, { at: [390, 140, 130], r: 70, time: 25, phase: 5.2, wide: 27 }, { at: [360, 88, 190], r: 58, time: -20, phase: 1, wide: 25 }];
+export const BAY: Bird[] = [{ at: [430, 112, 60], r: 120, time: 15, phase: .4, wide: 36 }, { at: [450, 146, -40], r: 150, time: -19, phase: 2.1, wide: 35 }, { at: [400, 84, -150], r: 96, time: 12.5, phase: 4, wide: 34 }, { at: [470, 168, 190], r: 135, time: 17, phase: 5.2, wide: 36 }];
+/** Warm water in the tub of the balcony: clear and green, in slow ripples, with the sky and the sun on it and a thin film of fine bubbles that drifts about. It takes the baked light of the water it covers, without the bumps of that. */
+export const TUB = { x: 32, z: 58, r: 16.95, y: 23.4 };
+const TUB_WATER = `{ vec3 q = climateAt - vec3(${TUB.x}., ${TUB.y}, ${TUB.z}.); float r = length(q.xz);
+  #if NUM_DIR_LIGHTS > 0
+    if (r < ${TUB.r} && abs(q.y) < .7 && climateUp.y > .5 && diffuseColor.r < diffuseColor.b * .85) {
+      vec2 p = q.xz * .3, a = vec2(uTubT * .42, uTubT * .23), b = vec2(-uTubT * .31, uTubT * .37); float h = airNoise(p + a) + .5 * airNoise(p * 2.3 + b), e = .12;
+      vec2 g = vec2(airNoise(p + a + vec2(e, 0.)) + .5 * airNoise((p + vec2(e, 0.)) * 2.3 + b), airNoise(p + a + vec2(0., e)) + .5 * airNoise((p + vec2(0., e)) * 2.3 + b)) - h;
+      vec3 n = normalize(vec3(-g.x * 1.1, 1., -g.y * 1.1)), v = normalize(cameraPosition - climateAt), light = bakedE / max(.35, 1. + dot(geometryNormal - nonPerturbedNormal, L) * 1.1) * RECIPROCAL_PI;
+      float net = 1. - abs(airNoise(p * 1.7 + n.xz * 2. - a * .8) * 2. - 1.); vec3 water = mix(vec3(.035, .27, .30), vec3(.13, .47, .45), smoothstep(4., 16.8, r)) * (.86 + .3 * net * net * net);
+      float film = smoothstep(.5, .82, airNoise(q.xz * .19 + a * .35 + 3.) * .75 + .3 * smoothstep(9., 16.8, r)), fine = .45 + .55 * airNoise(q.xz * 3.1 + a); water = mix(water, vec3(.72, .8, .78), .5 * film * fine);
+      outgoingLight = water * light + uTubSky * (.03 + .75 * pow(1. - max(0., dot(v, n)), 4.)) * (1. - .6 * film) + uSun * sunlit * shade * .12 * pow(max(0., dot(n, normalize(v + uTubSun))), 260.); } 
+  #endif
+}`;
 /** Balcony: glints on the painted sea below the sun, salt haze over the coast, gulls. */
-const balcony: Make = s => { const c = clock(), by = seen(s); return { ...free([glitter([0, 62, 0], 634, s.sun, 44, [.4, 27], c.t, by * 6, '#ffe6b4'), flock(BAY, c.t, by, GULL)]), tick: c.tick,
-  shade: { uniforms: { uSalt: tone('#cfe0e4', by) }, head: 'uniform vec3 uSalt;', haze: 'outgoingLight = mix(outgoingLight, uSalt, .22 * smoothstep(190., 480., length(vViewPosition)));' } }; };
+const balcony: Make = s => { const c = clock(), by = seen(s); return { ...free([baySea([0, 62, 0], 634, s.sun, 125, 36, c.t, by), gulls(BAY, c.t, by, s.sun)]), tick: c.tick,
+  shade: { uniforms: { uSalt: tone('#b9d3e4', by), uTubT: c.t, uTubSun: { value: s.sun }, uTubSky: tone('#9cc0dc', by) }, head: `uniform vec3 uSalt, uTubSun, uTubSky; uniform float uTubT; ${NOISE}`, haze: TUB_WATER + 'outgoingLight = mix(outgoingLight, uSalt, .30 * smoothstep(260., 540., length(vViewPosition)));' } }; };
 
 /** What shines in the games room: where, its colour, how far it reaches, which way it faces along z (0: x). */
 const row = (i: number, colour: string): [V3, string, number] => [[CABS[i][0], 46, CABS[i][1] + CABS[i][2] * 19], colour, 25];

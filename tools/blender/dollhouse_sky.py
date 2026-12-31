@@ -1,6 +1,6 @@
-"""The air over the street, for the map: three rings of toy hoops, one round each place, over the neighbourhood of town.py. Also the toy hoop on the title screen.
-  tools/blend.sh tools/blender/dollhouse_sky.py <wide|tall|toy> [px] [samples] [final]
-A try lands in $OUT; `final` writes public/map/sky*.webp (or toy_4.webp). Prints the outlines of the three spots for src/ui/places/sky.ts."""
+"""The air over the street, for the map: the neighbourhood of town.py from high up. Also the three toys that fly over it there, each out of a hoop, and the one on the title screen.
+  tools/blend.sh tools/blender/dollhouse_sky.py <wide|tall|craft|toy> [px] [samples] [final]
+A try lands in $OUT; `final` writes public/map/sky*.webp (or sky_plane, sky_paper and sky_copter.webp, or toy_4.webp). Where the toys fly is in src/ui/places/sky.ts."""
 import sys, os, json, subprocess, time, math
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
 a = sys.argv[sys.argv.index('--') + 1:]; KIND = a[0]; PX = int(a[1]) if len(a) > 1 else 960; SPP = int(a[2]) if len(a) > 2 else 32; FINAL = 'final' in a; OUT = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'sky'); os.makedirs(OUT, exist_ok=True)
@@ -167,13 +167,7 @@ def picture():
     t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); mod = light('afternoon', .42); town.TIMES['afternoon']['lit'] = .9; H.leaves = town.leaves = leaves; ball = H.ball
     H.ball = town.ball = lambda m, x, y, z, r, t, sz=1., n=8, rings=5, bump=0., lo=.62, **k: ball(m, x, y, z, r * (.97 if m == 'leafage' else 1), t, sz, n * 2, rings * 2, bump, lo, **k)
     town.COTTAGES = town.COTTAGES[:3]; town.farhouse_ = town.farhouse; town.farhouse = lambda x, z, *q: None if z > 400 else town.farhouse_(x, z, *q); town.TREES = [t for t in town.TREES if t[1] < 480]; oak = town.oak; town.oak = lambda x, z, *q: None if q[-1] == 0 and z > 420 else oak(x, z, *q); town.downs = lambda rng: None; eye, to, (left, right, mid), path = CAMERA[KIND]; town.town(R.L); [grove(i) for i in range(4)]; trees = country(eye, to); park(); [town.bench(*q) for q in BENCH]; [town.yacht(*q) for q in YACHTS]; big_ = 90000; geo.add('water', 'sea', geo.Geo([(-big_, town.SEA - 4, big_), (big_, town.SEA - 4, big_), (big_, town.SEA - 4, -big_), (-big_, town.SEA - 4, -big_)], [(0, 1, 2, 3)]), '#17566e', .01); geo.COLLECT[:] = [('water', *c[1:]) if c[:2] == ('land', 'sea') else c for c in geo.COLLECT]; town.lamps_ = town.lamps(R.L, 'dusk'); mod.lamps = lambda L: [{**l, 'radiance': l['radiance'] * .5} for l in town.lamps_]; W, Ht, big, small = SIZES[KIND];
-    for ring in RINGS:
-        n = ring[-1]
-        for i in range(n):
-            t = (i + .5) / n; p = on(ring, t); d = (on(ring, t + .01) - on(ring, t - .01)).normalized(); e = (Vector(eye) - p).normalized(); e *= 1 if d.dot(e) > 0 else -1; d = d + e * .9; r = HOOP / K   # turned a little towards the viewer, or half of them would be thin lines
-            with spot(p.x, p.z, 'hoops'), at(0, 0, p.y / K, rz=math.atan2(-d.z, d.x)): hoop(r, ring[7], i)
-    objs = geo.to_objects({n: v[1] for n, v in R.MATS.items()}); objs['sky'].hide_render = True; toys = [objs['hoops']]
-    for ring in RINGS: t = ring[10]; toys += toy(ring[8], ring[9], on(ring, t), on(ring, t - .02) - on(ring, t + .02), .6 if ring[8] == 'dart' else .22)
+    objs = geo.to_objects({n: v[1] for n, v in R.MATS.items()}); objs['sky'].hide_render = True
     plant([objs.pop(f'grove{i}') for i in range(4)], trees); print(len(trees), 'trees far off'); R.lighting(mod); heaven(eye, to); water(objs['water'], eye, to, path); rich('grass', .72, 1.12); rich('leafage', .85, 1.12); haze(); cycles(EXPOSURE); sc = bpy.context.scene; o = R.camera(eye, to, 30); o.data.clip_end = 200000; o.data.clip_start = 20; sc.render.resolution_x, sc.render.resolution_y = W, Ht; bpy.context.view_layer.update(); at_ = lambda p: (lambda v: (v.x * 100, (1 - v.y) * 100))(world_to_camera_view(sc, o, R.B(p))); spots = []
     def edge(ring):   # round every hoop and over its balloon, drawn on the page
         out = [at_(Vector((x, 0, z))) for x, z in FEET[RINGS.index(ring)]]
@@ -193,8 +187,7 @@ def picture():
     tmp = f'{OUT}/sky_{KIND}'; k = 1 if FINAL else PX / W; name = f'{ROOT}/public/map/sky' + ('_tall' if KIND == 'tall' else '')
     for lit in (True, False):
         t = time.time(); q = k if lit else min(k, .5)
-        if not lit:   # nobody is flying: no toys, the lamps out, cool light
-            for o in toys: o.hide_render = True
+        if not lit:   # the lamps out, cool light
             for l in bpy.data.objects:
                 if l.type == 'LIGHT': l.hide_render = l.name != 'sun'
             bpy.data.lights['sun'].energy *= .10; bpy.data.lights['sun'].color = (.7, .8, 1); w = bpy.context.scene.world.node_tree.nodes['Background'].inputs; [bpy.context.scene.world.node_tree.links.remove(q.links[0]) for q in w[:2] if q.links]; w[0].default_value = (.42, .56, 1, 1); w[1].default_value = .30
@@ -206,13 +199,17 @@ def picture():
     subprocess.run(['python3', f'{HERE}/dollhouse.py', 'pack', tmp + '.json'], check=True, env={k: v for k, v in os.environ.items() if not k.startswith('PYTHON')})
 
 
-def title():
-    """The title's toy: one hoop with an aeroplane flying out of it, cut out."""
-    bpy.ops.wm.read_factory_settings(use_empty=True); mod = light('afternoon', .42); mod.lamps = lambda L: []; W, Ht = SIZES['toy'][:2]; sc = bpy.context.scene
-    with spot(0, 0, 'hoops'), at(0, 0, 0, rz=-.95): hoop(100 / K, '#d8101f', 1, False)
-    geo.to_objects({n: v[1] for n, v in R.MATS.items()}); toy('puddle', 175, (26, -6, 30), (.80, .16, .62), .3); R.lighting(mod); cycles(.42); sc.render.film_transparent = True; sc.render.image_settings.color_mode = 'RGBA'; R.camera((-40, 210, 900), (6, 44, 0), 24); k = PX / W
-    sc.render.resolution_x, sc.render.resolution_y = round(W * k), round(Ht * k); sc.render.filepath = f'{OUT}/toy_raw.png'; bpy.ops.render.render(write_still=True); f = f'{ROOT}/public/map/toy_4.webp' if FINAL else f'{OUT}/toy.webp'
-    subprocess.run(['python3', '-c', 'import sys; from PIL import Image; i = Image.open(sys.argv[1]); b = i.getchannel("A").point(lambda v: 255 if v > 6 else 0).getbbox(); i = i.crop(b); i = i.resize((400, round(400 * i.height / i.width)), Image.LANCZOS); i.save(sys.argv[2], quality=88, method=6); print("toy_4", i.size)', f'{OUT}/toy_raw.png', f], check=True, env={k: v for k, v in os.environ.items() if not k.startswith('PYTHON')})
+def cutout(made):
+    """Hoops with an aircraft flying out of each, cut out. `made`: the picture it becomes, colour of the hoop, the aircraft, its length, where it is, where its nose points, how far it leans, how wide the picture gets, the hoop's turn."""
+    for web, colour, name, long, pos, way, lean, wide, turn in made:
+        bpy.ops.wm.read_factory_settings(use_empty=True); geo.COLLECT.clear(); mod = light('afternoon', .42); mod.lamps = lambda L: []; W, Ht = SIZES['toy'][:2]; sc = bpy.context.scene
+        with spot(0, 0, 'hoops'), at(0, 0, 0, rz=turn): hoop(100 / K, colour, 1, False)
+        geo.to_objects({n: v[1] for n, v in R.MATS.items()}); toy(name, long, pos, way, lean); R.lighting(mod); cycles(.42); sc.render.film_transparent = True; sc.render.image_settings.color_mode = 'RGBA'; R.camera((-40, 210, 900), (6, 44, 0), 34); k = PX / W
+        sc.render.resolution_x, sc.render.resolution_y = round(W * k), round(Ht * k); sc.render.filepath = f'{OUT}/{web}_raw.png'; bpy.ops.render.render(write_still=True); f = f'{ROOT}/public/map/{web}.webp' if FINAL else f'{OUT}/{web}.webp'
+        subprocess.run(['python3', '-c', 'import sys; from PIL import Image, ImageEnhance as E; i = Image.open(sys.argv[1]); b = i.getchannel("A").point(lambda v: 255 if v > 6 else 0).getbbox(); i = i.crop(b); w = int(sys.argv[3]); i = i.resize((w, round(w * i.height / i.width)), Image.LANCZOS); i = E.Contrast(E.Color(i).enhance(1.35)).enhance(1.08); i.save(sys.argv[2], quality=88, method=6); print(sys.argv[2], i.size)', f'{OUT}/{web}_raw.png', f, str(wide)], check=True, env={k: v for k, v in os.environ.items() if not k.startswith('PYTHON')})
+TITLE = [('toy_4', '#d8101f', 'puddle', 175, (26, -6, 30), (.80, .16, .62), .3, 400, -.95)]
+# the three races, all seen as on the title but heading to the left, the way the late sun comes from. The hoops have the colours of the signs, --kind in the styles
+CRAFT = [('sky_plane', '#0a5fe0', 'puddle', 215, (-26, 2, 46), (-.80, .12, .62), -.28, 760, .95), ('sky_paper', '#ffae00', 'dart', 215, (-24, 4, 46), (-.82, .16, .58), -.45, 760, .95), ('sky_copter', '#e8206f', 'bumble', 205, (-22, 2, 46), (-.80, -.06, .62), -.16, 760, .95)]
 
 
-title() if KIND == 'toy' else picture()
+cutout(TITLE) if KIND == 'toy' else cutout(CRAFT) if KIND == 'craft' else picture()

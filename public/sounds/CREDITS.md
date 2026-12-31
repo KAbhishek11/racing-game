@@ -1,14 +1,13 @@
 # Sound credits
 
-Every recording here is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so no credit is required. It is given gladly.
+Every recording here but the music is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so no credit is required. It is given gladly.
 
 Sources with a freesound.org address are recordings from Freesound. They were downloaded from
 [FSD50K](https://zenodo.org/records/4060432) (Fonseca, Favory, Pons, Font and Serra, 2020), the research collection
 published by the Freesound team, through its [Hugging Face copy](https://huggingface.co/datasets/Fhrozen/FSD50k). The
 title, author and licence of each clip are as recorded in that collection's metadata. Those with a bigsoundbank.com
-address come from [BigSoundBank](https://bigsoundbank.com), whose page for each sound states CC0. The music is by Komiku,
-from two albums their archive.org pages mark CC0, but for the tunes of the ice cream van
-and the sky, which are our own: `tools/sounds/van.py` makes those.
+address come from [BigSoundBank](https://bigsoundbank.com), whose page for each sound states CC0. The songs are by Kevin MacLeod and
+are the one thing here that must be credited; `tools/sounds/songs.py` cuts them and adds their rows.
 
 Files were cut and mixed by `tools/sounds/build.py`. A file made from several recordings has one row for each.
 
@@ -154,12 +153,6 @@ Files were cut and mixed by `tools/sounds/build.py`. A file made from several re
 | room_games.m4a | Fan med far.wav | Adam_N | https://freesound.org/s/330265/ | CC0 1.0 | a humming light, a fan, and a far-off pinball bell and glockenspiel notes, filtered and mixed into one loop |
 | room_games.m4a | Glockenspiel_17_g3_03 | cabled_mess | https://freesound.org/s/348883/ | CC0 1.0 | a humming light, a fan, and a far-off pinball bell and glockenspiel notes, filtered and mixed into one loop |
 | room_games.m4a | madison_pc1d003_longbell.wav | relwin | https://freesound.org/s/171067/ | CC0 1.0 | a humming light, a fan, and a far-off pinball bell and glockenspiel notes, filtered and mixed into one loop |
-| music_kitchen.m4a | Country Circuit | Komiku | https://archive.org/details/komiku-incredible-kart-game | CC0 1.0 | 32 bars looped, mixed to mono |
-| music_cosy.m4a | Rock'n Roll Circuit | Komiku | https://archive.org/details/komiku-incredible-kart-game | CC0 1.0 | 24 bars looped, mixed to mono |
-| music_attic.m4a | Flamenco Circuit | Komiku | https://archive.org/details/komiku-incredible-kart-game | CC0 1.0 | 24 bars looped, mixed to mono |
-| music_garden.m4a | Together to play ! | Komiku | https://archive.org/details/komiku-animal-summer-music-camp | CC0 1.0 | 16 bars looped, mixed to mono |
-| music_seaside.m4a | Visiting the city with your kart | Komiku | https://archive.org/details/komiku-incredible-kart-game | CC0 1.0 | 16 bars looped, mixed to mono |
-| music_games.m4a | Boss Fight Circuit | Komiku | https://archive.org/details/komiku-incredible-kart-game | CC0 1.0 | 16 bars looped, mixed to mono |
 | van_chime.m4a | Made for this game | House Rush | tools/sounds/van.py | own work | a music-box chime of our own, worked out from scratch and played through a small horn |
 | van_far.m4a | Made for this game | House Rush | tools/sounds/van.py | own work | its first bars as they come through a wall |
 | hatch.m4a | wood stove latch.wav | adeluc4 | https://freesound.org/s/125343/ | CC0 1.0 | a catch, a drawer slowed to half speed and a worked-out creak, mixed into a hatch going up |
@@ -182,20 +175,9 @@ Files were cut and mixed by `tools/sounds/build.py`. A file made from several re
 | room_sky.m4a | Blackbird in Spring | waxsocks | https://freesound.org/s/397061/ | CC0 1.0 | wind in gusts, with gulls, the sea and the birds of the gardens far below, filtered and mixed into one loop |
 | room_sky.m4a | Evening Chorus.m4a | zoefitzgerald | https://freesound.org/s/431895/ | CC0 1.0 | wind in gusts, with gulls, the sea and the birds of the gardens far below, filtered and mixed into one loop |
 | room_sky.m4a | Strong wind #2 | Joseph SARDIN | https://bigsoundbank.com/strong-wind-2-s0152.html | CC0 1.0 | wind in gusts, with gulls, the sea and the birds of the gardens far below, filtered and mixed into one loop |
-| music_van.m4a | Made for this game | House Rush | tools/sounds/van.py | own work | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
-| music_van.m4a | Marimba - E#4 (Marimba_hit_Outrigger_F3_loud_01.wav) | Samulis | https://freesound.org/s/373583/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
-| music_van.m4a | Marimba - C5 (Marimba_hit_Outrigger_C4_loud_01.wav) | Samulis | https://freesound.org/s/373580/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
-| music_van.m4a | Marimba - F#5 (Marimba_hit_Outrigger_G4_loud_01.wav) | Samulis | https://freesound.org/s/373586/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
-| music_van.m4a | Marimba - E#6 (Marimba_hit_Outrigger_F5_loud_01.wav) | Samulis | https://freesound.org/s/373584/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
-| music_van.m4a | Pitchy Plastic Woodblock.aif | Housed1J | https://freesound.org/s/175415/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
-| music_van.m4a | Drawer_Wooden_Slow_Open_Close.wav | LamaMakesMusic | https://freesound.org/s/403541/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
-| music_van.m4a | Wood_Knocks_Muffled_1.aif | RutgerMuller | https://freesound.org/s/104002/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
-| music_van.m4a | Wood_Knocks_2.aif | RutgerMuller | https://freesound.org/s/103999/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, music box, strings and bass worked out from scratch |
-| music_sky.m4a | Made for this game | House Rush | tools/sounds/van.py | own work | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
-| music_sky.m4a | Marimba - E#4 (Marimba_hit_Outrigger_F3_loud_01.wav) | Samulis | https://freesound.org/s/373583/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
-| music_sky.m4a | Marimba - C5 (Marimba_hit_Outrigger_C4_loud_01.wav) | Samulis | https://freesound.org/s/373580/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
-| music_sky.m4a | Marimba - F#5 (Marimba_hit_Outrigger_G4_loud_01.wav) | Samulis | https://freesound.org/s/373586/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
-| music_sky.m4a | Marimba - E#6 (Marimba_hit_Outrigger_F5_loud_01.wav) | Samulis | https://freesound.org/s/373584/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
-| music_sky.m4a | Pitchy Plastic Woodblock.aif | Housed1J | https://freesound.org/s/175415/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
-| music_sky.m4a | Drawer_Wooden_Slow_Open_Close.wav | LamaMakesMusic | https://freesound.org/s/403541/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
-| music_sky.m4a | 38.wav | adcbicycle | https://freesound.org/s/14186/ | CC0 1.0 | a tune of our own of 16 bars: marimba and percussion from the recordings already here, strings, bass and held air worked out from scratch |
+| music_car.m4a | Surf Shimmy | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700018 | CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/ | 68 seconds of it looped, mixed to mono |
+| music_bike.m4a | Boogie Party | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2200002 | CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/ | 65 seconds of it looped, mixed to mono |
+| music_plane.m4a | Call to Adventure | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300022 | CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/ | 67 seconds of it looped, mixed to mono |
+| music_paper.m4a | Fireflies and Stardust | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600061 | CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/ | 82 seconds of it looped, mixed to mono |
+| music_copter.m4a | Surf Inspector | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100497 | CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/ | 52 seconds of it looped, mixed to mono |
+| music_menu.m4a | Funk Game Loop | Kevin MacLeod | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100839 | CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/ | 55 seconds of it looped, mixed to mono |

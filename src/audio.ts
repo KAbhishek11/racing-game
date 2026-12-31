@@ -32,7 +32,7 @@ export const LOOPS = {
   motor_low: 1.22408, motor_high: 5.1966, wheels_spin: 2.24048, buzz: 2.153832, rotor: 3.272721, prop: 4.2749, whir: 3.1032, rush: 4.59814, flutter: 3.4766, rustle: 3.5881, wind: 5.32027, skid: 1.19884, scrape: 2.1334,
   roll_track: 2.15646, roll_table: 2.15646, roll_wood: 2.69619, roll_metal: 2.69619, roll_card: 2.69619, roll_soft: 2.4, roll_paper: 2.4, roll_stone: 2.1, roll_felt: 2.4,
   room_kitchen: 14, room_cosy: 9.36157, room_attic: 14, room_garden: 14, room_seaside: 14, room_games: 14, room_garage: 11, room_van: 14, room_sky: 14,
-  music_kitchen: 51.2, music_cosy: 46.08, music_attic: 44.30769, music_garden: 32, music_seaside: 32, music_games: 31.135125, music_van: 27.826077, music_sky: 34.285714,
+  music_car: 67.764694, music_bike: 64.719161, music_plane: 66.980998, music_paper: 82.299161, music_copter: 52.0, music_menu: 54.857143,
 };
 export const SHOTS = [
   'knock1', 'knock2', 'knock3', 'knock4', 'slam1', 'slam2', 'wood1', 'wood2', 'wood3', 'table', 'tray', 'card1', 'card2', 'paper', 'cloth', 'joint1', 'joint2', 'clatter',
@@ -261,8 +261,10 @@ export const play = {
   // ---- The ice cream van and the sky over the street
   /** Something rings outside: the van's chime, heard from inside a house. */
   far: () => { if (!since('far', 2)) return; quieten(3); hit(['van_far'], .7, 0, 1, .001, { dry: true }); },
+  /** One beep of the van backing up, on a toy's bar. */
+  reverse: () => { note(1047, .3, 0, .2); },
   /**
-   * The van opens, from the moment the street appears. What comes back stops it. Its motor runs up to speed far off and it comes nearer until 2.3 s;
+   * The van opens, once it stands in its place. What comes back stops it. Its motor runs up to speed far off and it comes nearer until 2.3 s;
    * at 2.5 the hatch creaks up and holds; the lights flicker at 3.7 and stay on; the last chord comes at 4.2 and has rung out by 7.
    */
   van: (): (() => void) => {
@@ -274,7 +276,7 @@ export const play = {
   },
   /** The hoops come up in the sky one after another, each with a soft pop, and three notes of the van's tune go up after them. */
   sky: () => {
-    if (!since('sky', 1)) return; quieten(2.6); pass('wind', .3, 0, 2.4, .9, .9, 1.2, { hp: 200, lp: 2400 }); [523, 587, 659, 784, 880, 1047].forEach((f, i) => { const at = .5 + i * .13; hit(DULL, .34, at, 1.3 + i * .06, .02); hit(BEAD, .2, at + .004, .9 + i * .04, .02); note(f, .24, at + .01, .3); });
+    if (!since('sky', 1)) return; quieten(2.6); pass('wind', .3, 0, 2.4, .9, .9, 1.2, { hp: 200, lp: 2400 }); [523, 659, 784, 880, 1047].forEach((f, i) => { const at = .5 + i * .13; hit(DULL, .34, at, 1.3 + i * .06, .02); hit(BEAD, .2, at + .004, .9 + i * .04, .02); note(f, .24, at + .01, .3); });
     [784, 880, 1319].forEach((f, i) => { const at = 1.42 + i * .15; note(f, .42, at, i < 2 ? .3 : .8); chime(f < 1000 ? f * 2 : f, .1, at); });
   },
 
@@ -405,33 +407,35 @@ function fade(b: Bed | undefined, tc: number) { if (!b || !ctx) return; const t 
 
 const endTune = (b: Bed | undefined, tc: number) => { if (b?.src) clear = Math.max(clear, ctx!.currentTime + tc * 4); fade(b, tc); };
 
-/** The house itself. Kitchen: old fridge, wall clock, faint birds. Cosy: an old clock. Attic: rain on the roof, a creak. Garden: blackbird. Seaside: waves and gulls. Games: a humming light, a far-off bell. Each has its own tune.
+/** The house itself. Kitchen: old fridge, wall clock, faint birds. Cosy: an old clock. Attic: rain on the roof, a creak. Garden: blackbird. Seaside: waves and gulls. Games: a humming light, a far-off bell.
  * Van: the fridge's hum, a glass, the sea outside. Sky: wind, gulls, the sea and the gardens far below.
- * Garage: a strip light, birds beyond the door, a tick of metal, and the rock'n'roll tune. Tower: the old clock slowed until it is a big one, and the driving tune. */
+ * Garage: a strip light, birds beyond the door, a tick of metal. Tower: the old clock slowed until it is a big one. */
 export type Mood = 'kitchen' | 'cosy' | 'attic' | 'garden' | 'seaside' | 'games' | 'garage' | 'tower' | 'van' | 'sky';
-const PLACES: Partial<Record<Mood, { room: LoopName; rate?: number; tune: LoopName }>> = { garage: { room: 'room_garage', tune: 'music_cosy' }, tower: { room: 'room_cosy', rate: .72, tune: 'music_games' } };
+const PLACES: Partial<Record<Mood, { room: LoopName; rate?: number }>> = { tower: { room: 'room_cosy', rate: .72 } };
 /** How much of the room comes back from its walls. Under the open sky, next to nothing. */
 const INDOORS = .5, OUTSIDE = .06;
 export function startRoom(which: Mood) { stopRoom(); const p = PLACES[which]; if (!ctx) return; glide(wet, which === 'sky' ? OUTSIDE : INDOORS, .1); room = bed(p?.room ?? `room_${which}` as LoopName, 1, .8, air, b => b === room, undefined, p?.rate); }
 export function stopRoom() { fade(room, .15); room = undefined; }
 
-/** The menus' own tune: the seaside one played softly, as if in the next room. Slowed from D to C, the key of the menu sounds, with the deep bass and the bright top taken off. */
-const MENU_TUNE = { name: 'music_seaside', vol: .12, hp: 130, lp: 1300, rate: 2 ** (-2 / 12) } as const; let wanted = false, theme: Bed | undefined;
+/** The menus' own song. Played softly and with the deepest bass and the very top taken off, so that the buttons stay clear of it. */
+const MENU_TUNE = { name: 'music_menu', vol: .1, hp: 70, lp: 6000 } as const; let wanted = false, theme: Bed | undefined;
 /** Say true on every menu screen: it plays on without a break from one to the next, waits for the first press if need be, and stops by itself when a race's music starts. */
 export function menuMusic(on: boolean) { wanted = on; if (on) { if (ctx) { glide(score, 1, .12); glide(wet, INDOORS, .1); } menu(); } else { endTune(theme, .12); theme = undefined; } }
 function menu() {
   if (!ctx || !wanted || theme) return; stopMusic(); const c = ctx, [hp, lp] = (['highpass', 'lowpass'] as const).map(type => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = MENU_TUNE[type === 'highpass' ? 'hp' : 'lp']; f.Q.value = .3; return f; }); lp.connect(music);
-  theme = bed(MENU_TUNE.name, MENU_TUNE.vol, .7, lp, b => b === theme, hp, MENU_TUNE.rate);
+  theme = bed(MENU_TUNE.name, MENU_TUNE.vol, .7, lp, b => b === theme, hp);
 }
 /** The menu tune makes way for a moment. */
 function quieten(sec: number) { if (!ctx || !theme?.src) return; const g = theme.g.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(MENU_TUNE.vol * .4, t, .06); g.setTargetAtTime(MENU_TUNE.vol, t + sec, .35); }
 
-const TUNE = .17; let lead = false;
+/** Until the last lap the very top is kept back a little, so that engines and signals stay clear. */
+const TUNE = .16, OPEN = 7000; let lead = false;
 /** The last lap opens the music up and takes it a little louder and faster. */
-function lift() { if (!ctx || !tune?.src) return; const t = ctx.currentTime; tune.g.gain.setTargetAtTime(lead ? TUNE * 1.3 : TUNE, Math.max(t, clear), .5); tune.lp?.frequency.setTargetAtTime(lead ? 11000 : 2600, t, .5); tune.src.playbackRate.setTargetAtTime(lead ? 1.06 : 1, t, .4); }
+function lift() { if (!ctx || !tune?.src) return; const t = ctx.currentTime; tune.g.gain.setTargetAtTime(lead ? TUNE * 1.3 : TUNE, Math.max(t, clear), .5); tune.lp?.frequency.setTargetAtTime(lead ? 15000 : OPEN, t, .5); tune.src.playbackRate.setTargetAtTime(lead ? 1.06 : 1, t, .4); }
 export const mood = { get lead() { return lead; }, set lead(on: boolean) { if (on !== lead) { lead = on; lift(); } } };
-export function startMusic(which: Mood) {
-  menuMusic(false); stopMusic(); if (!ctx) return; startRoom(which); lead = false; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = .3;
-  tune = bed(PLACES[which]?.tune ?? `music_${which}` as LoopName, TUNE, .5, score, b => b === tune, lp);
+/** A race's room sound, and the song of the vehicle that is raced in it. */
+export function startMusic(which: Mood, kind: EngineKind) {
+  menuMusic(false); stopMusic(); if (!ctx) return; startRoom(which); lead = false; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = OPEN; lp.Q.value = .3;
+  tune = bed(`music_${kind}`, TUNE, .5, score, b => b === tune, lp);
 }
 export function stopMusic() { endTune(tune, .2); tune = undefined; }

@@ -5,10 +5,10 @@ import type { Cup } from '../progress';
 import type { Spec } from '../specs';
 import * as audio from '../audio';
 import { calm, clock, onDo, ordinal, overlay } from './dom';
-import { METAL, cupIcon, cupName } from './cup';
+import { METAL, cupName, trophy } from './cup';
 import { type Icon, icon } from './icons';
 import { about } from './places';
-import { countTo, purseChip } from './purse';
+import { STAR, countTo, purseChip } from './purse';
 import { shower } from './shower';
 import { standings } from './standings';
 
@@ -62,7 +62,7 @@ export function results(r: Result, h: { again: () => void; change: (see?: Spec) 
   const btn = (w: What) => `<button class="btn${w === main ? '' : ' alt'}" data-do="${w}"${w === main ? ' data-first' : ''}${w === 'map' ? ' data-back' : ''}>${w === main ? icon(PIC[w]) : ''}${LABEL[w]}</button>`;
   const gain = r.best !== undefined ? r.best - r.time : 0, beaten = r.isRecord && r.best !== undefined, note = r.out ? r.best === undefined ? '' : `Best ${clock(r.best)}` : r.isRecord ? r.best === undefined ? 'Your first time here' : `New best, ${Math.max(.01, gain).toFixed(2)} s faster` : `Best ${clock(r.best ?? r.time)}`;
   const e = overlay(`results${lost ? ' quiet' : ''}`, `
-    <div class="r-top"><h1 class="r-place" aria-label="${th(r.place)} place, ${lost ? 'no cup' : cupName(r.cup).toLowerCase()}">${r.place}<small>${ordinal(r.place).toLowerCase()}</small></h1>${lost ? '' : `<span class="r-cup">${cupIcon(r.cup)}</span>`}</div>
+    <div class="r-top"><h1 class="r-place" aria-label="${th(r.place)} place, ${lost ? 'no cup' : cupName(r.cup).toLowerCase()}">${r.place}<small>${ordinal(r.place).toLowerCase()}</small></h1>${lost ? '' : `<span class="r-cup">${trophy(r.cup)}</span>`}</div>
     <p class="r-time"><b>${r.out ? 'Not finished' : clock(r.time)}</b><span${beaten ? ' class="r-best"' : ''}>${note}</span></p>
     <div class="r-stars">${got ? `<span class="r-got" role="img" aria-label="${some(got, 'star')} won">+${got}</span>` : ''}${purseChip(total)}</div>
     <div class="r-news${fresh ? ' fresh' : ''}" role="status">${n.icon ? `<span class="r-sign">${n.icon === 'unlock' ? icon('lock') : ''}${icon(n.icon)}</span>` : ''}<div><h2>${n.head}</h2>${n.text ? `<p>${n.text}</p>` : ''}</div></div>
@@ -75,7 +75,7 @@ export function results(r: Result, h: { again: () => void; change: (see?: Spec) 
   const end = () => { if (!on) return; on = false; timers.forEach(clearTimeout); e.querySelectorAll('.r-star').forEach(s => s.remove()); sum.textContent = String(total); e.classList.add('won', 'told', 'still'); };
   /** One star hops from the cup, or from the place where there is none, into the purse. */
   const hop = () => {
-    const a = (e.querySelector('.r-cup') ?? e.querySelector('.r-place')!).getBoundingClientRect(), b = chip.querySelector('.ico')!.getBoundingClientRect(), s = document.createElement('span'); s.className = 'r-star'; s.innerHTML = icon('star'); e.append(s);
+    const a = (e.querySelector('.r-cup') ?? e.querySelector('.r-place')!).getBoundingClientRect(), b = chip.querySelector('.ico')!.getBoundingClientRect(), s = document.createElement('span'); s.className = 'r-star'; s.innerHTML = STAR; e.append(s);
     const at = (r: DOMRect, up = 0, size = 1, turn = 0) => `translate(${r.x + r.width / 2}px, ${r.y + r.height / 2 - up}px) rotate(${turn}deg) scale(${size})`, half = new DOMRect((a.x + a.width / 2 + b.x + b.width / 2) / 2, Math.min(a.y, b.y));
     s.animate([{ transform: at(a, 0, .5), easing: 'cubic-bezier(.2, .7, .5, 1)' }, { transform: at(half, 26, 1.25, 80), easing: 'cubic-bezier(.5, 0, .8, .5)' }, { transform: at(b, 0, .9, 144) }], HOP).finished.then(() => s.remove(), () => {});
   };

@@ -50,5 +50,11 @@
 /* The van: its cab reaches up to the corner where the cups hang, and upright its counter is a strip narrower than a sign. */
 .housemap:has(.pv-van.is-tall) .pv-plate { max-width: none; }
 @media (max-aspect-ratio: 3/2) and (min-aspect-ratio: 85/100), (max-height: 460px) and (orientation: landscape) { .housemap:has(.pv-van, .pv-sky) .hm-goal { display: none; } }
-/* The sky has no walls: a dimmed piece of it would show as a patch. */ .housemap .pv-sky .pv-dim { visibility: hidden; }
-@media (max-height: 460px) and (orientation: landscape) { .housemap:has(.pv-sky) .hm-facts { width: 21vw; } /* the hoops fill everything below, so the cups stand beside the name */ .housemap:has(.pv-sky) header > div { display: flex; align-items: center; gap: 18px; } .housemap:has(.pv-sky) .hm-won { position: relative; right: auto; top: auto; flex: none; margin-left: max(0px, (100vw - 667px) * .47); padding: 5px 10px 6px; } .housemap:has(.pv-sky) .word { font-size: min(8vh, 3.9vw); } }
+/* The sky has no walls and no rooms: nothing to cover or to trace. */ .housemap .pv-sky :is(.pv-dark, .pv-line) { display: none; } .housemap .pv-sky .pv-plate { max-width: none; }
+/* On a long screen the picture loses its foot, not its sky. */ @media (min-aspect-ratio: 16/9) { .housemap .pv-sky .pv-fit { top: 0; } }
+/* The toys hang in the air; the chosen one comes closer and is outlined along its own shape. */
+.pv .pv-toy { height: auto; transform: translate(-50%, -50%); filter: brightness(.94) drop-shadow(0 .5cqw .7cqw #1b244066); transition: scale .22s var(--out), filter .16s; animation: hm-float 5.2s ease-in-out infinite alternate; } .pv-spot:nth-of-type(2n) .pv-toy { animation-duration: 6.4s; animation-delay: -3s; }
+@keyframes hm-float { from { translate: 0 -.35cqw; rotate: -.8deg; } to { translate: 0 .35cqw; rotate: .8deg; } }
+@media (hover: hover) { .pv-spot:hover .pv-toy { scale: 1.04; } }
+.pv .pv-spot.is-sel .pv-toy { --o: clamp(1.5px, .16cqw, 3px); scale: 1.12; filter: drop-shadow(var(--o) 0 #fffdf5) drop-shadow(calc(var(--o) * -1) 0 #fffdf5) drop-shadow(0 var(--o) #fffdf5) drop-shadow(0 calc(var(--o) * -1) #fffdf5) drop-shadow(0 .6cqw .9cqw #1b244080); }
+@media (max-height: 460px) and (orientation: landscape) { .housemap:has(.pv-sky) .hm-facts { width: 21vw; } /* the toys fly right below, so the cups stand beside the name */ .housemap:has(.pv-sky) header > div { display: flex; align-items: center; gap: 18px; } .housemap:has(.pv-sky) .hm-won { position: relative; right: auto; top: auto; flex: none; margin-left: max(0px, (100vw - 667px) * .47); padding: 5px 10px 6px; } .housemap:has(.pv-sky) .word { font-size: min(8vh, 3.9vw); } }

@@ -149,8 +149,8 @@ def shell(L):
     for a in (('x-', -Z, Z), ('z-', -X, 14), ('z+', -X, -106), ('z+', -58, X), ('x+', -15, Z)): wainscot(*a)
     wainscot('x+', -Z, -15, HALF, 21.6); wainscot('z-', FOOT, X, HALF, 25); wainscot('z-', 14, FOOT, TOP + 2, 25, -RISE / TREAD); wainscot('z-', -81.5, -48.5, TOP, 25); wainscot('z-', -11.5, 14, TOP, 25); wainscot('x-', -Z, -57, TOP, 25)
     CORN = [(0, 0), (.8, 0), (1.2, 1.4), (3, 2.6), (3.6, 4), (5.6, 5.4), (7.4, 6), (7.4, 7.4), (0, 7.4)]
-    for a, b, c in (('x-', -Z, Z), ('x+', -Z, Z), ('z-', -X, X), ('z+', -X, X)): trim(a, b, c, CORN, CEIL - 7.4)
-    for a, b, c in (('x-', -Z, Z), ('x+', -Z, Z), ('z-', -X, -119), ('z-', -81, -49), ('z-', -11, X), ('z+', -X, X)): trim(a, b, c, [(0, 0), (.9, .3), (1.3, 1), (.9, 1.7), (0, 2)], 148, WOOD, 'walnut', .3)
+    for a, b, c in (('x-', -Z, Z), ('x+', -Z, Z), ('z-', -X, X), ('z+', -X, X)): trim(a, b, c, CORN, CEIL - 7.4, w=2)  # seen from below, where charts get less room, so it asks for more
+    for a, b, c in (('x-', -Z, Z), ('x+', -Z, Z), ('z-', -X, -119), ('z-', -81, -49), ('z-', -11, X), ('z+', -X, X)): trim(a, b, c, [(0, 0), (.9, .3), (1.3, 1), (.9, 1.7), (0, 2)], 148, WOOD, 'walnut', 2)
     # Ceiling rose
     add('room', 'plaster', lathe([(0, 1.4), (3, 1.4), (4, 2.6), (6, 2.2), (8, 3.4), (12, 3), (15, 4.2), (17, 4), (18, 5)], 48).at(0, CEIL - 5, 34), '#f1eadb', .6)
     for i in range(16): a = i * PI / 8; add('room', 'plaster', ball(1.9, 8, 4, .5).at(math.cos(a) * 11, CEIL - 3.4, 34 + math.sin(a) * 11), '#f1eadb', .2)

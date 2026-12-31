@@ -23,7 +23,7 @@ export class Ribbon {
       uniforms: { c: { value: new THREE.Color(color) }, g: { value: glow }, a: { value: opacity } },
       vertexShader: 'varying vec2 u; varying float n; void main(){ u = uv; vec4 p = modelViewMatrix * vec4(position, 1.); n = smoothstep(1.5, 7.5, -p.z); gl_Position = projectionMatrix * p; }',
       fragmentShader: `varying vec2 u; varying float n; uniform vec3 c; uniform float g, a;
-        void main(){ float x = abs(u.x * 2. - 1.), t = 1. - u.y, e = (1. - x * x); e *= e * t * t * a * n;
+        void main(){ float x = min(1., abs(u.x * 2. - 1.)), t = clamp(1. - u.y, 0., 1.), /* where it is thinner than a pixel these can lie outside it, and gave black and white dots */ e = (1. - x * x); e *= e * t * t * a * n;
           gl_FragColor = vec4(mix(c, vec3(1.), g * .55 * pow(1. - x, 3.) * t) * (1. + g * .9), 1.);
           ${OUT}
           gl_FragColor.rgb *= e; gl_FragColor.a = e * (1. - g * .85); }`,
@@ -166,7 +166,7 @@ export class Rings {
         vertexShader: 'varying vec2 u; varying float z; void main(){ u = uv; vec4 p = modelViewMatrix * vec4(position, 1.); z = -p.z; gl_Position = projectionMatrix * p; }',
         fragmentShader: `varying vec2 u; varying float z; uniform float s, gate, t, a;
         void main(){
-          float x = abs(u.x), d = u.y - s, next = 1. - smoothstep(-2., 2., u.y - gate);
+          float x = min(1., abs(u.x)), d = u.y - s, next = 1. - smoothstep(-2., 2., u.y - gate);
           float fade = smoothstep(2., 13., d) * mix(smoothstep(12., 34., d), 1., step(.5, a)) * (1. - smoothstep(95., 140., d)) * smoothstep(5., 13., z) * mix(.42, 1., next);
           float q = (u.y + x * 2.3 - t * 8.) / 8., f = fwidth(q), c = abs(fract(q) - .5) * 8., side = 1. - smoothstep(.62, .8, x);
           float arrow = mix(smoothstep(1.05 + f * 8., 1.05 - f * 4., c) * side, .24 * side, smoothstep(.12, .4, f)), veil = pow(1. - x * x, 2.);

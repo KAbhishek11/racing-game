@@ -1,7 +1,8 @@
 """The ice cream van in its place in the street, from close by, in the camera of street.py: shut, open, the hatch on its way up, the cone on its roof through one turn; and the hoops in the sky. The same picture, only with more pixels.
   OUT=<folder> tools/blend.sh tools/blender/van_street.py <wide|tall> <base,shut,open,hatch,cone,hoops> [scale] [samples]   the raw parts to <folder>
   python3 tools/blender/van_street.py pack <folder> <old>    <old>: a folder with street*.webp and live_street.webp as they were before. Puts the corner with the van into them and packs everything: public/map/street*.webp, the numbers in src/ui/places/street.ts, and stills live_street.webp where the van stands
-  python3 tools/blender/van_street.py look <folder> <old>    the same, but to <folder>/look and without touching the game"""
+  python3 tools/blender/van_street.py look <folder> <old>    the same, but to <folder>/look and without touching the game
+After `pack` run van_drive.py: in the game the van is a picture of its own, and the street is empty without it."""
 import json, math, os, re, sys, types
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '../..')

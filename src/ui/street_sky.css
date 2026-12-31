@@ -1,0 +1,27 @@
+/* The way into the sky: the hoops over the roofs, and the little plane that tows its sign. sk-, street_sky.ts and street_open.ts. */
+.sk-hoop { opacity: 0; } .sk-hoop i { position: absolute; inset: 0; animation: sk-sway calc(3.4s + var(--n) * .23s) calc(var(--n) * -.9s) ease-in-out infinite alternate; } @keyframes sk-sway { from { rotate: -1.6deg; translate: 0 1.2%; } to { rotate: 1.6deg; translate: 0 -1.2%; } }
+.sky-on .sk-hoop { opacity: 1; } .sky-new .sk-hoop { animation: sk-pop .5s calc(.5s + var(--n) * .13s) both; } @keyframes sk-pop { 0% { opacity: 0; scale: .2; animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 45% { opacity: 1; scale: 1.18; } 72% { scale: .95; } 100% { opacity: 1; scale: 1; } }
+.sk-plane { opacity: 0; transition: opacity .3s; will-change: transform; } .sky-on .sk-plane { opacity: 1; } .is-away .sk-plane { opacity: 0; } .sk-plane > * { position: absolute; }
+
+/* chosen: the white line of the houses, but round each piece by itself, and it runs along the way */
+.sk-hoop i, .sk-plane { --w: clamp(1.2px, .13vw, 2px); --line: drop-shadow(var(--w) 0 0 var(--white)) drop-shadow(calc(var(--w) * -1) 0 0 var(--white)) drop-shadow(0 var(--w) 0 var(--white)) drop-shadow(0 calc(var(--w) * -1) 0 var(--white)); }
+.sky-sel .sk-hoop i { filter: var(--line); animation: sk-sway calc(3.4s + var(--n) * .23s) calc(var(--n) * -.9s) ease-in-out infinite alternate, sk-lit .5s calc(var(--n) * 75ms) ease-out backwards; } @keyframes sk-lit { 0% { filter: brightness(1); scale: 1; } 30% { filter: brightness(1.7); scale: 1.1; } 100% { scale: 1; } }
+.sky-sel .sk-plane { filter: var(--line); }
+.sk-way .pv-line { display: none; }
+
+/* The banner. It has no edge of plastic, does not stand on anything, and hangs by its right end from the plane. */
+.sk-way .pv-plate { transform: translate(-100%, -50%); padding: 0; } .sk-lines { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; } .sk-lines path { fill: none; stroke: #fff6df; stroke-width: clamp(1.2px, .12vw, 2px); stroke-linecap: round; filter: drop-shadow(0 1px 1px #0a060c99); }
+.street .sk-way .pv-sign { transform: none; transition: scale .3s var(--spring); transform-origin: 100% 50%; padding: .62em 1.1em .62em 1.75em; } /* flying to the left, all of it the other way round */ .sk-left .pv-plate { transform: translate(0, -50%); } .street .sk-left .pv-sign { transform-origin: 0 50%; padding-inline: 1.1em 1.75em; }
+.sk-way .pv-sign::before { content: none; }
+.sk-cloth { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 5px #0a060c66); } .sk-cloth .body { fill: var(--cloth); transition: fill .16s; } .sk-cloth .hem { fill: none; stroke: var(--hem); stroke-width: .09em; } .sk-cloth .stick { fill: none; stroke: #fff6df; stroke-width: .16em; stroke-linecap: round; }
+.sk-way .pv-sign > :not(svg) { translate: 0 var(--wave); }
+/* Cream cloth with a raspberry hem, like the hoops and the plane, so the lettering is dark and the cups need deeper metals. */
+.sk-way { --cloth: #f3e5ca; --hem: #d94f78; } .sk-way.is-sel { --cloth: #fffaf0; --hem: #e8316b; } .street .sk-way .pv-sign > b { color: #35254a; } .sk-way .pv-sign small { color: #35254ac7; }
+.sk-way .cup.c3 { --m: #f2a900; --hi: #ffd65a; --lo: #a86400; } .sk-way .cup.c2 { --m: #93a0b0; --hi: #c9d2dc; --lo: #5f6b7a; } .sk-way .cup.c1 { --m: #bf6a30; --hi: #e9a570; --lo: #7a3d18; } .sk-way .cup.c0 path { fill: #35254a30; } .sk-way .cup.c0 :is(.hi, .lo) { fill: none; }
+@media (hover: hover) { .sk-way:hover { --cloth: #fff6e4; } }
+.sk-way:is(:active, .down) .pv-sign { scale: .96; transition-duration: .05s; }
+.by-key .sk-way:has(.pv-hit:focus-visible) .body { stroke: var(--cyan); stroke-width: 5px; stroke-linejoin: round; }
+/* the banner goes along on the way in */ .is-going.sky-sel .sk-way .pv-plate { opacity: 1; }
+
+/* the sign waits for its hoops */ .is-late { visibility: hidden; } .is-late * { visibility: hidden !important; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .street .sk-hoop i, .street .sk-hoop { animation: none; } .sk-way .pv-sign, .sk-plane { transition: none; } }

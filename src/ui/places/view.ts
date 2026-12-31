@@ -54,8 +54,10 @@ export function placeView(root: HTMLElement, place: Place, things: Thing[], leve
     q<HTMLImageElement>(el, '.pv-off').src = dark; lit.src = file(place.id, tall); cat.lay(place.id, tall); void live.start(place.id, tall); extra.innerHTML = ''; over?.(extra, tall);
     const all = v.spots.map(s => box(s.area)), row = all.filter((_, k) => !things[k].apart), x0 = Math.min(...row.map(b => b.x)), x1 = Math.max(...row.map(b => b.x + b.w)), y0 = Math.min(...row.map(b => b.y)), y1 = Math.max(...row.map(b => b.y + b.h));
     spots.forEach((e, k) => {
-      const { area, label, edge } = v.spots[k], b = all[k], line = (edge ?? area).map(([x, y]) => `${((x - b.x) / b.w * 100).toFixed(2)},${((y - b.y) / b.h * 100).toFixed(2)}`).join(' ');
+      const { area, label, edge, toy } = v.spots[k], b = all[k], line = (edge ?? area).map(([x, y]) => `${((x - b.x) / b.w * 100).toFixed(2)},${((y - b.y) / b.h * 100).toFixed(2)}`).join(' ');
       Object.assign(e.style, { left: pc(b.x), top: pc(b.y), width: pc(b.w), height: pc(b.h) }); e.querySelectorAll('polygon').forEach(p => p.setAttribute('points', line));
+      e.querySelector('.pv-toy')?.remove(); e.classList.toggle('has-toy', !!toy);
+      if (toy) { const i = document.createElement('img'); i.className = 'pv-toy'; i.alt = ''; i.draggable = false; i.src = `${import.meta.env.BASE_URL}map/${toy.src}.webp`; Object.assign(i.style, { left: pc((toy.at[0] - b.x) / b.w * 100), top: pc((toy.at[1] - b.y) / b.h * 100), width: pc(toy.w / b.w * 100) }); e.prepend(i); }
       // The patch: a piece of the dark picture, a little bigger than the outline.
       const px = b.x - SOFT, py = b.y - SOFT, pw = b.w + SOFT * 2, ph = b.h + SOFT * 2, X = v.w / 100, Y = v.h / 100, patch = q<HTMLElement>(e, '.pv-dark'), pic = q<HTMLImageElement>(patch, 'img');
       Object.assign(patch.style, { left: pc(-SOFT / b.w * 100), top: pc(-SOFT / b.h * 100), width: pc(pw / b.w * 100), height: pc(ph / b.h * 100) });
