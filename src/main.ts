@@ -1,3 +1,4 @@
+import { vehicleSun } from './daylight';
 import * as THREE from 'three';
 import '@fontsource/tektur/latin-900.css';
 import '@fontsource/chakra-petch/latin-700.css';
@@ -106,6 +107,7 @@ const cam = chaseState();
 /** Sunlight for the vehicles. Everything else in a room already has its light baked in. */
 function sunlight(room: Room) {
   const sun = new THREE.DirectionalLight(room.sunColor, 0), s = Math.max(512, TIERS[tier].shadow); sun.castShadow = true;
+  if (!room.open) sun.color.multiplyScalar(vehicleSun(room.sunColor.r, room.exposure));
   sun.shadow.mapSize.set(s, s); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; sun.shadow.radius = 2.2;
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 190 }); return sun;
 }
@@ -114,7 +116,7 @@ function sunlight(room: Room) {
 const enter = (m: Mode) => { mode = m; document.body.dataset.screen = m; };
 /** Whatever stood behind the last screen goes. */
 function clear() { show?.dispose(); show = undefined; }
-function endRace() { race?.coach.dispose(); audio.stopEngine(); audio.stopMusic(); race?.models.forEach(m => m.dispose()); race?.stars.dispose(); race?.cat?.dispose(); if (race) scrap(race); race = undefined; document.getElementById('touch')!.hidden = true; }
+function endRace() { camera.clearViewOffset(); race?.coach.dispose(); audio.stopEngine(); audio.stopMusic(); race?.models.forEach(m => m.dispose()); race?.stars.dispose(); race?.cat?.dispose(); if (race) scrap(race); race = undefined; document.getElementById('touch')!.hidden = true; }
 
 /** The vehicles of a race, the player's first. Planes in front of the lens fade, for which each needs paint of its own. */
 const park = (specs: Spec[], plane: boolean) => specs.map((s, i) => { const m = i ? new Model(s.id, s.color) : new Model(s.id, spec(s.id).color, lookOf(s)); if (plane && i) m.fades(); return m; });
@@ -232,7 +234,7 @@ function finish() {
 }
 function showResults() {
   const r = race!, L = r.world.path.length * r.world.laps, last = Math.max(...r.racers.map(x => x.finish)), t = r.player.finish || Math.max(r.time, last) + (L - r.player.progress) / 30, info = RACES[r.ev], old = best(info), before = cup(r.ev), h = info.house, wasOpen = RACES.map((_, i) => raceOpen(i)), wasIn = openHouses(), wasDone = racesIn(h).every(won);
-  const board = order(r).map(x => ({ name: x.spec.name, color: x.spec.color, me: x.isPlayer, time: x.isPlayer ? t : x.finish || r.time + (L - x.progress) / Math.max(30, x.v) })).sort((a, b) => a.time - b.time);
+  const board = order(r).map(x => ({ id: x.spec.id, name: x.spec.name, color: x.spec.color, me: x.isPlayer, time: x.isPlayer ? t : x.finish || r.time + (L - x.progress) / Math.max(30, x.v) })).sort((a, b) => a.time - b.time);
   document.getElementById('touch')!.hidden = true;
   const at = board.findIndex(b => b.me) + 1, isRecord = !r.out && record(info, t, at); // one who never got home sets no time
   tries.set(info.id, at < 4 ? 0 : (tries.get(info.id) ?? 0) + 1);
@@ -390,8 +392,10 @@ function tickRace(r: Race, dt: number, now: number) {
   const loose = car && (table || p.surface === 'table' || p.surface === 'wood' || p.surface === 'stone');
   if (loose && !air && quick > (table ? 5 : 14) && Math.random() < dt * (table ? 5 + quick * .7 : 16)) { tmp.copy(p.pos).addScaledVector(fwd, -Math.sign(p.v)); r.sparks.emit(tmp, V(0, 1.5, 0), 1.2, dust, 1, undefined, undefined, 'dust'); if (Math.random() < .3) r.debris.kick(tmp, V(), 1); }
   if (bike) { r.streak.tick(dt, now, air ? 0 : p.drifting, body.position, level.setFromAxisAngle(ROLL, p.lean).premultiply(p.quat)); r.streak.mesh.scale.x = .5; } else r.streak.tick(dt, now, plane || air ? 0 : p.drifting, body.position, body.quaternion); r.marks.tick(dt); r.debris.tick(dt);
-  r.sparks.tick(dt); r.lines.tick(dt, now, p.boosting && !p.finish, camera.aspect); r.room.tick(now, r.time - Math.max(0, r.count) - (r.intro?.left ?? 0)); for (const w of r.room.works) w.tick(dt, r.racers); r.cat?.tick(dt, p.pos, quiet); if (r.count <= 0) r.cat?.pass(p.pos, p.lap, r.world.path.pos); r.rings?.tick(dt, now, seen ? w.gates.findIndex(g => !g.gold && g.s > seen) : (p as PlayerPlane).nextGate, seen ?? p.progress, r.time, p instanceof PlayerPlane && !seen ? p : undefined);
+  r.sparks.tick(dt); r.lines.tick(dt, now, p.boosting && !p.finish, camera.aspect); r.room.tick(now, r.time - Math.max(0, r.count) - (r.intro?.left ?? 0), !quiet); for (const w of r.room.works) w.tick(dt, r.racers); r.cat?.tick(dt, p.pos, quiet); if (r.count <= 0) r.cat?.pass(p.pos, p.lap, r.world.path.pos); r.rings?.tick(dt, now, seen ? w.gates.findIndex(g => !g.gold && g.s > seen) : (p as PlayerPlane).nextGate, seen ?? p.progress, r.time, p instanceof PlayerPlane && !seen ? p : undefined);
 
+  // Under the results the whole picture moves up a little, so that the board and the news do not cover the vehicle.
+  if (r.done > 2.6) { const a = innerWidth / innerHeight; camera.setViewOffset(a, 1, 0, (a < 1 ? .19 : .13) * (quiet ? 1 : 1 - (1 - clamp((r.done - 2.6) / .7, 0, 1)) ** 3), a, 1); }
   chase(camera, cam, p, w, { dt, now, intro: clamp(r.count / 3.6, 0, 1), shake: settings.shake ? r.shake : 0, time: r.time, still: quiet }); r.intro?.place(camera); r.shake = Math.max(0, r.shake - dt);
   r.lit += (sunAt(tmp.copy(p.pos).addScaledVector(up, .8), r.room.sun, r.room.windows, w) - r.lit) * damp(14, dt); r.sun.intensity = r.lit * .58; // matches how the room tames its own sunlight
   r.sun.target.position.copy(p.pos).addScaledVector(fwd, 9); r.sun.position.copy(r.sun.target.position).addScaledVector(r.room.sun, 90);
@@ -419,7 +423,7 @@ let last = 0;
 function loop(ms: number) {
   requestAnimationFrame(loop); const raw = ms - last; if (door?.tick(raw)) return; last = ms; const dt = clamp(raw / 1000, .001, .05); frame++;
   pollPad(mode !== 'race' || !!race?.done);
-  if (mode === 'race' && race) { tickRace(race, dt, ms / 1000); watch(raw); } else if (mode === 'garage' || mode === 'title') { if (show) { tickMenu(show, dt); develop(renderer); } }
+  if (mode === 'race' && race) { tickRace(race, dt, ms / 1000); if (race.done >= 2.6) develop(renderer); /* the results are up, with a picture of the player's vehicle */ watch(raw); } else if (mode === 'garage' || mode === 'title') { if (show) { tickMenu(show, dt); develop(renderer); } }
 }
 
 async function boot() {
@@ -437,8 +441,8 @@ async function boot() {
   // Room murals are drawn with the display font, so it has to be ready first.
   await Promise.all([document.fonts.load('900 40px Tektur').catch(() => {}), document.fonts.load('900 40px "House Rush Display"').catch(() => {}), document.fonts.load('700 20px "Chakra Petch"').catch(() => {})]);
   requestAnimationFrame(loop); const [to, n] = (query.get('screen') ?? 'title').split(':'), i = RACES.findIndex(r => r.id === n);
-  // ?screen=street, house:1, garage:kitchen or workshop:tigertail (&place=top) goes straight to a screen, for testing.
-  if (query.has('race')) {} else if (to === 'street') openStreet(); else if (to === 'house') openHouse(Number(n) || 0); else if (to === 'garage') openGarage(Math.max(0, i)); else if (to === 'workshop' && spec(n)) { const s = spec(n); pick[s.kind] = vehiclesFor(s.kind).indexOf(s); openFleet(s.kind); openWorkshop((query.get('place') ?? undefined) as Slot | undefined); } else openTitle(query.has('opening') || !query.has('screen') ? document.querySelector<HTMLElement>('.opening') : undefined); nav.settle();
+  // ?screen=street, house:1, garage:kitchen or workshop:tigertail (&place=top) goes straight to a screen, for testing. So does results:gold, or any other case of ui/results_cases.ts.
+  if (query.has('race')) {} else if (to === 'street') openStreet(); else if (to === 'house') openHouse(Number(n) || 0); else if (to === 'garage') openGarage(Math.max(0, i)); else if (to === 'workshop' && spec(n)) { const s = spec(n); pick[s.kind] = vehiclesFor(s.kind).indexOf(s); openFleet(s.kind); openWorkshop((query.get('place') ?? undefined) as Slot | undefined); } else if (to === 'results') void import('./ui/results_cases').then(m => m.stage(n, { start: (at, ids) => { evi = at; cast = [ids.map(spec)]; return startRace(); }, race: () => race, cut: () => { cam.cut = true; }, renderer })); else openTitle(query.has('opening') || !query.has('screen') ? document.querySelector<HTMLElement>('.opening') : undefined); nav.settle();
   if (query.has('race')) { const q = query.get('race')!, i = RACES.findIndex(r => r.id === q); evi = i < 0 ? Number(q) || 0 : i; if (query.has('v')) pick[RACES[evi].kind] = Number(query.get('v')); void startRace(); }
 }
 if (import.meta.env.DEV) Object.assign(window, { __game: { get show() { return show; }, get race() { return race; }, THREE, renderer, camera, perf, get tier() { return [tier, scale]; }, step: (n: number) => { for (let i = 0; i < n && race; i++) tickRace(race, 1 / 60, performance.now() / 1000 + i / 60); } } });

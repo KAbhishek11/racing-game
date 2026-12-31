@@ -26,6 +26,7 @@ export interface Mover {
   /** Solid upright cylinder round `tip` (in the model's own space); r 0 is only for show. */ r: number; h: number; tip?: [number, number, number];
   /** For cars: reaches this much further than r to the front and the back. */ long?: number;
   /** Height of the ground it stands or drives on, for the dark patch under it. A free ball finds its own. */ floor?: number;
+  /** Runs only in a race. Behind the first page and in the garage it stands where it starts, or it would slide through the picture. */ parks?: boolean;
   /** Turn about the vertical, before any movement. */ yaw?: number; /** Head start in turns, 0..1. */ phase?: number;
   move:
     | { k: 'still'; at: [number, number, number] }

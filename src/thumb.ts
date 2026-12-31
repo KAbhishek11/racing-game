@@ -12,6 +12,11 @@ export function thumb(s: Spec) {
   shots.set(s.id, i = new Image(W, H)); i.className = 'thumb'; i.alt = ''; i.decoding = 'async'; i.draggable = false; i.dataset.of = s.id; i.onerror = () => shots.delete(s.id); // asked for again next time
   show(i, src); return i;
 }
+/** The same for a page written as text: a vehicle as the player has made it, or as it left the box. It takes on a new picture by itself as well. */
+export function picture(s: Spec, own: boolean) {
+  return `<img class="thumb"${own ? ` data-of="${s.id}"` : ''} src="${own ? source(s) : boxed(s)}" width="${W}" height="${H}" alt="" decoding="async" draggable="false">`;
+}
+const boxed = (s: Spec) => `${import.meta.env.BASE_URL}thumbs/${s.id}.webp`;
 const show = (i: HTMLImageElement, src: string) => { i.dataset.src = src; i.src = src; };
 
 // ---------------------------------------------------------------- as the player has made it
@@ -24,7 +29,7 @@ const mine = () => own ??= new Map(Object.entries(read<Record<string, Shot> | nu
 const named = (l: Look) => Object.entries(l).sort().map(e => e.join('=')).join(';');
 /** The address of its picture. While the one of a new look is still to be taken, the last one serves, or the one from the box. */
 function source(s: Spec) {
-  const look = named(lookOf(s)), stock = `${import.meta.env.BASE_URL}thumbs/${s.id}.webp`; if (!look) { wanting.delete(s.id); return stock; }
+  const look = named(lookOf(s)), stock = boxed(s); if (!look) { wanting.delete(s.id); return stock; }
   const p = mine().get(s.id); if (p?.[0] === MARK + look) wanting.delete(s.id); else if (!failed.has(s.id + look)) wanting.add(s.id); return p?.[1] ?? stock;
 }
 /** The look of a vehicle has been changed: its picture has to be taken again. */
@@ -33,7 +38,7 @@ export const stale = (s: Spec) => void source(s);
 export function fitting(all: [string, Shot][], room = ROOM) { let n = 0; const out: [string, Shot][] = []; for (const e of [...all].reverse()) { n += e[1][1].length + 60; if (n > room) break; out.unshift(e); } return out; }
 let busy = false, rest = 0;
 /**
- * Takes the pictures that are wanted, one after the other and each in small steps between frames, so that nothing on the page waits. Called with every frame of a menu.
+ * Takes the pictures that are wanted, one after the other and each in small steps between frames, so that nothing on the page waits. Called with every frame of a menu, and of a race whose results are up.
  * Vehicles that are here already come first; for the others the model is fetched once it has been quiet for a while.
  */
 export function develop(r: THREE.WebGLRenderer) {

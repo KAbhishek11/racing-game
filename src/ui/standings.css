@@ -1,0 +1,19 @@
+/* Everybody who raced: place, vehicle, name and time. The vehicles stand a little taller than their rows. */
+.r-board { --pic: calc(var(--u) * 7.4); width: 100%; padding: .8em .7em; list-style: none; font-size: clamp(15px, calc(var(--u) * 1.5), 25px); font-variant-numeric: tabular-nums; }
+.r-board li { position: relative; isolation: isolate; display: grid; grid-template-columns: 1.1em var(--pic) minmax(min-content, 1fr) auto; align-items: center; gap: .6em; height: calc(var(--pic) * .54); padding: 0 .8em; } .r-board b { font: 900 1.1em/1 var(--display); text-align: center; } .r-board span { line-height: 1.1; text-wrap: balance; } .r-board small { font-size: .84em; }
+/* a soft pool of its own colour lifts a dark vehicle off the glass, and a shadow a white one off the plate */
+.r-board i { position: relative; height: 0; } .r-board i::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--pic) * -.3) 0; background: radial-gradient(closest-side, var(--v), #0000); opacity: .38; }
+.r-board img { position: absolute; left: 0; top: calc(var(--pic) * -.355); width: var(--pic); height: calc(var(--pic) * .625); filter: drop-shadow(0 .1em .12em #0a060c80); }
+.r-board .me i::before { background: radial-gradient(closest-side, color-mix(in oklab, var(--v) 55%, #7d74ad), #0000); opacity: .6; } .r-board .me img { filter: drop-shadow(0 0 .05em #17101fd9) drop-shadow(0 .12em .16em #17101f80); }
+/* the player's own row: a white plate a little bigger than the board */
+.r-board .me { color: var(--ink); } .r-board .me span { font-size: 1.1em; } .r-board .me::before { content: ""; position: absolute; inset: 0 -.75em; z-index: -2; transform: skewX(-8deg); border-radius: 5px; background: var(--white); box-shadow: 0 3px 12px #0a060c80; }
+
+/* the board comes up and its rows slide in one after the other; the player's drops into its place last */
+.results:not(.still) .r-board { animation: r-rise .26s .06s var(--out) both; } .results:not(.still) .r-board li { animation: r-slot .3s calc(.14s + var(--i) * .045s) var(--out) both; } .results:not(.still) .r-board .me { animation: r-mine .42s .52s both; }
+@keyframes r-slot { from { opacity: 0; transform: translateX(48px); } } @keyframes r-mine { 0% { opacity: 0; transform: translateX(60px) scale(1.12); animation-timing-function: cubic-bezier(.4, 0, .8, .6); } 45% { opacity: 1; transform: translateX(-7px); animation-timing-function: ease-out; } 72% { transform: translateX(2px); } }
+
+/* a phone on its side, and upright */
+@media (max-height: 460px) and (orientation: landscape) { .r-board { --pic: min(66px, 7.8vw); font-size: 14px; padding: .6em .4em; } .r-board li { gap: .45em; height: max(var(--pic) * .54, 2.3em); padding-inline: .6em; } }
+@media (max-width: 720px) and (orientation: landscape) { .r-board { font-size: 13px; } .r-board .me span { font-size: 1em; } }
+@media (orientation: portrait) { .r-board { --pic: max(74px, var(--u) * 9.5); font-size: clamp(16px, calc(var(--u) * 2), 21px); } }
+@media (orientation: portrait) and (max-height: 740px) { .r-board { --pic: 64px; font-size: 14px; padding: .5em; } }
