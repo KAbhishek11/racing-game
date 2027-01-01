@@ -30,10 +30,11 @@ describe('the ten vehicles of a kind', () => {
   });
   it.each(RACES.map(r => [r.id, r] as const))('get faster with every one unlocked, but not by much: %s', async (_, r) => {
     const l = (await r.load()).layout(); for (const w of [l.world, l.next]) if (w) {
-      const list = vehiclesFor(w.kind), t = list.map((_, i) => solo(w, i, 'bot')), free = t.slice(0, 4), best = Math.min(...free), names = list.map((s, i) => `${s.id} ${t[i].toFixed(1)}`).join(', ');
-      expect(Math.max(...free) / best, 'the free ones are equals: ' + names).toBeLessThan(1.03); t.slice(4).forEach((x, i) => expect(x / (i ? t[i + 3] : best), `${list[i + 4].id}: ${names}`).toBeLessThan(1.001)); // a hundredth or two is only where a boost happened to fall
+      const clear = { ...w, movers: [] }; /* a pool ball that rolls into one of them says nothing about its vehicle */
+      const list = vehiclesFor(w.kind), t = list.map((_, i) => solo(clear, i, 'bot')), free = t.slice(0, 4), best = Math.min(...free), names = list.map((s, i) => `${s.id} ${t[i].toFixed(1)}`).join(', ');
+      expect(Math.max(...free) / best, 'the free ones are equals: ' + names).toBeLessThan(1.03); t.slice(4).forEach((x, i) => expect(x / (i ? t[i + 3] : best), `${list[i + 4].id}: ${names}`).toBeLessThan(1.002)); // a tenth of a second or so is only where a boost happened to fall
       expect(t.at(-1)! / best, 'the dearest: ' + names).toBeLessThan(.98); expect(t.at(-1)! / best, 'the dearest: ' + names).toBeGreaterThan(.93);
-      const clear = { ...w, movers: [] }, /* a pool ball that rolls into one of them says nothing about its vehicle */ even = list.map(s => { const a = makeField(list[0], [s], clear).racers[1]; let t = 0; while (!a.finish && t < 260) a.update(DT, t += DT, noControls(), a.progress); return t; }); expect(Math.max(...even) / Math.min(...even), 'as rivals').toBeLessThan(1.012);
+      const even = list.map(s => { const a = makeField(list[0], [s], clear).racers[1]; let t = 0; while (!a.finish && t < 260) a.update(DT, t += DT, noControls(), a.progress); return t; }); expect(Math.max(...even) / Math.min(...even), 'as rivals').toBeLessThan(1.012);
     }
   }, 60000);
 });

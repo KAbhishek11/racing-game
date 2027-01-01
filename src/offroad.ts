@@ -9,8 +9,9 @@ import type { Controls } from './racers';
 const SLOW = .66;
 /** A drop deeper than this is a fall; one deeper than HOP is a moment in the air. */
 const DROP = 3.2;
-/** How high the lip of the road is, and so how high one has to be to fly over it. How far past the edge a barrier still leads whoever comes along beside it round its end, what stands for none, and the widest gap between two that counts as closed, on the outside of a bend the second one. */
-const LIP = .9, LEAD = 2.6, FREE = 99, NEXT = [11, 24];
+/** Stands for no barrier. */ export const FREE = 99;
+/** How high the lip of the road is, and so how high one has to be to fly over it. How far past the edge a barrier still leads whoever comes along beside it round its end, and the widest gap between two that counts as closed, on the outside of a bend the second one. */
+const LIP = .9, LEAD = 2.6, NEXT = [11, 24];
 /** Pressing against a barrier: how much speed that takes a second if it goes straight in. After so many seconds without touching it, a touch is a new one, and after so many it is one that turns the nose along. How fast the nose comes round then, and how fast if the player steers away from it. */
 const PRESS = 7, FRESH = .35, ALONE = 1, ALONG = 1.6, AWAY = 2;
 /** Behind a barrier for so long, it is put back: from there it might not find the way. */
@@ -42,8 +43,9 @@ export function barriers(p: Path, map: Beside, side: number) {
   }
   for (let i = 0; i < n; i++) { low[i] = FREE; for (let o = -4; o < 5; o++) for (const a of at) low[i] = Math.min(low[i], a[(i + o + n) % n]); for (const s of [0, 1]) for (let o = -5; o < 6; o++) if (at[s][(i + o + n) % n] >= FREE) end[s][i] = 1; } return { at, top, low, end };
 }
-type Barriers = ReturnType<typeof barriers>;
+export type Barriers = ReturnType<typeof barriers>;
 /** Worked out once for every course and width. */ const known = new WeakMap<Path, Map<number, Barriers>>();
+export function barriersOf(p: Path, map: Beside, side: number) { let had = known.get(p); if (!had) known.set(p, had = new Map()); let bar = had.get(side); if (!bar) had.set(side, bar = barriers(p, map, side)); return bar; }
 const turned = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
 /**
@@ -60,7 +62,7 @@ export class OffRoad {
   /** The deepest place of the body in a barrier: how deep, which way out that is, and how much the barrier closes in there. */ private deep = 0; private px = 0; private pz = 0; private slope = 0; /** Whether that is near its end, and whether the body is on the far side of it, not on that of the road. */ private end = false; private far = false;
   /** Whether the player has steered since it was put back, and where that was. */ private hand = true; private put0 = NaN;
   private map: Beside; private bar: Barriers;
-  constructor(private c: PlayerCar) { const p = c.world.path; this.map = besideOf(p); const side = sizeOf(c)[2] - c.takes.lip, had = known.get(p) ?? new Map<number, Barriers>(); known.set(p, had); let bar = had.get(side); if (!bar) had.set(side, bar = barriers(p, this.map, side)); this.bar = bar; }
+  constructor(private c: PlayerCar) { const p = c.world.path; this.map = besideOf(p); this.bar = barriersOf(p, this.map, sizeOf(c)[2] - c.takes.lip); }
 
   // ---------------------------------------------------------------- the edge
   /** It has moved on the road, going `move` to the right. Barriers hold it there, however hard it goes in; where there is none it rolls off once its middle is past the edge. */

@@ -55,6 +55,14 @@ describe('coach', () => {
     const r = race('car', { done: ['steer', 'drift'] }); let n = 0; for (let i = 0; i < 6; i++) if (r.run(12, { boost: .8 }).length) n++; expect(n).toBeLessThanOrEqual(3); expect(r.memory.shown.boost).toBe(3);
     expect(race('car').run(2, { finish: true, boost: 1 })).toEqual([]);
   });
+  it('tells of the power-up button the first time there is something to use it for, and never again once it was pressed', () => {
+    for (const kind of ['car', 'bike', 'plane', 'copter', 'paper'] as const) {
+      const r = race(kind, { done: ['steer', 'fly', 'lift'] }); expect(r.run(4)).not.toContain('power'); expect(r.run(1.5, { power: true })).toContain('power'); expect(r.now?.id, kind).toBe('power');
+      r.run(.05, { power: false, ask: { use: true } }); expect(r.now?.good, kind).toBe(true); expect(r.memory.done).toContain('power'); r.run(2); expect(r.run(12, { power: true })).not.toContain('power');
+    }
+    const lost = race('car', { done: ['steer'] }); lost.run(1.5, { power: true }); lost.run(1.5, { power: false }); expect(lost.now?.id).not.toBe('power'); expect(lost.memory.done).not.toContain('power'); // it went without the button
+    expect(race('car', { done: ['steer'] }).run(3, { power: true, count: 2, time: 0 })).toEqual([]);
+  });
   it('reminds once of a full tank that is not being used', () => {
     const r = race('car', { done: ['steer', 'boost', 'drift'] }); expect(r.run(11, { boost: 1 })).toEqual([]); expect(r.run(3, { boost: 1 })).toEqual(['boost']); r.run(20, { boost: 1 }); expect(r.memory.again).toEqual(['boost']); expect(r.run(30, { boost: 1 })).toEqual([]);
   });

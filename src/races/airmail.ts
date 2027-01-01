@@ -6,16 +6,18 @@ import { INLAND, PASSAGES, SKY, SUNS, TOWN } from './_town';
 
 /**
  * A letter to Grandma: out along the front of the Family Home from the bedroom window, down over the hedge and between the sheets, through her rose garden and the arch at her gate, round the letter box,
- * in at the front of her garden room and out at the back. Her answer: up on the smoke of the kitchen, round the tower, a long glide down to the street, home under the blossom and round over the lawn to the same window.
+ * in at the front of her garden room and out at the back. Her answer: up on the smoke of the kitchen, round the tower, a long glide out over the green and down to the street, home under the blossom and round over the lawn to the same window.
  */
 export const AIRMAIL: PathDef = {
   halfWidth: 5,
   points: [
-    [-800, 134, 80], [-760, 131, 82], [-710, 124, 82], [-655, 110, 78], [-600, 92, 69], [-548, 76, 59], [-500, 64, 50], [-460, 59, 46], [-420, 57, 50], [-375, 56, 62], [-325, 55, 73], [-275, 52, 76], [-225, 48, 73], [-175, 46, 70], [-124, 46, 72],
-    [-80, 45, 75], [-40, 44, 76], [-6, 43, 80], [20, 42, 92], [34, 42, 114], [36, 42, 150], [36, 43, 190], [37, 45, 236], [46, 46, 274], [74, 47, 300], [106, 47, 299], [131, 47, 272], [140, 46, 230], [141, 46, 180],
-    [140, 46, 130], [140, 46, 80], [140, 45, 30], [140, 45, -20], [140, 45, -70], [140, 46, -118], [138, 50, -156], [126, 58, -192], [100, 69, -218], [64, 82, -231], [24, 97, -234], [-18, 114, -233], [-62, 132, -229], [-106, 149, -217], [-146, 165, -194], [-174, 180, -158],
-    [-187, 192, -114], [-190, 200, -66], [-190, 205, -16], [-193, 205, 30], [-206, 200, 70], [-232, 189, 106], [-276, 176, 136], [-326, 161, 163], [-380, 145, 191], [-434, 127, 217], [-486, 110, 239], [-540, 96, 254], [-600, 86, 262], [-660, 80, 265], [-720, 78, 266], [-780, 79, 266], [-840, 81, 266],
-    [-900, 86, 263], [-960, 92, 254], [-1010, 101, 230], [-1038, 110, 190], [-1038, 119, 148], [-1013, 127, 111], [-968, 133, 89], [-904, 137, 81], [-850, 136, 78],
+    [-800, 134, 80], [-760, 131, 82], [-710, 124, 82], [-655, 110, 78], [-600, 92, 69], [-548, 76, 59], [-500, 64, 50], [-460, 59, 46], [-420, 57, 50], [-375, 56, 62], [-325, 55, 73], [-275, 52, 76],
+    [-225, 48, 73], [-175, 46, 70], [-124, 46, 72], [-80, 45, 75], [-40, 44, 76], [-6, 43, 80], [20, 42, 92], [34, 42, 114], [36, 42, 150], [36, 43, 190], [36, 44, 236], [37, 45, 284],
+    [48, 46, 322], [75, 47, 344], [108, 47, 342], [132, 47, 316], [140, 46, 278], [141, 46, 230], [141, 46, 180], [140, 46, 130], [140, 46, 80], [140, 45, 30], [140, 45, -20], [140, 45, -70],
+    [140, 46, -118], [138, 50, -156], [126, 58, -192], [100, 69, -218], [64, 82, -231], [24, 97, -234], [-18, 114, -233], [-62, 132, -229], [-106, 149, -217], [-146, 165, -194], [-174, 180, -158], [-187, 192, -114],
+    [-190, 200, -66], [-190, 205, -16], [-190, 202, 34], [-187, 195, 86], [-182, 186, 140], [-180, 176, 195], [-183, 166, 250], [-196, 156, 303], [-226, 147, 345], [-272, 139, 366], [-324, 131, 364], [-374, 122, 344],
+    [-424, 112, 316], [-480, 102, 287], [-540, 93, 268], [-600, 86, 262], [-660, 80, 265], [-720, 78, 266], [-780, 79, 266], [-840, 81, 266], [-900, 86, 263], [-960, 91, 261], [-1018, 98, 249], [-1066, 105, 221],
+    [-1088, 113, 180], [-1084, 121, 138], [-1055, 128, 104], [-1008, 133, 86], [-956, 136, 79], [-904, 137, 81], [-850, 136, 78],
   ],
 };
 /** Bed sheets on two lines across the drying green between the gardens, the letter goes between them: x and z of each, its top edge at LINE, w wide along the line and `long` down. */
@@ -30,7 +32,7 @@ export const CHERRIES: { x: number; z: number; r: number; h: number }[] = [[-566
 /** What one sees of the winds: each lies in the wind that carries. Steam out of the garden room and smoke of the kitchen stove; seeds going up the sunny wall and off the lawn; petals along the street. */
 const AIRS: Air[] = [
   { kind: 'smoke', at: [130, 40, -164], size: [56, 78], drift: [-5, 11, -4], color: '#b4babc', much: .07 }, { kind: 'smoke', at: [FLUE.x, FLUE.y, FLUE.z], size: [46, 124], drift: [-4, 12, -3], color: '#e6e9ee', much: .7 },
-  { kind: 'petals', at: [-173, 181, -121], size: [106, 102, 202], drift: [0, 10, 0], color: '#fff6ea', much: .8 }, { kind: 'petals', at: [-985, 106, 170], size: [170, 92, 200], drift: [0, 9, 0], color: '#fff6ea', much: .85 },
+  { kind: 'petals', at: [-173, 181, -121], size: [106, 102, 202], drift: [0, 10, 0], color: '#fff6ea', much: .8 }, { kind: 'petals', at: [-1012, 106, 166], size: [225, 92, 208], drift: [0, 9, 0], color: '#fff6ea', much: .85 },
   { kind: 'petals', at: [-707, 83, 266], size: [330, 90, 90], drift: [-7, -3, 0], color: '#ffc4d4', much: .95 },
 ];
 
@@ -43,21 +45,22 @@ export function layout(): Layout {
 
   const gates = [
     ...hoops(path, [
-      [-690, 119, 81, 8.5], [-575, 84, 64, 8.5], [-455, 59, 47, 8.5], [-325, 55, 73, 8.5], [-195, 47, 71, 8.5], [-62, 44, 76, 8.5], [36, 42, 164, 9], [90, 47, 302, 9], [141, 46, 176, 9], [140, 45, 44, 8.5], [140, 45, -98, 8.5],
-      [82, 75, -226, 9], [-40, 123, -232, 8.5], [-160, 172, -178, 8.5], [-190, 201, -60, 8.5], [-203, 201, 63, 8.5], [-285, 173, 141, 8.5], [-388, 142, 195, 8.5], [-500, 106, 243, 8.5], [-628, 83, 264, 8.5], [-756, 78, 266, 8.5], [-884, 84, 264, 8.5], [-1010, 101, 230, 8.5], [-1013, 127, 111, 9], [-850, 136, 78, 8.5],
+      [-690, 119, 81, 8.5], [-575, 84, 64, 8.5], [-455, 59, 47, 8.5], [-325, 55, 73, 8.5], [-195, 47, 71, 8.5], [-62, 44, 76, 8.5], [36, 42, 164, 9], [56, 46.5, 331, 9.5], [140, 46, 268, 9], [141, 46, 160, 9], [140, 45, 44, 8.5], [140, 45, -98, 8.5],
+      [82, 75, -226, 9], [-40, 123, -232, 8.5], [-160, 172, -178, 8.5], [-190, 201, -60, 8.5], [-188, 196, 80, 8.5], [-180, 172, 218, 8.5], [-222, 147.5, 341, 8.8], [-352, 126, 354, 8.8], [-480, 102, 287, 8.5], [-616, 84, 262, 8.5], [-756, 78, 266, 8.5], [-884, 84, 264, 8.5], [-1017, 98, 249, 8.5], [-1088, 119, 151, 9], [-984, 135, 81, 8.5], [-850, 136, 78, 8.5],
     ]),
-    gate(path, -260, 51, 76, 5, { gold: [-6, 14] }), gate(path, 20, 98, -234, 5, { gold: [6, 13] }), gate(path, -690, 79, 265, 5, { gold: [13, 6] }), gate(path, -1040, 115, 168, 5, { gold: [-12, 8] }),
+    gate(path, -260, 51, 76, 5, { gold: [-6, 14] }), gate(path, 20, 98, -234, 5, { gold: [6, 13] }), gate(path, -690, 79, 265, 5, { gold: [13, 6] }), gate(path, -1088, 114, 172, 5, { gold: [-12, 8] }),
   ].sort((a, b) => a.s - b.s);
   return { id: 'airmail', sun: SUNS.morning, windows: [INLAND], open: { haze: '#cfe2ec', clear: 600, far: 4600 }, airs: AIRS, world: {
     kind: 'paper', path, laps: 1, colliders: c, gates, bounds: SKY,
     movers: SHEETS.map((t, i) => ({ id: 'sheet_' + 'abcd'[i], r: 13, h: SHEET.long - 4, tip: [0, 2 - SHEET.long, 0] as [number, number, number], phase: [0, .13, .3, .46][i], move: { k: 'swing' as const, at: [t.x, LINE, t.z] as [number, number, number], angle: .2, time: swingTime(SHEET.long * 2 / 3, .2), axis: 'z' as const } })),
     winds: [
       { min: [-520, 34, -10], max: [-330, 108, 112], push: [0, 0, 2.4], time: 7 }, // a gust through the gap between the houses, in the washing
+      { min: [0, 12, 222], max: [172, 64, 366], push: [0, 5, 0] }, // warm air over the sunny street, round the letter box
       { min: [G - 60, 24, -262], max: [G + 40, 120, -126], push: [0, 13, 0] }, // warm, damp air out of the garden room's back door
       { min: [-120, 70, -262], max: [G - 60, 220, -199], push: [0, 14, 0] }, // over the kitchen, with the smoke of the flue
       { min: [-226, 130, -222], max: [-120, 232, -20], push: [0, 11, 0] }, // up the tower's wall, which the sun is on
       { min: [-870, 50, 236], max: [-545, 116, 296], push: [-2.4, 0, 0] }, // the breeze along the street, with the blossom
-      { min: [-1070, 60, 70], max: [-900, 152, 270], push: [0, 10, 0] }, // off the lawn in the sun
+      { min: [-1125, 60, 62], max: [-900, 152, 270], push: [0, 10, 0] }, // off the lawn in the sun
     ] } };
 }
 

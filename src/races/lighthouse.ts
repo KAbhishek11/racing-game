@@ -8,23 +8,24 @@ type P = [number, number, number];
 /** Round something upright, given as turns to the left (0 is its front, +z), radius and height. */
 const round = (at: { x: number; z: number }, l: P[]) => l.map(([t, r, y]): P => [at.x + Math.sin(t * Math.PI * 2) * r, y, at.z + Math.cos(t * Math.PI * 2) * r]);
 
-/** Up round Grandma's clock tower and over her roof, down across the gardens between the paper lanterns, over the Beach House and steeply down to the sea; once round the lighthouse up to its lamp, down on its far side, between the masts, past the crane, along the lit front of the Beach House, through the garden party and home by the rose arch. */
+/** Up round Grandma's clock tower and over her roof, down across the gardens between the paper lanterns, over the Beach House and steeply down to the sea; once round the lighthouse up to its lamp, down on its far side, round the outer boat, between the masts, past the crane, along the lit front of the Beach House, through the garden party and home by the rose arch. */
 export const COURSE: PathDef = {
   halfWidth: 5,
   points: [
-    [110, 48, 74], [60, 74, 76], [0, 106, 74],
-    ...round(TOWER, [[0, 69, 142], [-.125, 69, 176], [-.25, 69, 210], [-.375, 69, 244], [-.5, 71, 278]]),
-    [-30, 310, -76], [5, 336, -76], [48, 346, -68], [105, 330, -58], [180, 292, -52], [260, 256, -54], [340, 234, -58], [420, 224, -60], [500, 226, -60], [580, 238, -58], [660, 260, -55], [740, 286, -52], [806, 302, -50], [866, 294, -52], [930, 256, -58], [1000, 196, -72], [1070, 130, -98], [1140, 78, -132], [1210, 52, -166], [1270, 50, -188],
+    [110, 48, 74], [60, 74, 78], [0, 104, 81],
+    ...round(TOWER, [[0, 83, 136], [-.11, 86, 168], [-.22, 87, 200], [-.33, 85, 232], [-.44, 79, 264]]),
+    [-30, 310, -76], [5, 336, -76], [48, 346, -68], [105, 330, -58], [180, 292, -52], [260, 256, -54], [340, 234, -58], [420, 224, -60], [500, 226, -60], [580, 238, -58], [660, 260, -55], [740, 286, -52], [806, 304, -50], [866, 299, -52], [930, 256, -58], [1000, 196, -72], [1070, 130, -98], [1140, 78, -132], [1210, 52, -166], [1270, 50, -188],
     ...round(LIGHTHOUSE, [[0, 48, 62], [.125, 48, 90], [.25, 48, 119], [.375, 48, 149], [.5, 48, 179], [.625, 48, 209], [.75, 48, 239], [.875, 48, 269], [1, 49, 296]]),
-    [1366, 308, -178], [1391, 294, -146], [1387, 258, -104], [1358, 208, -66], [1316, 154, -38], [1272, 104, -18], [1230, 70, 0], [1186, 56, 16], [1140, 54, 36], [1096, 60, 60], [1052, 72, 82], [1000, 85, 92], [955, 93, 95], [910, 97, 106], [860, 97, 117], [790, 95, 123], [710, 86, 124],
+    [1367, 308, -180], [1401, 294, -142], [1430, 262, -84], [1448, 220, -16], [1457, 176, 58], [1457, 134, 134], [1442, 102, 205], [1402, 81, 254], [1346, 69, 257], [1302, 62, 213], [1284, 58, 154], [1263, 56, 97], [1232, 57, 46], [1188, 57, 14], [1140, 54, 36], [1096, 60, 60], [1052, 72, 82], [1000, 85, 92], [955, 93, 95], [910, 97, 106], [860, 97, 117], [790, 95, 123], [710, 86, 124],
     [635, 68, 116], [560, 48, 103], [480, 40, 96], [400, 38, 91], [330, 38, 84], [270, 36, 76], [205, 34, 71], [155, 37, 72],
   ],
 };
 const on = (at: { x: number; z: number }, turn: number, r: number, y: number, hoop: number): [number, number, number, number] => [...round(at, [[turn, r, y]])[0], hoop];
 export const HOOPS: Parameters<typeof hoops>[1] = [
-  [40, 84, 75, 10], on(TOWER, -.125, 69, 176, 10), on(TOWER, -.375, 69, 244, 10), [5, 337, -76, 10], [128, 319, -56, 10], [260, 256, -54, 10], [390, 227, -59, 10], [530, 230, -60, 10], [660, 260, -55, 10], [806, 302, -50, 10], // tower, ridge, lanterns, over the Beach House
+  [40, 84, 79, 10], on(TOWER, -.11, 86, 168, 10), on(TOWER, -.35, 84, 238, 10), [5, 337, -76, 10], [128, 319, -56, 10], [260, 256, -54, 10], [390, 227, -59, 10], [530, 230, -60, 10], [660, 260, -55, 10], [822, 305, -50, 10], // tower, ridge, lanterns, over the Beach House
   [930, 256, -58, 10], [1035, 163, -84, 10], [1140, 78, -132, 10], [1262, 50, -186, 10], on(LIGHTHOUSE, .25, 48, 119, 9), on(LIGHTHOUSE, .5, 48, 179, 9), on(LIGHTHOUSE, .75, 48, 239, 9), on(LIGHTHOUSE, 1, 49, 296, 9), // down to the sea, round the lighthouse
-  [1389, 268, -112, 11], [1316, 154, -38, 10], [1200, 60, 11, 8.5], [1100, 59, 58, 9], [955, 93, 95, 9], [806, 96, 122, 10], [680, 80, 122, 10], [560, 48, 103, 9], [430, 39, 93, 8.5], [315, 38, 82, 8.5], [205, 34, 71, 8.5], // masts, crane, palm, party, arch
+  [1424, 271, -99, 11], [1454, 196, 24, 10], [1455, 125, 153, 10], [1382, 76, 260, 9.5], [1288, 59, 169, 9], [1236, 57, 53, 9], // down past the lighthouse and round the outer boat
+  [1100, 59, 58, 9], [955, 93, 95, 9], [806, 96, 122, 10], [680, 80, 122, 10], [560, 48, 103, 9], [430, 39, 93, 8.5], [315, 38, 82, 8.5], [205, 34, 71, 8.5], // crane, palm, party, arch
 ];
 
 /** The two-master at its mooring: where, which way its hull lies (radians, 0 is +x, towards -z), how long, how far each mast stands from the middle, how high they are. One flies between the masts. */

@@ -2,16 +2,19 @@ import './garage.css';
 import { Kind, Spec } from '../specs';
 import { RaceInfo } from '../races';
 import { canBuy, owns, purse } from '../purse';
+import { powerIcon } from '../pickups_art';
+import { POWERS, type PowerId } from '../power';
 import { type Slot, item, lookOf } from '../custom/catalog';
 import { ZONES } from '../custom/zones';
 import { thumb } from '../thumb';
 import { calm, mount, onDo, ui } from './dom';
 import { icon } from './icons';
+import { play } from '../audio';
 import { countTo, purseChip } from './purse';
 import { bars, fill } from './stats';
 
-interface Choice { race: RaceInfo; list: Spec[]; at: number; leg: number; /** Only choosing, not on the way to a race: the heading and the word on the main button. */ only?: string; /** No race for this kind is open yet: what to do about it. */ waits?: string; /** Set when the page is drawn again just after trying to unlock the vehicle on show. */ news?: 'bought' | 'short' }
-interface Does { pick: (at: number) => void; go: () => void; back: () => void; /** To the workshop with the vehicle on show. */ custom?: () => void }
+interface Choice { race: RaceInfo; list: Spec[]; at: number; leg: number; /** Only choosing, not on the way to a race: the heading and the word on the main button. */ only?: string; /** No race for this kind is open yet: what to do about it. */ waits?: string; /** Set when the page is drawn again just after trying to unlock the vehicle on show. */ news?: 'bought' | 'short'; /** The power-ups on offer for this race, and the one that is packed. Left out where there is no race to take one to. */ powers?: { list: PowerId[]; packed?: PowerId } }
+interface Does { pick: (at: number) => void; go: () => void; back: () => void; /** To the workshop with the vehicle on show. */ custom?: () => void; /** Packs a power-up, or takes it out again. */ pack?: (id: PowerId) => 'in' | 'out' | 'short' }
 export const CALLED: Record<Kind, string> = { car: 'car', bike: 'bike', copter: 'helicopter', plane: 'plane', paper: 'paper plane' };
 export const stars = (n: number) => `${n} star${n === 1 ? '' : 's'}`;
 
@@ -99,6 +102,33 @@ export function rattle(root: HTMLElement, tile: HTMLElement) {
   const b = root.querySelector('.g-need b'); if (b) move(b, [{}, { scale: '1.12', color: '#ffd21f', offset: .3 }, { color: '#ffd21f', offset: .7 }, {}], 440, 60);
 }
 
+// ---------------------------------------------------------------- the power-up to take along
+/** The three on offer. Only what is different is touched, so that a tap does not make them all jump. */
+function offer(root: HTMLElement, p: Choice['powers'], stock: number, fresh: boolean) {
+  const box = root.querySelector<HTMLElement>('.g-boost')!, row = box.lastElementChild as HTMLElement, key = p?.list.join() ?? ''; if (box.hidden === !p && row.dataset.list === key && !p) return;
+  if (!p) { if (box.contains(document.activeElement)) root.querySelector<HTMLElement>('.g-go')!.focus({ preventScroll: true }); box.hidden = true; return; }
+  if (row.dataset.list !== key) { row.dataset.list = key; row.innerHTML = p.list.map(id => `<button class="g-pow key" data-do="${id}" style="--p:${POWERS[id].color}"><span class="g-coin">${powerIcon(id)}</span><b>${POWERS[id].name}</b><span class="g-ask">${POWERS[id].price}${icon('star')}</span><em></em></button>`).join(''); }
+  if (box.hidden) { box.hidden = false; row.querySelectorAll('.g-pow').forEach((e, i) => move(e, [{ translate: '0 36px', opacity: 0 }, { opacity: 1, offset: .5 }, {}], 300, (fresh ? 200 : 0) + i * 35, SPRING)); }
+  row.querySelectorAll<HTMLElement>('.g-pow').forEach((e, i) => {
+    const w = POWERS[p.list[i]], more = w.price - stock, on = p.packed === w.id, text = more > 0 ? `${stars(more).replace(' ', ' more ')} needed` : w.does; e.classList.toggle('on', on); e.classList.toggle('dear', more > 0); e.setAttribute('aria-pressed', String(on)); e.setAttribute('aria-label', `${w.name}, ${stars(w.price)}. ${text}`);
+    const say = e.querySelector('em')!; if (say.textContent !== text) say.textContent = text;
+  });
+}
+function pack(root: HTMLElement, id: PowerId) {
+  const did = does.pack?.(id), e = root.querySelector<HTMLElement>(`.g-pow[data-do="${id}"]`); if (!e) return; if (did === 'in') hop(e.querySelector('.g-coin')!, 1);
+  if (did === 'short') { move(e, [0, -1, 1, -.7, .5, 0].map(k => ({ translate: `${k * 5}px 0` })), 340, 0, 'linear'); move(root.querySelector('.purse')!, [0, -1, 1, -.7, .5, 0].map(k => ({ translate: `${k * 4}px 0` })), 340, 0, 'linear'); }
+  root.querySelector('.g-say')!.textContent = did === 'in' ? `${POWERS[id].name} is packed.` : did === 'out' ? `${POWERS[id].name} stays here.` : e.querySelector('em')!.textContent;
+  if (!document.body.classList.contains('by-key')) root.querySelector<HTMLElement>('.g-go')!.focus({ preventScroll: true }); // Enter then goes straight on
+}
+/** Arrow keys and the pad on this page: left and right choose the vehicle, but between the power-ups while one of them has the focus; up and down go through main button, workshop, power-ups and the way back. False if somebody else should deal with it. */
+export function wander(way: 'left' | 'right' | 'up' | 'down') {
+  const root = ui().querySelector<HTMLElement>(':scope > .garage'), l = [...root?.querySelectorAll<HTMLElement>('.g-boost:not([hidden]) .g-pow') ?? []], at = document.activeElement as HTMLElement | null, i = at ? l.indexOf(at) : -1; if (!root || !l.length) return false;
+  const own = root.querySelector<HTMLElement>('.g-own:not([hidden])'), to = (e: HTMLElement) => { document.body.classList.add('by-key'); if (e !== at) { e.focus({ preventScroll: true }); play.move(); } return true; };
+  if (way === 'left' || way === 'right') { if (i < 0 || !document.body.classList.contains('by-key')) return false; return to(l[Math.min(l.length - 1, Math.max(0, i + (way === 'left' ? -1 : 1)))]); }
+  if (i >= 0) return to(way === 'up' ? root.querySelector<HTMLElement>('[data-back]')! : own ?? root.querySelector<HTMLElement>('.g-go')!);
+  return way === 'up' ? at?.matches('.g-own') || at?.matches('.g-go') && !own ? to(l.find(e => e.matches('.on')) ?? l[0]) : false : at?.matches('[data-back]') ? to(l[0]) : false;
+}
+
 /** Vehicle choice. `list` holds every vehicle that suits the race, locked ones too, and `at` the one on show; `leg` is 1 when choosing for the second half of a two-part race. Left and right keys are handled in main.ts and call this again with a new `at`; the page on screen is then brought up to date in place. */
 export function garage(p: Choice, h: Does) {
   now = p; does = h; const s = p.list[p.at], kind = s.kind, two = p.only ? undefined : p.race.then;
@@ -107,12 +137,12 @@ export function garage(p: Choice, h: Does) {
     last = undefined;
     root = mount(`<main class="screen garage" data-layer><header class="g-top"><button class="ib" data-do="back" data-back aria-label="Back">${icon('back')}</button><div class="g-race"><b>${p.only ?? p.race.title}</b><span></span></div>${purseChip(held = purse())}</header>
       <section class="g-card"><h1 class="word" aria-live="polite"></h1><p class="g-tag"></p>${bars()}</section>
-      <footer class="g-bar"><div class="g-line"><button class="ib g-arrow" data-do="prev" aria-label="Previous">${icon('left')}</button><div class="g-tray"><div class="g-strip" data-bleed></div></div><button class="ib g-arrow" data-do="next" aria-label="Next">${icon('right')}</button></div>
+      <footer class="g-bar"><div class="g-boost" role="group" aria-label="Take a power-up?" hidden><p>Take a power-up?</p><div></div></div><div class="g-line"><button class="ib g-arrow" data-do="prev" aria-label="Previous">${icon('left')}</button><div class="g-tray"><div class="g-strip" data-bleed></div></div><button class="ib g-arrow" data-do="next" aria-label="Next">${icon('right')}</button></div>
       <div class="g-do"><p class="g-need"></p><button class="btn alt g-own" data-do="custom">Customize<span class="g-kit" aria-hidden="true"><i></i><i></i><i></i></span></button><button class="btn g-go" data-do="go" data-first><span class="g-word"></span></button></div></footer>
       <div class="g-air" aria-hidden="true" data-bleed><p>${icon('unlock')}Unlocked</p></div><p class="g-say" role="status"></p></main>`);
     onDo(root, w => {
       const n = now.list.length;
-      if (w === 'go') { if (performance.now() > busy) does.go(); } else if (w === 'back') does.back(); else if (w === 'custom') does.custom?.(); else if (w === 'prev' || w === 'next') does.pick((now.at + (w === 'next' ? 1 : n - 1)) % n);
+      if (w === 'go') { if (performance.now() > busy) does.go(); } else if (w === 'back') does.back(); else if (w === 'custom') does.custom?.(); else if (w in POWERS) pack(root!, w as PowerId); else if (w === 'prev' || w === 'next') does.pick((now.at + (w === 'next' ? 1 : n - 1)) % n);
       else { if (+w !== now.at) does.pick(+w); root!.querySelector<HTMLElement>('.g-go')!.focus({ preventScroll: true }); } // Enter then goes straight on
     });
   }
@@ -137,8 +167,9 @@ export function garage(p: Choice, h: Does) {
   say(q('.word'), s.name, way * .55, 0, hurry); say(q('.g-tag'), s.tag, way * 1.2, 0, hurry, 30);
   q('.g-race span').textContent = `${two ? `Step ${p.leg + 1} of 2: pick` : 'Pick'} your ${CALLED[kind]}`;
   const go = q('.g-go'), next = two && !p.leg ? `Next: your ${CALLED[two]}` : p.only ? 'Choose' : 'Race', price = `<span class="g-cost">${s.price}${icon('star')}</span>`;
-  say(q('.g-word'), mine ? next : able ? `Unlock${price}` : `${icon('lock')}${price}`, 0, 1, hurry, p.news === 'bought' ? 360 : 0); go.classList.toggle('alt', !mine && !able);
-  if (mine) go.removeAttribute('aria-label'); else go.setAttribute('aria-label', able ? `Unlock ${s.name} for ${stars(s.price)}` : `${s.name} is locked and costs ${stars(s.price)}. You need ${s.price - stock} more.`);
+  const cost = mine && p.powers?.packed ? `<span class="g-cost">${POWERS[p.powers.packed].price}${icon('star')}</span>` : '';
+  say(q('.g-word'), mine ? next + cost : able ? `Unlock${price}` : `${icon('lock')}${price}`, 0, 1, hurry, p.news === 'bought' ? 360 : 0); go.classList.toggle('alt', !mine && !able);
+  if (cost) go.setAttribute('aria-label', `Race with ${POWERS[p.powers!.packed!].name} for ${stars(POWERS[p.powers!.packed!].price)}`); else if (mine) go.removeAttribute('aria-label'); else go.setAttribute('aria-label', able ? `Unlock ${s.name} for ${stars(s.price)}` : `${s.name} is locked and costs ${stars(s.price)}. You need ${s.price - stock} more.`);
   // only what is unlocked can be painted
   const own = q('.g-own'), hid = !mine || !does.custom; if (hid && document.activeElement === own) go.focus({ preventScroll: true }); if (hid !== own.hidden) { own.hidden = hid; if (!hid && !fresh) move(own, [{ translate: '0 40px', opacity: 0 }, { opacity: 1, offset: .5 }, {}], 300, p.news === 'bought' ? 520 : 0, SPRING); }
   if (!hid) kit(s).forEach((x, i) => { const e = own.querySelectorAll<HTMLElement>('.g-kit i')[i]; if (e.dataset.is === x) return; e.dataset.is = x; e.innerHTML = x; if (!hurry) move(e, [{ translate: '0 .5em', scale: '.6', opacity: 0 }, { opacity: 1, offset: .4 }, {}], 320, (fresh ? 420 : 40) + i * 60, SPRING); }); // dropped on one after the other
@@ -146,6 +177,7 @@ export function garage(p: Choice, h: Does) {
   const chip = q('.purse'); if (had !== stock) countTo(chip, had, stock);
   if (p.news === 'bought') { busy = performance.now() + 700; q('.g-say').textContent = `${s.name} is unlocked. ${stars(stock)} left.`; } // the pause keeps a double click from starting the race
   if (p.news === 'short') { rattle(root, tile); q('.g-say').textContent = q('.g-need').textContent; }
+  offer(root, mine ? p.powers : undefined, stock, fresh);
   fill(q('.g-stats'), s, far ? before!.spec : undefined);
   if (fresh) arrive(root); else if (anew) shelf(root);
   last = { spec: s, kind, at: p.at, leg: p.leg };

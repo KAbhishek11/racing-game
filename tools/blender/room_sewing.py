@@ -10,7 +10,7 @@ from room_kitchen import strip, sweep, span, rows, soft, ring, rect, rod
 PI = math.pi
 FLOOR, CEIL, WX, EX, NZ, SZ, DY = -76, 158, -170, 236, -156, 196, 7.5
 PANO = (0, 24, 12)
-VIEWS = [((-40, 3.6, 62), (0, .8, 62), 64), ((44, 3.6, 62), (92, 1, 60), 64), ((82, 3.6, 32), (20, 2.4, 32.4), 64), ((34, 3.6, 32), (-6, 3, 32.4), 64), ((-34, 3.6, 33.6), (-74, 1, 22), 64), ((-34, 3.6, -4), (20, 4.4, -4), 64), ((56, 11.6, -4), (92, 8, -12), 64), ((94, 11.6, -20), (94, 7.6, -66), 64), ((78, 11, -91), (20, 8.4, -91), 64), ((-2, 11, -90), (-60, 8, -95), 64), ((-106, 11.6, -76), (-106, 6, -30), 64), ((-106, 3.6, 8), (-100, .4, 46), 64),
+VIEWS = [((-40, 3.6, 62), (0, .8, 62), 64), ((44, 3.6, 62), (92, 1, 60), 64), ((82, 3.6, 32), (20, 2.4, 32.4), 64), ((34, 3.6, 32), (-6, 3, 32.4), 64), ((-34, 3.6, 33.6), (-74, 1, 22), 64), ((-34, 3.6, -4), (20, 4.4, -4), 64), ((56, 11.6, -4), (92, 8, -12), 64), ((98, 11.6, -20), (98, 7.6, -66), 64), ((84, 11, -91), (48, 7.6, -82), 64), ((48, 11.6, -76), (46, 7.6, -34), 64), ((44, 11.8, -30), (4, 7.8, -26), 64), ((-6, 11.8, -32), (-10, 7.8, -70), 64), ((-20, 11, -93), (-66, 8, -95), 64), ((-106, 11.6, -76), (-106, 6, -30), 64), ((-106, 3.6, 8), (-100, .4, 46), 64),
          ((-26, 92, 24), (-6, 0, -18), 96), ((112, 58, 112), (-20, -4, -30), 66), ((-146, 40, -20), (60, 0, 10), 70), ((40, 26, 64), (-10, 8, 24), 60), ((20, 30, 20), (150, 40, -156), 62), ((-40, 40, -60), (190, 0, 120), 66), ((4, 5, 62), (28, 0, 60), 60), ((19, 12.5, -90), (-6, 7.5, -91), 60)]
 MATS = {'chrome': (None, 30, .12, 1, 0), 'enamel': (None, 30, .1, 0, 0), 'felt': ('wool', 6, 1, 0, .22), 'lace': ('linen', 15, 1, 0, .8), 'glaze': (None, 30, .14, 0, 0), 'rug': ('wool', 26, 1, 0, 1), 'fabric': ('fabric', 9, .95, 0, .6), 'yarn': ('wool', 13, 1, 0, .8), 'silk': (None, 30, .55, 0, 0), 'tissue': ('plaster', 34, .8, 0, .2)}
 ART = {'art_tape': '#e6b93a', 'art_machine': '#191714', 'art_tin': '#6f8f86', 'art_sampler': '#efe5cf', 'art_fashion': '#e6d9bd', 'art_dial': '#e8c987', 'art_photo': '#8d7657', 'art_photo2': '#8d7657'}
@@ -82,7 +82,7 @@ def furniture(rng):
             for s in (-20, 20): R('metal', lathe([(2.4, 0), (2.4, .3), (1, .7), (.9, 1.6), (1.8, 2.4), (1.5, 3.2), (0, 3.4)], 9).at(0, 0, 0, rx=PI / 2).at(x + s, y + h / 2, -73.8), GOLD, .4)
 
 
-FELT = [(117, '#6f9189'), (190, '#d3a144'), (268, '#b75f4c'), (344, '#7f9566'), (443, '#d3a144'), (461, '#b75f4c'), (488, '#6f9189'), (518, '#7f9566'), (599, '#7a6a94'), (772, '#d3a144'), (854, '#b75f4c'), (966, '#6f9189')]
+FELT = [(117, '#6f9189'), (210, '#d3a144'), (288, '#b75f4c'), (364, '#7f9566'), (463, '#d3a144'), (481, '#b75f4c'), (508, '#6f9189'), (538, '#7f9566'), (623, '#7a6a94'), (726, '#b75f4c'), (770, '#6f9189'), (838, '#7f9566'), (909, '#d3a144'), (991, '#b75f4c'), (1103, '#6f9189')]
 
 
 def course(L, rd, rng):
@@ -108,16 +108,16 @@ def course(L, rd, rng):
         for sd in (-1, 1):
             a_, b_ = max(0, a - 1), min(rd.n - 1, b + 1); idx = list(range(a_, b_, 3)) + [b_]; A('fabric', tube([rd.P[i] + rd.R[i] * sd * (rd.W[i] + .35) + rd.U[i] * .75 for i in idx], .42, 7), '#f1e7d3', .7)
             for k, i in enumerate(range(a_ + 1, b_, 6)): pin(A, rd.P[i] + rd.R[i] * sd * (rd.W[i] + .45) - rd.U[i] * .3, rd.U[i] + rd.R[i] * sd * .16, 2.3, THREAD[k % 5], .4)
-    quilt(L, rd, A, rng); trays(L, rd, A, rng); bridges(L, rd, A, rng); lace(L, rd, A, rng); pattern(L, rd, A, rng)
+    quilt(L, rd, A, rng); trays(L, rd, A, rng); boxes(L, rd, A, rng); bridges(L, rd, A, rng); lace(L, rd, A, rng); pattern(L, rd, A, rng)
     # Reels and boxes under the raised parts
-    for x, z, h, c, r in ((94, -24, 7.5, 0, 2.9), (94, -38, 7.5, 1, 2.9), (88, -11, 7.4, 3, 2.9), (26, -4, 2.9, 2, 2.3), (53, -4, 5.6, 1, 2.3)): reel(A, lambda g: g.at(x, 0, z), r, h, THREAD[c])
-    A('oak', box(9.6, 7.2, 4.6, .3, 2).at(-106, 0, -38.6), '#c08a5c'); A('oak', box(8, 4.6, 5, .3, 2).at(-106, 0, -26, ry=.06), '#d9b07c'); A('art_tin', sheet(6.4, 3).at(0, 0, 0, ry=.06).at(-105.8, .8, -23.4), '#ffffff', .5)
+    for x, z, h, c, r in ((98, -24, 7.5, 0, 2.9), (98, -38, 7.5, 1, 2.9), (92, -11, 7.4, 3, 2.9), (44, -30, 7.5, 5, 2.9), (-6, -30, 7.5, 7, 2.9), (26, -4, 2.9, 2, 2.3), (53, -4, 5.6, 1, 2.3)): reel(A, lambda g: g.at(x, 0, z), r, h, THREAD[c])
+    [A('oak', box(9.6, 7.2, 4.6, .3, 2).at(x, 0, z), c) for x, z, c in ((-106, -38.6, '#c08a5c'), (48, -39.4, '#a8714a'), (-10, -39.4, '#c08a5c'))]; A('oak', box(8, 4.6, 5, .3, 2).at(-106, 0, -26, ry=.06), '#d9b07c'); A('art_tin', sheet(6.4, 3).at(0, 0, 0, ry=.06).at(-105.8, .8, -23.4), '#ffffff', .5)
     # Needle road on the machine's steel plate, with a slide plate line and the feed slot under the needle
     x0, x1 = -3.6, 21.4; A('chrome', box(x1 - x0, .5, 13.4, .1, 1).at((x0 + x1) / 2, .185, 32), '#d5d3cc'); A('matte', rect(8.94, 9.06, 25.6, 38.4, .69), '#2a2826', .2); A('matte', rect(7.6, 10.4, 35.5, 36.9, .691), '#1a1918', .3)
     for x in (7.9, 8.4, 9.6, 10.1): A('metal', box(.18, .1, 1.2, .03, 1).at(x, .69, 36.2), '#8d8d90', .1)
     for x in (-2.4, 20.2):
         for z in (26.6, 37.4): A('chrome', lathe([(.55, 0), (.5, .05), (0, .05)], 12).at(x, .685, z), '#bdbbb5', .1); A('matte', box(.8, .01, .12, 0).at(x, .737, z, ry=x), '#2a2826', .05)
-    for sd in (-1, 1): A('gloss', strip(rd, 243 * rd.ds + .5, 267 * rd.ds, sd * 6.0 - .13, sd * 6.0 + .13, .03), GOLD, .4)
+    for sd in (-1, 1): A('gloss', strip(rd, 263 * rd.ds + .5, 287 * rd.ds, sd * 6.0 - .13, sd * 6.0 + .13, .03), GOLD, .4)
 
 
 def quilt(L, rd, A, rng):
@@ -145,9 +145,21 @@ def quilt(L, rd, A, rng):
     for z, e in ((z0, 62 - 6.5), (z1, 62 + 6.5)):   # piping round the edge, but not across the road: nobody drives over a cord thicker than the felt
         p = [(x0, e), (x0, z), (x1, z), (x1, e)]; A('fabric', tube([(x, .2, y) for (a, b), (c, d) in zip(p, p[1:]) for x, y in [(a + (c - a) * t, b + (d - b) * t) for t in np.linspace(.004, .996, 14)]], .34, 6), '#b5433b', .7)
     # Bias tape marks both sides of the road, chalk dashes the middle
-    for s0, s1 in ((991 * rd.ds, rd.n * rd.ds - .1), (0, 116 * rd.ds)):
+    for s0, s1 in ((1128 * rd.ds, rd.n * rd.ds - .1), (0, 116 * rd.ds)):
         for sd in (-1, 1): A('fabric', strip(rd, s0, s1, sd * 5.75 - .42, sd * 5.75 + .42, .035, 4), '#fbf3df', .8); stitches(A, rd, s0, s1, sd * 5.75, .045, '#b5433b', 1.0, .7, .07)
         for s in np.arange(s0 + 4, s1 - 4, 11): A('matte', strip(rd, s, s + 3.6, -.2, .2, .04), '#fbf8ef', .4)
+
+
+def boxes(L, rd, A, rng):
+    """Three flat shirt boxes out of the wardrobe; the road runs along the lid of the top one, which lies upside down with its rim for kerbs."""
+    a, b = span(L, 'boxes'); x0, x1, z, y = rd.P[b][0] - .6, rd.P[a][0] + .6, rd.P[a][2], rd.P[a][1]; w, hz, h = x1 - x0, rd.W[a] + 1.3, (y - .5) / 3; q = lambda g, k=0: g.at((x0 + x1) / 2, 0, z, ry=(.05, -.035, 0)[k])
+    for k, (c, d) in enumerate((('#8fa7a0', '#7b938c'), ('#d9b9ae', '#c9a498'), ('#e6d6b0', '#d3bf92'))):
+        A('card', q(box(w + (1.6, .8, -.6)[k], h - .04, hz * 2 - .5, .12, 1).at(0, k * h, 0), k), c)
+        if k < 2: A('card', q(box(w + (2, 1.2, 0)[k], h * .5, hz * 2 - .1, .12, 1).at(0, k * h + h * .5 - .03, 0), k), d, .6)
+    A('card', q(box(w, .5, hz * 2, .1, 1).at(0, y - .5)), '#5f7f8b')
+    for sd in (-1, 1): A('card', q(box(w, 1.5, .36, .1, 1).at(0, y - .5, sd * (hz - .18))), '#5f7f8b'); A('satin', strip(rd, a * rd.ds, b * rd.ds, sd * 5.6 - .16, sd * 5.6 + .16, .015), '#efe2c4', .3)
+    for s in np.arange(a * rd.ds + 3, b * rd.ds - 3, 8): A('matte', strip(rd, s, s + 3, -.18, .18, .02), '#f6ead0', .3)
+    for sd in (-1, 1): A('satin', q(box(1.3, y - 1.2, .1, 0).at(0, .1, sd * (hz + .06))), '#b5433b', .4)
 
 
 def trays(L, rd, A, rng):
@@ -169,18 +181,35 @@ def bridges(L, rd, A, rng):
     for k, i in enumerate(idx): v += [rd.P[i] - rd.R[i] * (rd.W[i] + .1) + (0, .01, 0), rd.P[i] + rd.R[i] * (rd.W[i] + .1) + (0, .01, 0)]
     m = len(idx) - 1; f = [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(m)]; g = Geo(v, f, np.array([p for k in range(m) for p in ((0, k / m), (1, k / m), (1, (k + 1) / m), (0, (k + 1) / m))])); A('art_tape', g, '#ffffff', 1.8)
     A('card', Geo(np.array(v) - (0, .16, 0), [x[::-1] for x in f]), '#c79a2c', .5)
-    for sd in (-1, 1):
-        A('satin', tube([rd.P[i] + rd.R[i] * sd * (rd.W[i] + .55) + (0, .28, 0) for i in idx], .62, 12), '#8fb7b0', .8); A('fabric', sweep(rd, a, b, lambda hw: [(sd * hw - .1, -.18), (sd * hw - .1, .03), (sd * hw + .1, .03), (sd * hw + .1, -.18)][::1 if sd > 0 else -1]), '#8a6a1c', .2)
-        e = rd.P[idx[-1]] + rd.R[idx[-1]] * sd * (rd.W[idx[-1]] + .55); A('glaze', lathe(soft([(0, 0), (1.1, .1), (1.3, .7), (1.1, 1.3), (0, 1.5)], 2), 16).at(0, 0, 0, rx=-PI / 2).at(e[0], e[1] + .28, e[2]), '#c9574b', .3)
+    def needles(a, b, idx, col, edge, knob):
+        """A long knitting needle down each side of a bridge, its knob at the far end."""
+        for sd in (-1, 1):
+            A('satin', tube([rd.P[i] + rd.R[i] * sd * (rd.W[i] + .55) + (0, .28, 0) for i in idx], .62, 12), col, .8); A('fabric', sweep(rd, a, b, lambda hw: [(sd * hw - .1, -.18), (sd * hw - .1, .03), (sd * hw + .1, .03), (sd * hw + .1, -.18)][::1 if sd > 0 else -1]), edge, .2)
+            e = rd.P[idx[-1]] + rd.R[idx[-1]] * sd * (rd.W[idx[-1]] + .55); A('glaze', lathe(soft([(0, 0), (1.1, .1), (1.3, .7), (1.1, 1.3), (0, 1.5)], 2), 16).at(0, 0, 0, rx=-PI / 2).at(e[0], e[1] + .28, e[2]), knob, .3)
+    needles(a, b, idx, '#8fb7b0', '#8a6a1c', '#c9574b')
     for i in (a + 3, a + 27, b - 6): A('fabric', tube([rd.P[i] + rd.R[i] * d + (0, h, 0) for d, h in ((-rd.W[i] - 1.3, .3), (-rd.W[i] - .6, 1.02), (-rd.W[i] + .1, .1), (rd.W[i] - .1, .1), (rd.W[i] + .6, 1.02), (rd.W[i] + 1.3, .3))], .13, 5), '#b23a34', .3)
-    # Two wooden rulers side by side, two more on edge as walls
-    a, b = span(L, 'rulers'); z0, z1 = rd.P[a][2] - 1.4, rd.P[b][2] + 1.2; l, c = z1 - z0, (z0 + z1) / 2; hw = 4.8
-    for sd, t in ((-1, '#e6c48e'), (1, '#dcb478')):
-        A('oak', box(hw + 1.3, .55, l, .08, 1).at(-106 + sd * (hw + 1.36) / 2, 8 - .56, c), t); A('oak', box(.5, 1.9, l - 3, .08, 1).at(-106 + sd * (hw + 1.1), 7.9, c), '#c98f55')
-        for k in range(int(l / 1.27) - 1): z = z0 + 1.2 + k * 1.27; e = 1.5 if k % 2 == 0 else .8; x = -106 + sd * .25; A('matte', rect(min(x, x + sd * e), max(x, x + sd * e), z - .05, z + .05, 8.003), '#33261b', .15)
-        for k in range(int(l / 2.54) - 1): z = z0 + 1.2 + k * 2.54; x = -106 + sd * (hw + .84); A('matte', Geo([(x, 8.7 + (.5 if k % 2 else 0), z - .05), (x, 8.7 + (.5 if k % 2 else 0), z + .05), (x, 9.7, z + .05), (x, 9.7, z - .05)], [(0, 1, 2, 3) if sd < 0 else (3, 2, 1, 0)]), '#33261b', .1)
-    A('matte', rect(-106.06, -105.94, z0, z1, 8.002), '#4a3423', .2)
-    for z in (z0 + 4, z1 - 4): A('rubber', tube([(-106 + d, 7.9 + h, z) for d, h in ((-hw - 1.7, -.5), (-hw - 1.6, 1.9), (-hw - .6, 2.1), (-hw - .5, .3), (-hw - .1, .14), (hw + .1, .14), (hw + .5, .3), (hw + .6, 2.1), (hw + 1.6, 1.9), (hw + 1.7, -.5))], .16, 5), '#b5583f', .3)
+    zipper(L, rd, A, needles)
+    for id, X, e in (('sticks', 48, ('#d9b27a', '#e9cd9c', '#8a5a3a')), ('rulers', -106, ('#e6c48e', '#dcb478', '#c98f55'))): sticks(L, rd, A, id, X, e)
+
+
+def zipper(L, rd, A, needles):
+    """An open-ended zip laid over the gap, its brass teeth down the middle and the slider run up to the far end."""
+    a, b = span(L, 'zip'); idx = list(range(a - 1, b + 2, 3)); s0, s1 = idx[0] * rd.ds, idx[-1] * rd.ds; v = [rd.P[i] + rd.R[i] * sd * (rd.W[i] + .1) + (0, .01, 0) for i in idx for sd in (-1, 1)]; f = [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(len(idx) - 1)]
+    A('fabric', Geo(v, f), '#2f6f86', 1.6); A('fabric', Geo(np.array(v) - (0, .16, 0), [x[::-1] for x in f]), '#24566a', .4); needles(a, b, idx, '#c98f55', '#24566a', '#d9a02f'); x = rd.P[a][0]
+    for sd in (-1, 1): stitches(A, rd, s0 + .5, s1 - .5, sd * 1.7, .015, '#8fb7c4', 1.0, .7, .08); stitches(A, rd, s0 + .5, s1 - .5, sd * 4.3, .015, '#f3ead6', 1.25, .95, .1)
+    for k, s in enumerate(np.arange(s0 + .6, s1 - 3, .9)): p = rd.at(s, 0, .0); A('metal', box(1.5, .14, .5, .05, 1).at(x + (.36 if k % 2 else -.36), p[1], p[2]), GOLD, .15)
+    p = rd.at(s1 - 3, 0, 0); q = lambda g: g.at(x, p[1] + .02, p[2]); A('metal', q(slab([(-1.1, -1.5), (1.1, -1.5), (1.5, .4), (1.1, 1.5), (-1.1, 1.5), (-1.5, .4)], .34, .1).at(0, 0, 0, rx=-PI / 2).at(0, .17)), '#d9b45e', .4); A('metal', q(tube([(-.5, .42, .8), (-.7, .4, 3.2), (0, .38, 3.9), (.7, .4, 3.2), (.5, .42, .8)], .16, 5)), '#d9b45e', .3)
+
+
+def sticks(L, rd, A, id, X, col):
+    """Two wooden rulers side by side, two more on edge as walls."""
+    a, b = span(L, id); z0, z1 = rd.P[a][2] - 1.4, rd.P[b][2] + 1.2; l, c = z1 - z0, (z0 + z1) / 2; hw = 4.8
+    for sd, t in ((-1, col[0]), (1, col[1])):
+        A('oak', box(hw + 1.3, .55, l, .08, 1).at(X + sd * (hw + 1.36) / 2, 8 - .56, c), t); A('oak', box(.5, 1.9, l - 3, .08, 1).at(X + sd * (hw + 1.1), 7.9, c), col[2])
+        for k in range(int(l / 1.27) - 1): z = z0 + 1.2 + k * 1.27; e = 1.5 if k % 2 == 0 else .8; x = X + sd * .25; A('matte', rect(min(x, x + sd * e), max(x, x + sd * e), z - .05, z + .05, 8.003), '#33261b', .15)
+        for k in range(int(l / 2.54) - 1): z = z0 + 1.2 + k * 2.54; x = X + sd * (hw + .84); A('matte', Geo([(x, 8.7 + (.5 if k % 2 else 0), z - .05), (x, 8.7 + (.5 if k % 2 else 0), z + .05), (x, 9.7, z + .05), (x, 9.7, z - .05)], [(0, 1, 2, 3) if sd < 0 else (3, 2, 1, 0)]), '#33261b', .1)
+    A('matte', rect(X - .06, X + .06, z0, z1, 8.002), '#4a3423', .2)
+    for z in (z0 + 4, z1 - 4): A('rubber', tube([(X + d, 7.9 + h, z) for d, h in ((-hw - 1.7, -.5), (-hw - 1.6, 1.9), (-hw - .6, 2.1), (-hw - .5, .3), (-hw - .1, .14), (hw + .1, .14), (hw + .5, .3), (hw + .6, 2.1), (hw + 1.6, 1.9), (hw + 1.7, -.5))], .16, 5), '#b5583f', .3)
 
 
 def lace(L, rd, A, rng):
@@ -249,7 +278,7 @@ def on_table(L, rd, rng):
     q = at(-30, 48, ry=.5); P('chrome', q(lathe([(0, 0), (3.3, 0), (3.5, .3), (3.5, 1.9), (3.3, 2.2), (0, 2.2)], 32).at(0, 0, 0, rx=PI / 2).at(0, 3.5, -1.1)), '#d8c9a0'); P('art_tin', q(slab([(math.cos(t) * 2.7, math.sin(t) * 2.7) for t in np.arange(0, 6.28, .35)], .06, 0).at(0, 3.5, 1.14)), '#ffffff', .4); P('card', q(tube([(3.2, 1, 0), (5, .3, .4), (7.6, .12, 1.4)], [.5, .5, .4], 4)), '#e6b93a', .4)
     q = at(-62, 47); P('card', q(lathe([(0, 0), (1.9, 0), (1, 9), (0, 9)], 20)), '#d9c9a6'); g = lathe([(1.8, .5), (3.2, .8)] + [(3.3 - .22 * k + (.12 if k % 2 else 0), 1 + k * .55) for k in range(12)] + [(1.1, 7.8)], 28); P('silk', q(g), '#7a6a94')
     # Mug of pencils, wool with needles, tea, rolled cloth, small wool
-    q = at(118, 66); P('glaze', q(lathe([(0, 0), (4.2, 0), (4.7, .5), (4.8, 10.4), (4.6, 10.7), (4.4, 10.4), (4.2, 1), (0, .8)], 32)), '#e9e2d2'); P('glaze', q(lathe([(4.84, 8.6), (4.86, 9.4)], 32)), '#4f7f8f', .4); P('glaze', q(tube(soft([(4.6, 9, 0), (7, 8.6, 0), (7.6, 5.6, 0), (6.4, 2.8, 0), (4.6, 2.4, 0)], 2), .6, 8)), '#e9e2d2', .5)
+    q = at(119, 71); P('glaze', q(lathe([(0, 0), (4.2, 0), (4.7, .5), (4.8, 10.4), (4.6, 10.7), (4.4, 10.4), (4.2, 1), (0, .8)], 32)), '#e9e2d2'); P('glaze', q(lathe([(4.84, 8.6), (4.86, 9.4)], 32)), '#4f7f8f', .4); P('glaze', q(tube(soft([(4.6, 9, 0), (7, 8.6, 0), (7.6, 5.6, 0), (6.4, 2.8, 0), (4.6, 2.4, 0)], 2), .6, 8)), '#e9e2d2', .5)
     for k, c in enumerate(('#c9574b', '#d9a02f', '#4f7f8f', '#5d7f4e', '#3c4672')): t = k * 1.26; q2 = lambda g: q(g.at(0, 0, 0, rz=-.18).at(0, 1, 0, ry=t)); P('satin', q2(cyl(.42, .42, 14 + k % 3, 6, .02)), c, .4); P('oak', q2(lathe([(.42, 0), (.1, 1.3), (0, 1.4)], 6).at(0, 14 + k % 3)), '#e8cda0', .1)
     def wool(x, z, r, c, needles):
         q = at(x, z); P('yarn', q(ball(r * .97, 26, 16).at(0, .2)), c, .8)
@@ -292,7 +321,7 @@ def on_dresser(L, rd, rng):
     for i in range(30): a, r, h = i * 2.4, rng.uniform(.5, 6), rng.uniform(15, 25); e = (math.cos(a) * r, h, math.sin(a) * r); P('satin', q(tube([(e[0] * .4, 7.8, e[2] * .4), e], .1, 3)), '#6f8a5a', .1); g = lathe([(.2, 0), (.62, .8), (.55, 2.6), (0, 3.6)], 5); P('matte', q(g.at(*e)), ['#8d7bb5', '#7a68a8', '#a493c6'][i % 3], .15)
     q = at(106, -104, ry=-.2); P('tin', q(box(9, 9.6, 7, .7, 2)), '#a5453a'); P('art_tin', q(sheet(7.4, 6.6).at(0, 1.4, 3.56)), '#ffffff', 1); P('tin', q(lathe([(2.6, 9.6), (2.6, 11.2), (2.3, 11.6), (0, 11.7)], 24)), '#c9a05a', .4)
     # Front edge: honey pot with a dipper, cup of tea, a reel, scent bottle
-    q = at(-4, -77); P('glaze', q(lathe(soft([(0, 0), (2.4, 0), (3.2, 1.4), (3.4, 3), (3, 5), (2.5, 5.8)], 2) + [(2.2, 5.7), (2.4, 4.6), (0, 4.4)], 30)), '#d9a02f'); [P('glaze', q(lathe([(3.25 + .12, y), (3.42 + .06, y + .15), (3.25 + .12, y + .3)], 30)), '#b07a1c', .1) for y in (1.8, 3.2)]; P('oak', q(tube([(0, 4.6, 0), (2.6, 9.4, -1.6)], .28, 7)), '#d9b07c', .2); P('oak', q(ball(.8, 12, 8).at(2.6, 8.8, -1.6)), '#d9b07c', .1); P('glaze', q(lathe([(2.3, 4.5), (0, 4.62)], 24)), '#b8690c', .2)
+    q = at(-61, -83.6); P('glaze', q(lathe(soft([(0, 0), (2.4, 0), (3.2, 1.4), (3.4, 3), (3, 5), (2.5, 5.8)], 2) + [(2.2, 5.7), (2.4, 4.6), (0, 4.4)], 30)), '#d9a02f'); [P('glaze', q(lathe([(3.25 + .12, y), (3.42 + .06, y + .15), (3.25 + .12, y + .3)], 30)), '#b07a1c', .1) for y in (1.8, 3.2)]; P('oak', q(tube([(0, 4.6, 0), (2.6, 9.4, -1.6)], .28, 7)), '#d9b07c', .2); P('oak', q(ball(.8, 12, 8).at(2.6, 8.8, -1.6)), '#d9b07c', .1); P('glaze', q(lathe([(2.3, 4.5), (0, 4.62)], 24)), '#b8690c', .2)
     q = at(-40, -78, ry=2.2); P('glaze', q(lathe([(0, .1), (2, .1), (3.6, .7), (3.6, .9), (2, .5), (0, .4)], 30)), '#cfdcd6'); P('glaze', q(lathe(soft([(0, .5), (1.4, .5), (2.4, 2.2), (3, 4.6), (3.1, 6.6)], 2) + [(2.85, 6.6), (2.6, 4.4)], 30)), '#cfdcd6'); P('glaze', q(lathe([(2.75, 5.6), (0, 5.62)], 24)), '#7a3d18', .3); P('glaze', q(tube(soft([(2.9, 5.6, 0), (4.4, 5.6, 0), (4.4, 3.6, 0), (2.7, 2.8, 0)], 2), .3, 7)), '#cfdcd6', .2)
     reel(P, at(28, -79), 2.8, 7, THREAD[0]); reel(P, at(-74, -78.6), 2.8, 7, THREAD[5])
 

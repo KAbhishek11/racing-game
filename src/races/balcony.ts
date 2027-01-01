@@ -8,13 +8,14 @@ import { bay } from './balcony_sky';
 export const PLACE = { x: 186, z: 134, up: 36, edge: -35, rail: 32 };
 const { x: X, z: Z, up: UP, edge: EDGE, rail: RAIL } = PLACE;
 
-/** Along the house under the awning, dive between the towels, up over the barbecue, along the sea rail, up the wall, round the palm, over the tub and home. */
+/** Along the house under the awning, dive between the towels, up over the barbecue, along the sea rail, up the wall, round the palm, over the tub, round the parasol pole under its cloth and home. */
 export const BALCONY: PathDef = {
   halfWidth: 5,
   points: [
-    [-139, 89, 21], [-140, 87, -12], [-139, 85, -46], [-129, 84, -74], [-104, 82, -92], [-70, 80, -95], [-32, 76, -94], [5, 66, -93], [42, 55, -90], [72, 47, -79], [102, 42, -66], [131, 43, -55],
-    [151, 51, -30], [157, 62, 5], [153, 65, 42], [139, 59, 74], [111, 49, 97], [77, 40, 107], [42, 34, 107], [12, 33, 95], [-6, 38, 70], [-9, 47, 37], [-6, 56, 5],
-    [12, 60, -24], [42, 57, -37], [72, 52, -27], [88, 48, -1], [81, 48, 29], [58, 53, 49], [28, 63, 56], [-5, 74, 56], [-37, 83, 55], [-72, 88, 55], [-109, 90, 51], [-131, 90, 41],
+    [-139, 89, 21], [-140, 87, -12], [-139, 85, -46], [-131, 84, -78], [-106, 82, -100], [-70, 80, -99], [-32, 76, -95], [5, 66, -93], [42, 55, -90], [72, 47, -79], [102, 42, -66], [131, 43, -55],
+    [154, 51, -30], [164, 62, 5], [162, 65, 44], [147, 59, 80], [113, 49, 105], [77, 40, 114], [40, 34, 112], [8, 33, 99], [-10, 40, 72], [-16, 51, 37], [-13, 55.5, 2], [8, 57.5, -30],
+    [42, 56, -43], [76, 52, -31], [95, 48, -2], [88, 48, 32], [60, 53, 52], [28, 63, 56], [-5, 74, 56], [-37, 83, 63], [-61, 90, 91], [-88, 94, 117], [-118, 94, 111], [-139, 92, 84],
+    [-142, 91, 52],
   ],
 };
 /** Things that stay put, shared by the physics and tools/blender/room_balcony.py. */
@@ -48,8 +49,8 @@ export function layout(): Layout {
 
   const gates = [
     ...hoops(path, [
-      [-139, 86, 12, 8.5], [-46, 78, -91, 8.5], [62, 57, -84, 8.5], [147, 48, -37, 8], [137, 59, 77, 8],
-      [32, 38, 103, 8], [-2, 56, -13, 8, { by: [0, 3, 0], time: 8 }], [90, 49, 5, 8], [-19, 76, 56, 8.5],
+      [-139, 87.5, 12, 8.5], [-49, 78.5, -94, 8.5], [56, 54, -86, 8.5], [148, 49, -37, 8], [149, 60, 74, 8],
+      [47, 37, 111, 8], [-10, 54, 11, 8, { by: [0, 3, 0], time: 8 }], [57, 54, -40, 9], [83, 49.2, 37, 8], [-6, 74, 56, 8.5], [-95, 93, 116, 8.5],
     ]),
     gate(path, 5, 66, -93, 5, { gold: [11, -9] }), gate(path, 153, 65, 42, 5, { gold: [-9, 14] }), gate(path, 42, 57, -37, 5, { gold: [-2, 4] }),
   ].sort((a, b) => a.s - b.s);
@@ -64,7 +65,7 @@ export function layout(): Layout {
         { min: [GRILL.x - 20, 20, GRILL.z - 24], max: [GRILL.x + 20, 120, GRILL.z + 34], push: [0, 12, 0] }, // hot air off the barbecue
         { min: [EDGE - 6, 4, 36], max: [28, 96, 96], push: [0, 13, 0] }, // sea wind turned up by the wall
         { min: [TUB.x - 8, 30, TUB.z - 34], max: [TUB.x + 46, 96, TUB.z + 24], push: [0, 14, 0] }, // steam off the tub
-        { min: [-90, 70, 28], max: [EDGE - 4, 100, 76], push: [0, 6, 0] }, // sun-warmed tiles
+        { min: [-90, 70, 28], max: [EDGE - 4, 100, 100], push: [0, 6, 0] }, // sun-warmed tiles
         { min: [35, 8, 77], max: [162, 90, 131], push: [-3, 0, 0], time: 7 }, // gusts along the sea rail
         { min: [-184, 40, -70], max: [-98, 112, 23], push: [-2, 0, 0], time: 5 }, // and under the awning, towards the house
       ] } };

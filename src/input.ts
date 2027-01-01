@@ -7,7 +7,7 @@ const keys = new Set<string>(); const thumb = { steer: 0, pitch: 0, gas: false, 
 const onPhone = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch');
 /** Are the on-screen controls in use? Always on a phone or tablet; on a laptop with a touch screen it follows whatever was used last, but never changes in the middle of a race. */
 export let touch = onPhone;
-export type InputAction = 'pause' | 'reset' | 'mute' | 'confirm' | 'left' | 'right' | 'up' | 'down';
+export type InputAction = 'pause' | 'reset' | 'mute' | 'confirm' | 'left' | 'right' | 'up' | 'down' | /** The power-up in the slot. */ 'use';
 let act: (a: InputAction) => void = () => {}; const lately = new Map<InputAction, number>();
 const onAction = (a: InputAction) => { lately.set(a, performance.now()); act(a); };
 /** Was this pressed in the last moment? For prompts that wait for it. */
@@ -31,7 +31,7 @@ let restStick = () => {};
 /** Lets go of everything, for when the key or finger may be lifted without us hearing of it. */
 function release() { keys.clear(); pedals.clear(); thumb.gas = thumb.drift = thumb.boost = thumb.brake = false; document.querySelectorAll('.tb.on').forEach(b => b.classList.remove('on')); restStick(); }
 
-const ACTS: Partial<Record<string, InputAction>> = { Escape: 'pause', KeyP: 'pause', KeyR: 'reset', KeyM: 'mute', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' };
+const ACTS: Partial<Record<string, InputAction>> = { Escape: 'pause', KeyP: 'pause', KeyR: 'reset', KeyM: 'mute', KeyE: 'use', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' };
 export function initInput() {
   document.body.dataset.device = using;
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') use('touch'); else if (!onPhone) use('keys'); }, true);
@@ -40,7 +40,7 @@ export function initInput() {
     use('keys'); const on = e.target instanceof Element && e.target.closest('button, a, select, summary'), press = e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter';
     // Menus: Space and Enter press the button in focus, but only when freshly pressed, so a drift held over the finish line does not choose anything. Racing: they never do.
     if (/^Arrow/.test(e.code) || press && (!on || e.repeat || !menus)) e.preventDefault();
-    if (!e.repeat) { const a = ACTS[e.code]; if (a) onAction(a); else if (press && e.code !== 'Space' && !on) onAction('confirm'); }
+    if (!e.repeat) { const a = ACTS[e.code]; if (a) onAction(a); else if (press && e.code !== 'Space') { if (!menus) onAction('use'); /* the right hand of whoever steers with the arrows */ else if (!on) onAction('confirm'); } }
     keys.add(e.code);
   });
   addEventListener('keyup', e => {
@@ -70,6 +70,10 @@ export function initInput() {
     b.addEventListener('pointermove', e => { if (driving()) { pedals.move(e.pointerId, e.clientX, e.clientY, places()); show(); } });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'] as const) b.addEventListener(ev, e => { e.preventDefault(); if (!driving()) set(false); else if (ev !== 'pointerleave') { pedals.up(e.pointerId, e.timeStamp); show(); } });
   }
+  // The power-up goes off at once, and a thumb that hops over from the gas takes it along like boost and drift.
+  const power = document.getElementById('t-power')!; power.addEventListener('pointerdown', e => { e.preventDefault(); power.classList.add('on'); if (driving()) { power.setPointerCapture(e.pointerId); pedals.down(e.pointerId, undefined, e.timeStamp); show(); } onAction('use'); });
+  power.addEventListener('pointermove', e => { if (driving()) { pedals.move(e.pointerId, e.clientX, e.clientY, places()); show(); } });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'] as const) power.addEventListener(ev, e => { if (driving() && ev === 'pointerleave') return; power.classList.remove('on'); if (driving()) { pedals.up(e.pointerId, e.timeStamp); show(); } });
 }
 
 /** The gamepad in use: the one last touched, as some computers list others that are not really there. */
@@ -90,9 +94,9 @@ export function readControls(plane: boolean): Controls {
   c.drift = k('Space') || thumb.drift; c.boost = k('ShiftLeft', 'ShiftRight') || thumb.boost; c.brake = (plane ? k('KeyX') : k('ArrowDown', 'KeyS')) || thumb.brake; c.gas = !plane && (k('ArrowUp', 'KeyW') || thumb.gas);
   if (thumb.steer || thumb.pitch) { c.steer = thumb.steer; c.pitch = thumb.pitch; }
   const g = gamepad();
-  if (g) { // stick or cross to steer; bottom or left button boosts; right shoulder drifts; left shoulder or right button brakes. On wheels the triggers are the pedals.
+  if (g) { // stick or cross to steer; bottom button boosts, the left one is for the power-up (pollPad); right shoulder drifts; left shoulder or right button brakes. On wheels the triggers are the pedals.
     const b = (...i: number[]) => i.some(n => pushed(g.buttons[n])), x = ease(g.axes[0]) || +b(15) - +b(14), y = ease(g.axes[1]) || +b(13) - +b(12);
-    if (x || y) { c.steer = x; c.pitch = -y; } c.boost ||= b(0, 2); c.drift ||= plane ? b(5, 7) : b(5); c.brake ||= b(1, 4, 6); c.gas ||= !plane && b(7);
+    if (x || y) { c.steer = x; c.pitch = -y; } c.boost ||= b(0); c.drift ||= plane ? b(5, 7) : b(5); c.brake ||= b(1, 4, 6); c.gas ||= !plane && b(7);
   }
   return c;
 }
@@ -106,7 +110,7 @@ export function pollPad(menu: boolean, now = performance.now()) {
   // Whatever was still held from driving when a sheet opens has to be let go before it counts there.
   const once = (k: string, on: boolean, a: InputAction, again = Infinity) => { const at = held.get(k); if (!on) held.delete(k); else if (at === undefined) { held.set(k, opened ? Infinity : now + 380); if (!opened) onAction(a); } else if (now > at && again < Infinity) { held.set(k, now + again); onAction(a); } };
   once('start', b(9), 'pause');
-  if (!menu) { once('reset', b(3), 'reset'); held.set('ok', Infinity); held.set('back', Infinity); if (!b(0)) held.delete('ok'); if (!b(1)) held.delete('back'); return; }
+  if (!menu) { once('reset', b(3), 'reset'); once('use', b(2), 'use'); held.set('ok', Infinity); held.set('back', Infinity); if (!b(0)) held.delete('ok'); if (!b(1)) held.delete('back'); return; }
   once('ok', b(0), 'confirm'); once('back', b(1), 'pause');
   once('l', b(14) || x < -.6, 'left', 160); once('r', b(15) || x > .6, 'right', 160); once('u', b(12) || y < -.6, 'up', 160); once('d', b(13) || y > .6, 'down', 160);
 }

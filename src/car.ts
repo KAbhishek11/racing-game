@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { type Path, SurfaceKind, V, clamp, damp, lerp, newFrame } from './path';
 import { GRAVITY } from './physics';
-import { Controls, Mover, Racer, World, moverPose } from './racers';
+import { Controls, Mover, Racer, type Woe, World, moverPose } from './racers';
 import { type Kind, PATCHES, SURFACES, Spec } from './specs';
 import { drive } from './bot';
 import { OffRoad } from './offroad';
+import { Thrown } from './thrown';
 
 const f = newFrame(), f0 = newFrame();
 
@@ -309,11 +310,14 @@ export abstract class Car extends Racer {
   protected abstract shoved(v: number): void;
 }
 
+/** Glue on a rival: for how long, in seconds, and what share of its speed it leaves. How long after a power-up it gets no help to catch up again. When a knock is over: up to this share of its top speed, or after so long back on the road. */
+const GLUED = 2.5, GLUEY = .5, SORE = 12, WELL = [.6, 1.5];
 /** Cars close by, reused every frame. */
 const NEAR = 8, nAt = new Float32Array(NEAR), nDs = new Float32Array(NEAR), nW = new Float32Array(NEAR), nBerth = new Float32Array(NEAR);
 
 /** Computer driver: follows the path, holds a lane, gives way in traffic, goes single file where it is narrow, and steers round most of what it sees. */
 export class AiCar extends Car {
+  /** Beside the road, thrown there by a power-up, with something under its wheels. */ offRoad = false; /** Above 0 while it tumbles through the air or lies where it fell: the seconds since. Nothing may stand it on its wheels then. */ lost = 0; private thrown?: Thrown; private sore = 0; private well = 0;
   private limit: Float32Array; private want = 0; private jam = 0; private sharp: number; private wobble = 0; /** Which way the nose points, and how far it is turned into a bend. */ private aim = 0; private tuck = 0; /** 0 to 1: the more, the fewer mistakes, and the less it eases off when it leads. Set by makeField. */ keen = 0;
   constructor(spec: Spec, world: World, public skill: number, private lane: number) {
     super(spec, world, false);
@@ -328,19 +332,25 @@ export class AiCar extends Car {
     }
   }
   protected shoved(v: number) { if (this.flying) this.swerve(v); else if (Math.abs(v) > Math.abs(this.slide) || v * this.slide < 0) this.slide = v; }
+  /** `side`: away from whoever did it. One hit square from behind may go either way. */
+  struck(kind: Woe['kind'], by: Racer) {
+    if (this.woe || this.finish || this.isPlayer) return false; const d = this.lateral - by.lateral, square = Math.abs(d) < 1.3, side = Math.abs(d) > .25 ? Math.sign(d) : Math.sign(this.lateral) || 1; this.sore = SORE;
+    if (kind === 'glue') this.woe = { kind, t: 0, side }; else (this.thrown ??= new Thrown(this)).start(side, square); return true;
+  }
   protected fell() { this.progress += this.before(); this.flying = false; this.alt = this.vy = 0; this.v = 20; this.ghost = 1.5; }
   update(dt: number, time: number, _c: Controls, leader: number) {
     const p = this.world.path, i = p.index(this.progress);
-    this.padTime = Math.max(0, this.padTime - dt); this.ghost = Math.max(0, this.ghost - dt); this.hitWait = Math.max(0, this.hitWait - dt);
+    this.padTime = Math.max(0, this.padTime - dt); this.ghost = Math.max(0, this.ghost - dt); this.hitWait = Math.max(0, this.hitWait - dt); this.sore = Math.max(0, this.sore - dt); const { woe } = this;
+    if (woe) { woe.t += dt; if (woe.kind === 'glue') { if (woe.t > GLUED) this.woe = undefined; } else if (this.thrown!.on) { if (this.thrown!.update(dt, time)) { this.steerView = 0; if (this.thrown!.on) this.well = 0; this.countLaps(time); return; } } else if (this.v > this.tune.top * WELL[0] || (this.well += dt) > WELL[1]) this.woe = undefined; }
     const ahead = p.k[p.index(this.progress + this.v * .45)], left = p.length * this.world.laps - this.progress;
     // Gentle rubber band keeps the pack in sight without ever teleporting. It lets go over the last lap, so the finish is earned.
-    const band = 1 + clamp((leader - this.progress) / 320, -.1 * (1 - this.keen * .5), .05) * clamp(left / p.length, .35, 1);
-    let target = this.limit[i] * this.skill * band;
+    const band = 1 + clamp((leader - this.progress) / 320, -.1 * (1 - this.keen * .5), this.sore ? 0 : .05) * clamp(left / p.length, .35, 1);
+    let target = this.limit[i] * (this.skill + this.spurred(leader)) * band;
     this.boosting = this.padTime > 0;
     if (this.boosting) target = Math.max(target, this.tune.top * 1.16);
     const j = this.spill(), c = j < 0 ? undefined : PATCHES[p.patches[j].kind], over = c ? c.safe ? clamp((this.v - c.safe) / (this.tune.top - c.safe), 0, 1) : 1 : 0, loss = c ? Math.max(0, c.slip) * over : 0;
     this.slick += (loss - this.slick) * damp(loss > this.slick ? 10 : 3, dt); if (c) target *= 1 - c.drag * over; target *= 1 - this.slick * .14;
-    if (this.finish) target *= .75;
+    if (this.finish) target *= .75; const stuck = this.woe?.kind === 'glue'; if (stuck) target = Math.min(target, this.tune.top) * GLUEY;
     target = this.traffic(target, ahead, time);
     if (p.loop[i]) target = Math.max(target, this.lim.hold[i] * 1.05); // no giving way upside down: slower than this it would drop off
     const before = this.lateral;
@@ -360,7 +370,7 @@ export class AiCar extends Car {
     this.pos.copy(f.pos).addScaledVector(f.right, this.lateral); this.pos.y = this.flying ? this.y : this.pos.y + this.sag;
     this.wobble += dt * 11; const yaw = Math.atan2(clamp((this.lateral - before) / Math.max(dt, 1e-4), -14, 14), Math.max(16, this.v)); this.aim += (yaw - this.aim) * damp(this.flying ? 30 : 11, dt); // a shove moves the whole car, and the nose only comes round after it
     if (!this.flying) this.tuck += (clamp(f.k * 3.2, -.22, .22) - this.tuck) * damp(30, dt);
-    this.stance(dt, this.aim + this.tuck + Math.sin(this.wobble) * this.slick * .35, this.roll(dt, p.k[i]));
+    this.stance(dt, this.aim + this.tuck + Math.sin(this.wobble) * (this.slick * .35 + (stuck && !this.flying ? .09 : 0)), this.roll(dt, p.k[i]));
     this.steerView = clamp(f.k * 14, -1, 1);
     this.knocked(dt, time); this.countLaps(time);
   }
@@ -441,7 +451,7 @@ export class PlayerCar extends Car {
   /** Counts up with every small reward, with the reason, for the screen to show. */ awards = 0; award: 'near' | 'clean' | 'draft' = 'near';
   /** Last spot on solid road. */ safe = 0;
   private slip = 0; private driftCharge = 0; private driftDir = 0; private counter = 0; protected steer = 0; private lat = 0;
-  private push = 0; private turbo = 0; private kick = 0; private kickWait = 0; private burning = false; private burnFor = 0; private asked = false; private wasPad = false;
+  private push = 0; private turbo = 0; private kick = 0; private kickWait = 0; private burning = false; private burnFor = 0; private asked = false; private wasPad = false; private rushed = false;
   private scrape = 0; private rub = 0; protected pedal = 0; private clock = 0; /** Seconds spent facing the wrong way. */ private astray = 0;
   private told = -1; private toldWait = 0; private passes = new Float32Array(NEAR); private missWait = 0; private drafted = 0;
   /** How fast the nose comes round in the room, to the right, in radians a second. */ protected yaw = 0; /** Somebody is on the gas, or a boost pushes. */ private driven = false; /** Beside the road, or back on it a moment ago: so many seconds of a stronger pull are left, for as long as it is slow and the gas is down. */ private again = 0;
@@ -523,8 +533,9 @@ export class PlayerCar extends Car {
     }
     this.asked = c.boost; this.burnFor = Math.max(0, this.burnFor - dt);
     const pad = this.padTime > 0; if (pad && !this.wasPad) this.jolt(3.6); this.wasPad = pad;
-    this.boosting = this.burning || pad || this.turbo > 0;
-    const n = +this.burning + +pad + +(this.turbo > 0), want = n ? (this.burning || pad ? 1 : .75) + (n > 1 ? .2 : 0) : 0, bite = 1 - .7 * clamp((this.skid - .3) * 2, 0, 1); // two at once add a fifth, not double; sliding wheels pass little of it on
+    const rush = this.rush > 0; if (rush && !this.rushed) this.jolt(3.6); this.rushed = rush; // a turbo works like the tank, but takes nothing from it
+    this.boosting = this.burning || pad || rush || this.turbo > 0;
+    const n = +this.burning + +pad + +rush + +(this.turbo > 0), want = n ? (this.burning || pad || rush ? 1 : .75) + (n > 1 ? .2 : 0) : 0, bite = 1 - .7 * clamp((this.skid - .3) * 2, 0, 1); // two at once add a fifth, not double; sliding wheels pass little of it on
     this.push += (want * bite - this.push) * damp(want * bite > this.push ? 11 : this.boosting ? 4 : 1.7, dt); if (this.push < .002) this.push = 0;
     if (this.burning) this.boost = Math.max(0, this.boost - t.boostDrain * dt); else this.boost = Math.min(1, this.boost + .015 * dt);
   }
@@ -698,11 +709,19 @@ export function clash(a: Racer, b: Racer) {
 }
 /** 1, or -1 for a player who faces the wrong way, and the speed along the road that comes of it. */
 const facing = (r: Racer) => r.isPlayer && (r as PlayerCar).onward < 0 ? -1 : 1, speed = (r: Racer) => r.v * facing(r);
+/** How much further a ram reaches than the cars themselves, along the road and to the side: a close pass is as good as a touch. */
+const RAM = [1.2, 1.2];
+/** Is `r` close enough to knock `o` off the road? Then it does, and drives on as if nothing had been there. */
+function rams(r: Racer, o: Racer) {
+  if (!r.isPlayer || r.finish || o.ghost || o.woe || Math.abs(((r as Car).alt ?? 0) - ((o as Car).alt ?? 0)) > takes(r.spec.kind).tall + 1) return false; const [an, at, aw] = sizeOf(r), [bn, bt, bw] = sizeOf(o), p = r.world.path, ds = p.delta(p.wrap(r.progress), p.wrap(o.progress));
+  if (ds > an + bt + RAM[0] || ds < -at - bn - RAM[0] || Math.abs(o.lateral - r.lateral) > aw + bw + RAM[1] || !o.struck('knock', r)) return false; r.ram = 0; r.onEvent('ram'); return true;
+}
 /** Keeps cars apart. The rival does nearly all of the moving, so that they never stand in each other and the player hardly feels it. onBump gets real knocks only, with a strength of 0 to 1. */
 export function bumpCars(racers: Racer[], onBump: (strength: number) => void) {
   for (const r of racers) r.pack = racers;
   for (let i = 0; i < racers.length; i++) for (let j = i + 1; j < racers.length; j++) {
     const a = racers[i], b = racers[j], p = a.world.path;
+    if (a.ram && rams(a, b) || b.ram && rams(b, a)) continue;
     if (a.ghost || b.ghost || Math.abs(((a as Car).alt ?? 0) - ((b as Car).alt ?? 0)) > takes(a.spec.kind).tall) continue; // one can fly over another
     const ds = p.delta(p.wrap(b.progress), p.wrap(a.progress)), dl = a.lateral - b.lateral;
     if (Math.abs(ds) > 4.5 || Math.abs(dl) > 4) continue;
@@ -721,7 +740,7 @@ export function bumpCars(racers: Racer[], onBump: (strength: number) => void) {
     };
     const first = a.isPlayer ? b : a, second = first === a ? b : a, way = first === a ? dir : -dir;
     if (!nose) first.slide = way * clamp(second.slide * way, first.slide * way, 22); // carried along by the shove, or it would steer straight back into it
-    part(first, way, second.isPlayer ? 1 : .5); if (second.isPlayer) move(second, -way, Math.max(0, left)); else part(second, -way, .5); // whatever the first has no room for, the second does
+    part(first, way, second.isPlayer ? 1 : .5); if (second.isPlayer) move(second, -way, Math.max(0, left, first.lateral * way >= edge - 1e-6 ? Math.min(apart, deep - (apart - left)) : 0)); else part(second, -way, .5); // whatever the first has no room for, the second does; a rival held at the edge steers back in every step, so the player gives way to all of it
   // Nose into tail: both end up at the same speed and nothing is gained; the player's car is the heavier one, as it feels better that way. Side by side the one behind lifts off.
     let v0 = speed(back), v1 = speed(front); if (v0 > v1) { if (back.isPlayer && Math.abs(ds) > 1) { const d = v0 - v1; v1 += d * .87; v0 -= d * .13; } else if (!back.isPlayer) { if (nose && fresh) v1 += (v0 - v1) * .13; v0 = Math.max(v1, nose || front.isPlayer && v0 < 1 ? 0 : v0 - 60 * a.step); } else if (v1 > 0) v1 -= 20 * a.step; back.v = v0 * facing(back); front.v = v1 * facing(front); }
     if (knock > 0 && fresh && (a.isPlayer || b.isPlayer)) { a.knocks.set(b, a.now); onBump(knock); }

@@ -221,9 +221,9 @@ def jar(x, z, body, lid, rng, ry):
 
 def beaker(rng):
     """Enamel beaker on its side; the milk has run from it on to the road."""
-    B = lambda g: g.at(0, 0, 0, rz=PI / 2 + .045).at(71.8, 2.98, 14.2, ry=.16); P('gloss', B(lathe([(0, 0), (2.5, 0), (2.7, .3), (3.0, 8.6), (3.12, 8.8), (3.0, 9.0), (2.86, 8.7)], 30)), '#d8574a'); P('gloss', B(lathe([(2.86, 8.7), (2.58, .5), (0, .4)], 24)), '#f3efe6', .6)
+    B = lambda g: g.at(0, 0, 0, rz=PI / 2 + .045).at(65.6, 2.98, -14.4, ry=1.1); P('gloss', B(lathe([(0, 0), (2.5, 0), (2.7, .3), (3.0, 8.6), (3.12, 8.8), (3.0, 9.0), (2.86, 8.7)], 30)), '#d8574a'); P('gloss', B(lathe([(2.86, 8.7), (2.58, .5), (0, .4)], 24)), '#f3efe6', .6)
     # From the lip to the puddle: one flat pool with a rounded edge
-    way = [(63.8, 13.2, 2.1), (61.4, 12.3, 2.5), (60.2, 10.2, 1.5), (60.7, 7.9, 1.35), (61.6, 6.0, 2.0)]; q = np.array(way); t = np.linspace(0, 4, 21); c = np.c_[np.interp(t, range(5), q[:, 0]), np.interp(t, range(5), q[:, 1])]; r = np.interp(t, range(5), q[:, 2])
+    way = [(61.9, -7.0, 2.1), (60.9, -5.9, 2.4), (60.6, -4.9, 1.7), (61.0, -3.6, 1.5), (61.9, -2.2, 2.0)]; q = np.array(way); t = np.linspace(0, 4, 21); c = np.c_[np.interp(t, range(5), q[:, 0]), np.interp(t, range(5), q[:, 1])]; r = np.interp(t, range(5), q[:, 2])
     for _ in range(3): c[1:-1] = (c[:-2] + 2 * c[1:-1] + c[2:]) / 4; r[1:-1] = (r[:-2] + 2 * r[1:-1] + r[2:]) / 4
     d = np.gradient(c, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); s = np.c_[-d[:, 1], d[:, 0]]; r = r + .16 * np.sin(np.arange(21) * 1.7); r[0] *= .3; rows = []
     for i in range(21): rows.append([(c[i, 0] + s[i, 0] * r[i] * k, h, c[i, 1] + s[i, 1] * r[i] * k) for k, h in ((-1, .004), (-.93, .05), (-.8, .07), (0, .07), (.8, .07), (.93, .05), (1, .004))])

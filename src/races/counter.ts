@@ -11,6 +11,8 @@ import '../beside/counter';
 export const LID = { x0: -113, x1: -28, z0: -18, z1: 154, y: 3.4 }, FLAP = { z0: -114, z1: -86, gap: 9 };
 /** The turning rack of sauces and toppings in the big corner: middle, radius, and how far the long spoon reaches that sticks out of it. The road goes round at 32. */
 export const RACK = { x: 66, z: 148, r: 14, spoon: 28.6 };
+/** A folding table set up in the aisle, as high as the bench and close against it. */
+export const TABLE = { x0: -25.4, x1: TOPS.counter.x0, z0: 81, z1: TOPS.bench.z0 };
 const T = .1, G = LID.y + .1, RAD = Math.PI / 180;
 type P = [number, number, number];
 /** Points on a bend round x, z, from one angle to another (0 is +x, 90 is +z), climbing evenly from y0 to y1. */
@@ -19,19 +21,21 @@ const bend = (x: number, z: number, r: number, from: number, to: number, y0: num
 const shift = (x0: number, z0: number, x1: number, z1: number, y0: number, y1 = y0, hold = 0): P[] => { const n = 8, r = ((z1 - z0) ** 2 + (x1 - x0) ** 2) / (4 * (x1 - x0)); return Array.from({ length: n - 1 }, (_, k) => { const t = (k + 1) / n, u = t < .5 ? t : 1 - t, off = r - Math.sign(r) * Math.sqrt(r * r - (u * (z1 - z0)) ** 2); return [t < .5 ? x0 + off : x1 - off, y0 + (y1 - y0) * Math.max(0, t - hold) / (1 - hold), z0 + (z1 - z0) * t]; }); };
 
 /**
- * Down the serving counter in the sun: round the tubs, past the till, under the leaning cones and through the sauce; round the turning rack to the bench,
+ * Down the serving counter in the sun: round the tubs, past the till, under the leaning cones and through the sauce; round the turning rack to the bench, out on to the folding table and back round the scales,
  * over the freezer's glass lid, up a spiral and over itself on a wafer; past the soft-serve machine, and across the aisle with a leap from flap to flap.
  */
 export const COUNTER: PathDef = {
   halfWidth: 6, bank: .05, banks: [{ from: [-70, 26], to: [-88, 90], bank: .028 }, { from: [-92, 88], to: [-95, 60], bank: .028 }, { from: [-95, -4], to: [-64, -56], bank: .006 }, { from: [-64, -80], to: [-46, -100], bank: .02 }], // leaning less where it also climbs or falls: the lean lifts the road
  
   grounds: [
-    { ...TOPS.counter, y: 0, kind: 'metal' }, { ...TOPS.bench, y: 0, kind: 'metal' }, { ...TOPS.worktop, y: 0, kind: 'metal' }, { x0: LID.x0, x1: LID.x1, z0: LID.z0, z1: LID.z1, y: LID.y, kind: 'stone' },
+    { ...TOPS.counter, y: 0, kind: 'metal' }, { ...TOPS.bench, y: 0, kind: 'metal' }, { ...TOPS.worktop, y: 0, kind: 'metal' }, { x0: LID.x0, x1: LID.x1, z0: LID.z0, z1: LID.z1, y: LID.y, kind: 'stone' }, { ...TABLE, y: 0, kind: 'metal' },
     { x0: -48, x1: -FLAP.gap, z0: FLAP.z0, z1: FLAP.z1, y: 0, kind: 'wood' }, { x0: FLAP.gap, x1: 48, z0: FLAP.z0, z1: FLAP.z1, y: 0, kind: 'wood' },
   ],
   points: [
     // Along the hatch: start, till, cones, sauce; then round the rack to the bench
-    [98, T, 54], [98, T, 68], [98, T, 84], [98, T, 100], [98, T, 116], [98, T, 134], ...bend(66, 148, 32, 0, 90, T), [50, T, 180], [32, T, 180], [14, T, 180], [-4, T, 180], [-22, T, 180], [-38, T, 180],
+    [98, T, 54], [98, T, 68], [98, T, 84], [98, T, 100], [98, T, 116], [98, T, 134], ...bend(66, 148, 32, 0, 90, T), [54, T, 180],
+    // Out over the aisle on the table and back
+    ...bend(42, 162, 18, 90, 180, T), [24, T, 150], [24, T, 137], [24, T, 124], ...bend(3, 112, 21, 0, -180, T), [-18, T, 124], [-18, T, 137], [-18, T, 150], ...bend(-36, 162, 18, 0, 90, T),
     // Up on to the glass, under the wafer, and up the spiral
     ...bend(-50, 158, 22, 90, 180, .6, G), [-72, G, 142], [-72, G, 126], [-72, G, 110], [-72, G, 94], [-72, G, 78], [-72, G, 62], [-72, G, 46], ...bend(-55.5, 34, 16.5, 180, 360, G, 6.4), [-39, 7.6, 47], [-39, 8.8, 61], ...bend(-55.5, 74, 16.5, 0, 90, 9.8, 11), [-68, 11, 90.5], ...bend(-81, 76.5, 14, 90, 180, 11, 9.6), [-95, 8.1, 64], [-95, 6.1, 50], [-95, 4.3, 37], [-95, G, 25], [-95, G, 10], [-95, G, -4],
     // Down to the worktop, past the machine
@@ -42,11 +46,11 @@ export const COUNTER: PathDef = {
     [98, T, -78], ...shift(98, -78, 65, -31, T), [65, T, -31], [65, T, -17], ...shift(65, -17, 98, 30, T), [98, T, 30], [98, T, 42],
   ],
   gap: { from: [-9, -100], to: [9, -100] },
-  pads: [[98, 76, 0], [-2, 180, 3.6], [-95, 14, 0], [-47, -99.8, 0]],
+  pads: [[98, 76, 0], [-18, 120, 3.6], [-95, 14, 0], [-47, -99.8, 0]],
   surfaces: [
-    { id: 'steel', kind: 'metal', from: [98, 32], to: [31, 180], y: .02 },
-    { id: 'napkins', kind: 'cloth', from: [30, 180], to: [10, 180], y: .12 },
-    { id: 'bench', kind: 'metal', from: [9, 180], to: [-28, 180], y: .02 },
+    { id: 'steel', kind: 'metal', from: [98, 32], to: [24, 151], y: .02 },
+    { id: 'napkins', kind: 'cloth', from: [24, 150], to: [24, 130], y: .12 },
+    { id: 'bench', kind: 'metal', from: [24, 129], to: [-28, 180], y: .02 },
     { id: 'glass', kind: 'stone', from: [-72, 142], to: [-72, 38], y: LID.y + .02 },
     { id: 'wafer', kind: 'card', from: [-56, 90.5], to: [-81, 90.5], y: 11, rail: true },
     { id: 'glass2', kind: 'stone', from: [-95, 25], to: [-95, -5], y: LID.y + .02 },
@@ -56,11 +60,11 @@ export const COUNTER: PathDef = {
   narrows: [{ id: 'wafer', from: [-57, 90.5], to: [-80, 90.5], halfWidth: 4.2 }],
   patches: [
     { kind: 'honey', at: [98, 124], d: 1.8, w: 3.4, len: 17, say: 'SAUCE' },
-    { kind: 'crumbs', at: [-15, 180], d: -1.4, w: 4, len: 13, say: 'SPRINKLES' },
+    { kind: 'crumbs', at: [-18, 136], d: -1.4, w: 4, len: 13, say: 'SPRINKLES' },
     { kind: 'ice', at: [-72, 116], d: 2.6, w: 2.9, len: 16, say: 'FROST' }, { kind: 'ice', at: [-72, 72], d: -2.6, w: 2.9, len: 16, say: 'FROST' },
     { kind: 'milk', at: [-64, -66], d: -2.2, w: 3.2, len: 13, say: 'SOFT SERVE' }, { kind: 'milk', at: [65, -24], d: 2.4, w: 3, len: 15, say: 'MELTED' },
   ],
-  hops: [{ at: [-4, 180], d: -2.6, w: 2, power: 1.05 }],
+  hops: [{ at: [-18, 122], d: -2.6, w: 2, power: 1.05 }],
 };
 export const TRACK = new Path(COUNTER);
 
@@ -75,7 +79,7 @@ const STANDING: [number, number, number, number, number?][] = [
   [110.4, 74, 4.2, 12], [110, 26, 4.5, 13], [110.2, 116, 3.6, 19], [109.6, -9, 4.6, 14], [109.6, 0, 4.6, 14], [109.6, 9, 4.6, 14], // napkins, a cup of ice cream, chocolate sauce, cones in their rack
   [53.4, -51, 6.4, 10], [53.4, -41, 6.4, 10], [52.8, -29.6, 4.6, 13], [53.4, -20, 4, 14], [53.6, -4, 4.6, 12], [103, -109, 5.5, 12], [109.5, -109, 5.5, 12], // a carton of cups, some out of it, the cone that fell, scoops in water, box of flakes
   [94, 190, 4.6, 16], [102, 190, 4.6, 16], [110, 189, 4.6, 16], // radio
-  [30, 193, 4, 33], [20, 194, 4, 33], [10, 193, 4, 33], [44, 164, 5.2, 9.4], [-12, 162.4, 3.8, 7.4], [-12, 167, 3.4, 7.4], // syrups, tea, tipped jar of sprinkles
+  [30, 193, 4, 33], [20, 194, 4, 33], [10, 193, 4, 33], [44, 164, 5.2, 9.4], [-.4, 135, 3.8, 7.4], [-5, 135, 3.4, 7.4], [3, 111, 9.4, 20], // syrups, tea, tipped jar of sprinkles, scales
   [-104, 175, 8.5, 22], [-88, 175, 8.5, 22], [-104, 187, 8.5, 22], [-88, 187, 8.5, 22], // the box the cat sleeps on
   [-44, 120, 6, 13, LID.y], [-44, 134, 6, 13, LID.y], [-55.5, 46, 7, 5, LID.y], [-55.5, 53, 7, 5, LID.y], [-55.5, 71, 4.6, 10, LID.y], [-84, 104, 4, 26, LID.y], // lollies, peas, a cup, cleaning spray
   ...[119, 130, 141].flatMap(z => [[-106, z, 8, 24, LID.y], [-92, z, 8, 24, LID.y]] as [number, number, number, number, number][]), // crate

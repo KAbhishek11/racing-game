@@ -28,12 +28,12 @@ const HUMPS = { from: 36, to: -44, high: 1.1 }, hump = (x: number) => F + HUMPS.
 
 /**
  * Off under the family bicycle, over the folded dust sheets, up a long plank on to the workbench and past the vice; off its end
- * through the air on to a long board that leads down on to the tool chest, down a cardboard ramp, right and left through the paint tins and the oil, round inside half an old
+ * through the air on to a long board that leads down on to the tool chest, down a cardboard ramp, up to the bench and back round the paint tins, through the oil, round inside half an old
  * tyre, and over the coiled garden hose home.
  */
 export const GARAGE: PathDef = {
   halfWidth: 5.6, bank: 0, base: 'stone',
-  grounds: [{ x0: -180, x1: 180, z0: -88, z1: 122, y: 0, kind: 'stone' }, { ...BENCH, kind: 'wood' }, { ...CHEST, kind: 'metal' }],
+  grounds: [{ x0: -180, x1: 180, z0: -92, z1: 122, y: 0, kind: 'stone' }, { ...BENCH, kind: 'wood' }, { ...CHEST, kind: 'metal' }],
   points: [
     // Under the bicycle and over the sheets
     [70, F, 76], [54, F, 76], [44, F, 76], [38.5, F, 76], ...Array.from({ length: 17 }, (_, i): [number, number, number] => [HUMPS.from - i * 5, hump(HUMPS.from - i * 5), 76]), [-46.5, F, 76], [-52, F, 76], [-62, F, 76], [-78, F, 76], ...arc(-95, 53, 23, 90, 180, F), [-118, F, 49],
@@ -41,10 +41,10 @@ export const GARAGE: PathDef = {
     ...every(44, -92, 4, z => [-118, board(44 - z, 136, B, 14, 30), z]), ...arc(-95, -99, 23, 180, 270, B),
     [-74, B, -122], [-58, B, -122], [-46, B, -121], [-34, B, -120], [-20, B, -121], [-8, B, -122], [-3, B, -122],
     // Through the air to the chest, and down the cardboard
-    ...leap(LEAPS.big, B, C, -122, 12, 12), ...arc(124, -102, 20, 270, 360, C), ...every(-98, -22, 4, z => [144, C - board(z + 98, 76, C - F, 22, 11), z]), ...arc(122, -18, 22, 0, 90, F),
-    // Slalom, tyre, hose
-    [84, F, -8], [66, F, -18], [48, F, -25], [30, F, -18], [12, F, -6], [-6, F, -1], [-22, F, -7], [-36, F, -16], ...arc(-50, 7, 25, 270, 90, F), [-38, F, 32],
-    ...leap(LEAPS.small, F, F, 32, 12, 10), [56, F, 32], [68, F, 32], ...arc(88, 54, 22, 270, 450, F),
+    ...leap(LEAPS.big, B, C, -122, 12, 12), ...arc(124, -102, 20, 270, 360, C), ...every(-98, -22, 4, z => [144, C - board(z + 98, 76, C - F, 22, 11), z]), ...arc(122, -14, 22, 0, 90, F),
+    // Up to the bench and back round the paint tins, past the last of them, tyre, hose
+    ...arc(102, -14, 22, 90, 180, F), [80, F, -28], [80, F, -43], ...arc(57, -58, 23, 0, -180, F), [34, F, -44], [34, F, -31], ...arc(12, -20, 22, 0, 90, F), [-6, F, 0], [-22, F, -6], [-36, F, -15], ...arc(-50, 7, 25, 270, 90, F), [-38, F, 32],
+    ...leap(LEAPS.small, F, F, 32, 12, 10), [56, F, 32], [68, F, 32], [88, F, 32], ...arc(110, 54, 22, 270, 450, F), [90, F, 76],
   ],
   gap: [{ from: [LEAPS.big.lip, -122], to: [LEAPS.big.edge, -122] }, { from: [LEAPS.small.lip, 32], to: [LEAPS.small.edge, 32] }],
   pads: [[62, 32, 2.6], [-118, 32, 0], [-60, -122, 0], [-34, 32, 0]],
@@ -61,7 +61,7 @@ export const GARAGE: PathDef = {
   banks: [{ from: [-48, -18], to: [-48, 32], bank: .085 }],
   narrows: [{ id: 'vice', from: [-48, -121], to: [-24, -121], halfWidth: 4.4 }],
   patches: [
-    { kind: 'crumbs', at: [-70, -122], d: -1.6, w: 3, len: 12, say: 'Nuts and bolts!' }, { kind: 'milk', at: [76, -12], d: -2.4, w: 2.8, len: 13, say: 'Paint!' }, { kind: 'oil', at: [-4, -1], d: 1.4, w: 3.6, len: 16 },
+    { kind: 'crumbs', at: [-70, -122], d: -1.6, w: 3, len: 12, say: 'Nuts and bolts!' }, { kind: 'milk', at: [80, -36], d: -2.4, w: 2.8, len: 13, say: 'Paint!' }, { kind: 'oil', at: [-4, -1], d: 1.4, w: 3.6, len: 16 },
   ],
   hops: [{ at: [-86, -122], d: -.9, w: 2.6 }, { at: [52, 32], d: -1.4, w: 2.6, power: .8 }],
 };
@@ -76,8 +76,8 @@ export const PROPS: { id: string; cyl?: [number, number, number, number, number]
   // On the bench: vice on the front edge, jars of screws, radio, drill, mug of pencils, tin of brushes, oil can, wood glue, box of nails
   { id: 'vice', cyl: [-36, -104, 7.6, 40, 56] }, { id: 'screw jar', cyl: [-62, -136, 4, 40, 50] }, { id: 'screw jar', cyl: [-52, -137, 4, 40, 50] }, { id: 'screw jar', cyl: [-42, -136, 4, 40, 50] }, { id: 'screw jar', cyl: [-32, -138, 4, 40, 50] },
   { id: 'radio', box: [2, 40, -140, 26, 16, 9] }, { id: 'drill', cyl: [-84, -139, 6, 40, 56] }, { id: 'pencil mug', cyl: [-108, -141, 3.2, 40, 48] }, { id: 'brush tin', cyl: [-122, -140, 4, 40, 50] }, { id: 'oil can', cyl: [-86, -104, 4, 40, 51] }, { id: 'wood glue', cyl: [14, -105, 2.8, 40, 54] }, { id: 'nail box', box: [-64, 40, -103, 12, 4, 9] },
-  // Slalom: big paint tins on the inside of each bend, small ones outside
-  { id: 'paint tin', cyl: [49, -10, 6.6, 0, 13] }, { id: 'paint tin', cyl: [-6, -15, 6.6, 0, 13] }, { id: 'paint tin', cyl: [87, -22, 6.6, 0, 13] }, { id: 'paint tin', cyl: [44, -39, 6.6, 0, 13] }, { id: 'paint tin', cyl: [59, -40, 6.6, 0, 13] }, { id: 'small tin', cyl: [38, -4, 3.6, 0, 8] }, { id: 'small tin', cyl: [8, -19, 3.6, 0, 8] }, { id: 'small tin', cyl: [71, -35, 3.6, 0, 8] }, { id: 'small tin', cyl: [-18, -20, 3.6, 0, 8] },
+  // Paint tins on the inside of each bend, and three small ones by them
+  { id: 'paint tin', cyl: [54, -30, 6.6, 0, 13] }, { id: 'paint tin', cyl: [-6, -15, 6.6, 0, 13] }, { id: 'paint tin', cyl: [104, -18, 6.6, 0, 13] }, { id: 'paint tin', cyl: [50, -53, 6.6, 0, 13] }, { id: 'paint tin', cyl: [64, -58, 6.6, 0, 13] }, { id: 'small tin', cyl: [66, -36, 3.6, 0, 8] }, { id: 'small tin', cyl: [10, -19, 3.6, 0, 8] }, { id: 'small tin', cyl: [60, -45, 3.6, 0, 8] }, { id: 'small tin', cyl: [-18, -20, 3.6, 0, 8] },
   // Lies in the hole of the tyre bend; the coil of green hose lies under the second jump
   { id: 'football', cyl: [-50, 7, 6.9, 0, 13.8] }, { id: 'hose', cyl: [.8, 32, 5.6, 0, 2.6] },
   // Round the edge of the course. The cat sleeps on the crate, on a folded blanket, in the sun

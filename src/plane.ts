@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Path, V, clamp, damp, lerp, newFrame } from './path';
 import { GRAVITY } from './physics';
-import { Collider, Controls, Gate, Mover, Racer, World, gatePos, moverPose, noControls } from './racers';
+import { Collider, Controls, Gate, Mover, Racer, type Woe, World, gatePos, moverPose, noControls } from './racers';
 import { Spec } from './specs';
 
 const f = newFrame(), g0 = newFrame(), e1 = new THREE.Euler(), q1 = new THREE.Quaternion();
@@ -152,11 +152,15 @@ const GUSTS = .7;
 const SWERVE = 8;
 /** The tightest circle a rival's lane may take it round, on the inside of a bend. */
 const TIGHT = 12;
+/** Glue on a rival: for how long, and what share of its speed it leaves. A knock: how long it is thrown aside and down, how far and how fast at most, what share of its speed it is left with until then and a moment after, how fast it loses that, and in how many seconds it turns over how often. How long after a power-up it gets no help to catch up again. */
+const GLUED = 2.5, GLUEY = .5, KNOCK = { time: 1.5, far: 11, fast: 30, slow: .24, until: 3, brake: 46, roll: 1.35, turns: 2, over: 4.4 }, SORE = 12;
+/** Which ways it can go, sideways and up, the best first, and how far it has to stay off everything. */
+const WAYS = [[1, -.75], [1, 0], [1, .6], [.3, -1], [.3, 1], [-1, -.5], [-1, .5]] as const, OFF = 3.1;
 /** Nearer than this to anything solid a rival is stopped from going closer. */
 const RUB = 2;
 /** Computer pilot: follows the course in its own lane, through every hoop, and round anything that moves. */
 export class AiPlane extends Racer {
-  protected limit: Float32Array; private way: World; private room: Float32Array; private x = new Spring(); private y = new Spring(); protected bank = new Spring(); /** More room for others than wings need. */ protected wide = 0; private next = 0; private round = new Map<Mover, THREE.Vector2>(); /** 0 to 1: how little it eases off when it leads, set by makeField. */ keen = 0; /** Which way something solid ahead presses it, sideways and up. */ private hem = new THREE.Vector2(); private charge = .4; private set = false; private idle = 0;
+  protected limit: Float32Array; private way: World; private room: Float32Array; private x = new Spring(); private y = new Spring(); protected bank = new Spring(); /** More room for others than wings need. */ protected wide = 0; private next = 0; private round = new Map<Mover, THREE.Vector2>(); /** 0 to 1: how little it eases off when it leads, set by makeField. */ keen = 0; /** Which way something solid ahead presses it, sideways and up. */ private hem = new THREE.Vector2(); private charge = .4; private set = false; private idle = 0; private sore = 0; /** Where a knock throws it, from the line of the course. */ private thrown = new THREE.Vector2();
   /** `waits`: the slowest of the field, who hangs back for the player when ahead or only just behind, so that a beginner too has someone to race. */
   constructor(spec: Spec, world: World, public skill: number, private lane: number, private waits = false) {
     super(spec, world, false);
@@ -175,16 +179,32 @@ export class AiPlane extends Racer {
       this.limit[a] = Math.min(this.limit[a], Math.sqrt(this.limit[b] ** 2 + 2 * 26 * p.ds));
     }
   }
+  /** Glue holds it back. A knock throws it away from `by` and down, as far as there is room, rolling over; then it finds its way back to its lane. */
+  struck(kind: Woe['kind'], by: Racer) {
+    if (this.woe || this.finish || this.isPlayer) return false; const p = this.way.path; p.frame(this.progress, f); a1.copy(this.pos).sub(by.pos); const x = a1.dot(f.right), side = Math.abs(x) > .3 ? Math.sign(x) : Math.sign(this.lane) || 1; this.sore = SORE; this.padTime = 0;
+    if (kind === 'glue') { this.woe = { kind, t: 0, side }; return true; }
+    let best = -1; WAYS.forEach(([a, b], i) => { const l = Math.hypot(a, b); for (const far of [KNOCK.far, 8.5, 6.5, 4.5, 3]) { const dx = a * side / l * far, dy = b / l * far, worth = far * (1 - i * .06); if (worth <= best) break; if (this.free(this.x.x + dx, this.y.x + dy)) { best = worth; this.thrown.set(this.x.x + dx, this.y.x + dy); break; } } });
+    if (best < 0) this.thrown.set(this.x.x, this.y.x); const dx = this.thrown.x - this.x.x, dy = this.thrown.y - this.y.x, l = Math.hypot(dx, dy); if (l > 0) { const v = Math.min(KNOCK.fast, l * 3.4); this.x.d = dx / l * v; this.y.d = dy / l * v; }
+    this.woe = { kind, t: 0, side: Math.abs(dx) > .5 ? Math.sign(dx) : side }; this.ghost = KNOCK.time; return true;
+  }
+  /** Is there clear air that far off the course, from here to where it will be when it has got over a knock? */
+  private free(x: number, y: number) {
+    const w = this.way, b = w.bounds; for (let s = 0; s < 40; s += 3) {
+      w.path.frame(this.progress + s, g0); const k = Math.min(1, .3 + s / 10); a3.copy(g0.pos).addScaledVector(g0.right, lerp(this.x.x, x, k)).addScaledVector(g0.up, lerp(this.y.x, y, k)); if (b.round ? Math.hypot(a3.x, a3.z) > b.x - OFF : Math.abs(a3.x) > b.x - OFF || Math.abs(a3.z) > b.z - OFF) return false; if (a3.y < OFF || a3.y > b.y - OFF) return false;
+      for (const c of near(w, this.progress + s)) if ((c.t === 'box' ? tip.copy(a3).clamp(c.min, c.max).distanceTo(a3) : Math.hypot(Math.max(0, Math.hypot(a3.x - c.x, a3.z - c.z) - c.r), Math.max(0, c.y0 - a3.y, a3.y - c.y1))) < OFF) return false;
+      for (const g of w.gates) if (Math.abs(w.path.delta(w.path.wrap(this.progress + s), g.s)) < 2) { const d = gatePos(g, this.now + s / 25, hoop).distanceTo(a3); if (Math.abs(d - g.r) < 2.6) return false; }
+    } return true;
+  }
   update(dt: number, time: number, c: Controls, leader: number) {
     const w = this.way, p = w.path, i = p.index(this.progress), t = this.tune, paper = w.kind === 'paper';
     if (!this.set) { this.set = true; amid(w, this.progress, a1); this.x.set(this.lateral + a1.x); this.y.set(a1.y); }
-    this.padTime = Math.max(0, this.padTime - dt); this.charge += dt * .1; p.frame(this.progress, f);
+    this.padTime = Math.max(0, this.padTime - dt); this.charge += dt * .1; this.sore = Math.max(0, this.sore - dt); this.ghost = Math.max(0, this.ghost - dt); const { woe } = this, hit = woe?.kind === 'knock' && woe.t < KNOCK.time, held = woe && woe.t < (woe.kind === 'glue' ? GLUED : KNOCK.until); if (woe && (woe.t += dt) > (woe.kind === 'glue' ? GLUED : KNOCK.over)) this.woe = undefined; p.frame(this.progress, f);
     const ahead = p.k[p.index(this.progress + this.v * .4)], left = p.length * w.laps - this.progress;
     // Gentle rubber band keeps the pack in sight without ever teleporting. It lets go over the last lap, so the finish is earned; only for someone well behind do they ease off right to the end, and not for a plane that nobody has touched for a while (`c` is what the player does).
     this.idle = c.steer || c.pitch ? 0 : this.idle + dt;
-    const lag = leader - this.progress, alone = this.idle > 5, kind = 1 - this.keen * .5, band = 1 + clamp(lag / 240, alone ? 0 : -.11 * kind, .06) * clamp(left / p.length, .35, 1) + (alone ? 0 : this.waits ? clamp((lag - 40) / 250, -.25, 0) : clamp((lag + 60) / 900, -.22, 0)) * (1 - this.keen);
-    let target = this.limit[i] * this.skill * band;
-    if (this.charge > 1 && !this.finish && Math.abs(p.k[i]) + Math.abs(ahead) + Math.abs(p.k[p.index(this.progress + this.v)]) < .03) { this.charge = 0; this.padTime = .9; }
+    const lag = leader - this.progress, alone = this.idle > 5, kind = 1 - this.keen * .5, band = 1 + clamp(lag / 240, alone ? 0 : -.11 * kind, this.sore ? 0 : .06) * clamp(left / p.length, .35, 1) + (alone ? 0 : this.waits ? clamp((lag - 40) / 250, -.25, 0) : clamp((lag + 60) / 900, -.22, 0)) * (1 - this.keen);
+    let target = this.limit[i] * (this.skill + this.spurred(leader)) * band;
+    if (this.charge > 1 && !this.finish && !woe && Math.abs(p.k[i]) + Math.abs(ahead) + Math.abs(p.k[p.index(this.progress + this.v)]) < .03) { this.charge = 0; this.padTime = .9; }
     this.boosting = this.padTime > 0; if (this.boosting) target *= 1.14;
     if (this.finish) target *= .75;
 
@@ -196,7 +216,7 @@ export class AiPlane extends Racer {
       if (d < -2) { this.next = counts(w.gates, this.next + 1); g = w.gates[this.next % n]; d = g.s + Math.floor(this.next / n) * p.length - this.progress; }
       const k = ease(1 - (d - 18) / 40); if (k > 0) { sum = slip.length(); const most = g.r - 3; if (sum > most) slip.multiplyScalar(lerp(1, most / sum, k)); slip.addScaledVector(hoopOff(p, g, time + Math.max(0, d) / Math.max(20, this.v), a1), k); }
     }
-    for (const o of this.pack) if (o !== this) { // give each other room, more so for the player
+    if (hit) slip.set(this.thrown.x, this.thrown.y, 0); else for (const o of this.pack) if (o !== this) { // give each other room, more so for the player
       a1.copy(this.pos).sub(o.pos); const ds = a1.dot(f.tan); if (Math.abs(ds) > 9) continue;
       if (this.wide && o instanceof PlayerPlane) { // rotors: go by where the two will be closest within the next moment, as a player may come from any side
         const c = Math.cos(o.pitch), v = side.set(Math.sin(o.yaw) * c, -Math.sin(o.pitch), Math.cos(o.yaw) * c).multiplyScalar(o.v).addScaledVector(f.tan, this.v).addScaledVector(f.right, this.x.d).addScaledVector(f.up, this.y.d); a1.addScaledVector(v, clamp(-a1.dot(v) / (v.lengthSq() + 1), 0, .45));
@@ -204,15 +224,15 @@ export class AiPlane extends Racer {
       const x = a1.dot(f.right), y = a1.dot(f.up), l = Math.hypot(x, y) || 1, berth = ((o.isPlayer ? 5 : 4) + this.wide) * (1 - Math.abs(ds) / 9);
       if (l < berth) { slip.x += (l > .2 ? x / l : 1) * (berth - l) * 1.3; slip.y += y / l * (berth - l) * 1.3; if (ds < 0 && l < 2.6) target = Math.min(target, o.v - 1); }
     }
-    sum = slip.length(); const most = Math.max(room, 2.6) + 4.5; if (sum > most) slip.multiplyScalar(most / sum);
+    sum = slip.length(); const most = Math.max(room, 2.6) + 4.5; if (sum > most && !hit) slip.multiplyScalar(most / sum);
     let bend = 0; for (const s of [0, .25, .5]) { const k = p.k[p.index(this.progress + this.v * s)]; if (Math.abs(k) > Math.abs(bend)) bend = k; } const inside = Math.max(0, 1 / (Math.abs(bend) + 1e-4) - TIGHT); if (slip.x * bend > 0) slip.x = clamp(slip.x, -inside, inside);
     thread(w, this.progress, this.v, time, this.x.x, this.y.x, slip, true); this.hem.set(-slip.x, -slip.y); shy(w, this.progress, this.v, slip); this.hem.x += slip.x; this.hem.y += slip.y; dodge(w, this.progress, this.v, time, slip, this.round); thread(w, this.progress, this.v, time, this.x.x, this.y.x, slip, false);
 
     const blow = windAt(w, this.pos, time, wind); if (blow) { const k = paper ? 1 : .6; this.x.d += wind.dot(f.right) * k * dt; this.y.d += wind.dot(f.up) * k * dt; target += clamp(wind.dot(f.tan) * k * .5, -5, 5); }
     if (crossing(w, this.progress, this.v, time, lerp(this.x.x, slip.x, .5), lerp(this.y.x, slip.y, .5))) target = Math.min(target, t.top * (paper ? .72 : .62));
-    target = Math.min(target, t.top * t.boostTop); // never faster than the same plane is in the player's hands
-    this.v += clamp(target - this.v, -28 * dt, (paper ? this.v < t.top * .7 ? 30 : 12 : t.accel) * (this.boosting ? 1.6 : 1) * dt); // paper is only quick to gather speed when it is thrown
-    slip.x = clamp(slip.x, this.x.x - SWERVE, this.x.x + SWERVE); slip.y = clamp(slip.y, this.y.x - SWERVE, this.y.x + SWERVE); this.x.to(slip.x, 3.4, dt); this.y.to(slip.y, 3.4, dt); this.lateral = this.x.x; this.slide = this.x.d;
+    if (held) target = Math.min(target, t.top) * (woe!.kind === 'glue' ? GLUEY : KNOCK.slow); target = Math.min(target, t.top * t.boostTop); // never faster than the same plane is in the player's hands
+    this.v += clamp(target - this.v, -(woe ? KNOCK.brake : 28) * dt, (paper ? this.v < t.top * .7 && !woe ? 30 : 12 : t.accel) * (this.boosting ? 1.6 : 1) * dt); // paper is only quick to gather speed when it is thrown
+    const reach = hit ? KNOCK.far : SWERVE; slip.x = clamp(slip.x, this.x.x - reach, this.x.x + reach); slip.y = clamp(slip.y, this.y.x - reach, this.y.x + reach); this.x.to(slip.x, 3.4, dt); this.y.to(slip.y, 3.4, dt); this.lateral = this.x.x; this.slide = this.x.d;
     p.frame(this.progress, f); a1.copy(f.pos).addScaledVector(f.right, this.x.x).addScaledVector(f.up, this.y.x); p.frame(this.progress + 1, f); a2.copy(f.pos).addScaledVector(f.right, this.x.x).addScaledVector(f.up, this.y.x);
     this.progress += this.v * dt / Math.max(.4, a1.distanceTo(a2)); // the outside of a bend is longer than the inside
     p.frame(this.progress, f); this.pos.copy(f.pos).addScaledVector(f.right, this.x.x).addScaledVector(f.up, this.y.x); this.rub(dt);
@@ -220,7 +240,12 @@ export class AiPlane extends Racer {
     // The nose points where it is really going, and it banks for the turn it is really making.
     dir.copy(f.tan).multiplyScalar(Math.max(10, this.v)).addScaledVector(f.right, this.x.d).addScaledVector(f.up, this.y.d).normalize();
     const pull = (f.k + p.k[p.index(this.progress + this.v * .15)]) * .5 * this.v * this.v + clamp((slip.x - this.x.x) * 11.5 - this.x.d * 6.8, -45, 45);
-    this.attitude(dt, time, dir, pull, blow); this.countLaps(time);
+    this.attitude(dt, time, dir, pull, blow); if (woe) this.reel(woe); this.countLaps(time);
+  }
+  /** On top of how it lies in the air: over and over from a knock, slower and slower, or shaking itself in glue. */
+  protected reel(w: Woe) {
+    if (w.kind === 'glue') { this.quat.multiply(q1.setFromEuler(e1.set(0, 0, Math.sin(w.t * 13) * .1 * clamp((GLUED - w.t) * 3, 0, 1)))); return; }
+    const x = clamp(w.t / KNOCK.roll, 0, 1); if (x < 1) this.quat.multiply(q1.setFromEuler(e1.set(-.5 * Math.sin(x * Math.PI), 0, -w.side * TAU * KNOCK.turns * (1 - (1 - x) ** 1.8), 'YXZ')));
   }
   /** Pressed against something by another plane, it slides along it: what goes in is stopped, and it eases off again. */
   private rub(dt: number) {
@@ -240,6 +265,8 @@ export class AiPlane extends Racer {
   shoved(way: THREE.Vector3, by: number) { this.way.path.frame(this.progress, f); let x = way.dot(f.right) * by, y = way.dot(f.up) * by; const l = this.hem.length(); if (l > .05) { const n = Math.min(0, (x * this.hem.x + y * this.hem.y) / l); x -= this.hem.x / l * n; y -= this.hem.y / l * n; } this.x.d += x; this.y.d += y; } // with a wall there, it is the other one that has to give way
 }
 
+/** How fast a turbo blows a paper plane along, as a share of its top speed, and what it adds for the others who are boosting already. */
+const TURBO = 1.32, EXTRA = 1.05;
 /** The quickest a knock turns the nose, together with what the hands do, in radians a second. */
 const SPIN = 5;
 /** Player plane: free flight through the room, with hoops to hit in order. The stick banks it, and the bank turns it. */
@@ -250,6 +277,7 @@ export class PlayerPlane extends Racer {
   protected bank = new Spring(); protected nose = new Spring(); protected steer = 0; protected lift = 0; protected hard = 0; protected slip = 0; private hop = 0; private wasBoost = false; private prev = V();
   /** Movement on top of flying forwards: wind, knocks, and being shoved. */ readonly air = V();
   /** Last thing touched, for as long as it matters. */ protected wall = V(); private touch = 0;
+  private get turbo() { return this.rush > 0; } /** A turbo on top of the tank adds a little more. */ protected get extra() { return this.turbo && (this.wasBoost || this.padTime > 0) ? EXTRA : 1; }
   private gust = 0; private gustPower = 0; private launch = 0; private stalled = false; private blow = 0; private inWind = 0; /** Speed still to come from a hoop just flown through. */ private kick = 0; private back = 0; private still = 0; private far = 0; private idle = 0; protected off = 0; /** Nearest it has been to the next hoop, which one that was, and seconds since it last got nearer. */ private best = 0; private aimed = -1; private away = 9;
   /** Where it really is on the course, laps included. `progress`, which everyone else reads, follows it without leaping. */ private on = 0;
   private near = { s: 0, i: 0, dist: 0 }; private auto = noControls(); private gold: Float64Array;
@@ -287,10 +315,10 @@ export class PlayerPlane extends Racer {
     const want = c.boost && !tight && (paper ? this.gust <= 0 && this.boost > .1 : this.boost > (this.wasBoost ? 0 : .06));
     if (paper) {
       this.gust = Math.max(0, this.gust - dt); if (want) { const a = Math.min(.34, this.boost); this.boost -= a; this.gust = .8; this.gustPower = a / .34 * t.gust; this.onEvent('boost'); }
-      this.boost = Math.min(1, this.boost + .022 * dt); this.boosting = this.gust > 0 || this.padTime > 0;
+      this.boost = Math.min(1, this.boost + .022 * dt); this.boosting = this.gust > 0 || this.padTime > 0 || this.turbo;
     } else {
       if (want && !this.wasBoost) this.onEvent('boost'); this.wasBoost = want;
-      this.boost = clamp(this.boost + (want ? -t.boostDrain : .022 + .09 * this.hard * Math.abs(this.steer)) * dt, 0, 1); this.boosting = want || this.padTime > 0;
+      this.boost = clamp(this.boost + (want ? -t.boostDrain : .022 + .09 * this.hard * Math.abs(this.steer)) * dt, 0, 1); this.boosting = want || this.padTime > 0 || this.turbo;
     }
 
     this.blow = windAt(w, this.pos, time, wind); this.speed(dt, c, paper);
@@ -348,7 +376,7 @@ export class PlayerPlane extends Racer {
     if (paper) {
       // No engine: a throw, height, hoops, gusts and warm air are all the speed there is. Slower than its glide it sinks more, and that brings the glide back.
       push -= brake(this.v, t) + (3 * turning + this.hard * (2 + 2 * turning) + (c.brake ? 12 : 0) + (this.slow > 0 ? 1 : 0)) * clamp((this.v - 18) / 9, 0, 1); // nothing the player does can hold it down at a crawl
-      push += TRIM * Math.max(0, t.top * FLOAT - this.v); if (this.gust > 0) push += this.gustPower / .8; if (this.launch > 0) { this.launch -= dt; push += Math.max(0, t.top - this.v) * 4; }
+      push += TRIM * Math.max(0, t.top * FLOAT - this.v); if (this.gust > 0) push += this.gustPower / .8; if (this.turbo) push += clamp((t.top * TURBO - this.v) * 2.5, 0, 26); if (this.launch > 0) { this.launch -= dt; push += Math.max(0, t.top - this.v) * 4; }
       if (this.v > t.top * 1.35) push -= (this.v - t.top * 1.35) * 2; if (this.finish) push -= Math.max(0, this.v - 28) * .6;
       this.boost = Math.min(1, this.boost + Math.max(0, wind.y) * .014 * dt); const kick = this.kick * damp(8, dt); this.kick -= kick; this.v += kick;
       // Held up for too long: it dips a little, gathers speed and carries on.
@@ -356,7 +384,7 @@ export class PlayerPlane extends Racer {
       this.droop += ((this.stalled ? 1 : 0) - this.droop) * damp(this.stalled ? 2.5 : 3, dt);
       this.v = Math.max(14, this.v + push * dt); return;
     }
-    const cap = t.top * (this.boosting ? t.boostTop : 1) * lerp(1, .86, this.hard) * (c.brake ? .55 : 1) * (this.slow > 0 ? .95 : 1) * (this.finish ? .62 : 1) * (1 - HAND.ease * turning), run = motor(this.v, cap, t.accel);
+    const cap = t.top * (this.boosting ? t.boostTop : 1) * this.extra * lerp(1, .86, this.hard) * (c.brake ? .55 : 1) * (this.slow > 0 ? .95 : 1) * (this.finish ? .62 : 1) * (1 - HAND.ease * turning), run = motor(this.v, cap, t.accel);
     this.v = Math.max(10, this.v + (push + run * (run > 0 ? this.boosting ? 2.2 : 1 : this.hard > .5 || c.brake ? 1.4 : 1)) * dt);
   }
 
@@ -486,13 +514,16 @@ export function pilot(p: PlayerPlane, c: Controls) {
   c.boost = !c.drift && bend < .022 && Math.abs(e) < .15 && p.boost > (p.boosting && !p.padTime ? .05 : .4); return c;
 }
 
+/** A ram reaches this much further than wings do. */ const RAM = 1.4;
+/** An armed player knocks `o` off its course, and flies on as if nothing had been there. */
+function rams(r: Racer, o: Racer) { if (!r.isPlayer || r.finish || !(r.ram > 0) || o.ghost || !o.struck('knock', r)) return false; r.ram = 0; r.onEvent('ram'); return true; }
 /** Keeps planes from flying through each other. onBump gets a strength of 0 to 1. */
 export function bumpPlanes(racers: Racer[], onBump: (strength: number) => void) {
   for (const r of racers) r.pack = racers;
   const upright = racers[0].world.kind === 'copter', near = upright ? 3.7 : 3.2, wide = upright ? 5.6 : 4.6; // wings reach further than what counts as a knock: up to there only rivals give way, and the player feels nothing. Rotors reach further still, but one flies over or under another closely
   for (let i = 0; i < racers.length; i++) for (let j = i + 1; j < racers.length; j++) {
-    const a = racers[i], b = racers[j]; if (a.ghost || b.ghost) continue;
-    a1.copy(a.pos).sub(b.pos); const gap = upright ? Math.hypot(a1.x, a1.y * 1.4, a1.z) : a1.length(); if (gap > wide) continue;
+    const a = racers[i], b = racers[j]; a1.copy(a.pos).sub(b.pos); const gap = upright ? Math.hypot(a1.x, a1.y * 1.4, a1.z) : a1.length();
+    if (gap < wide + RAM && (rams(a, b) || rams(b, a)) || a.ghost || b.ghost || gap > wide) continue;
     a.world.path.frame(a.progress, f); const ds = a1.dot(f.tan); a1.addScaledVector(f.tan, -ds); if (a1.lengthSq() < .01) a1.copy(f.right); a1.normalize();
     if (a instanceof AiPlane) shove(a, a1, (wide - gap) * 7); if (b instanceof AiPlane) shove(b, a1, -(wide - gap) * 7); if (gap > near) continue;
     const firm = (near - gap) * (upright ? 18 : 9); shove(a, a1, firm); shove(b, a1, -firm);

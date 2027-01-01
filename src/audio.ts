@@ -224,6 +224,15 @@ export const play = {
   fall: (sec = .72) => { const t = Math.min(.8, Math.max(.05, sec)); if (t > .25) hit(['fall'], .6 * Math.min(1, t / .6)); hit(['table'], .55, t, .8); hit(['clatter'], .42, t + .01); hit(SOFT, .2, t + .3, 1.1); },
   /** Into something that stands on the table: a soft knock, and a deeper one if it was fast. */
   bump: (power = .5) => { const p = Math.min(1, Math.max(0, power)); hit(p < .5 ? SOFT : HARD, .3 + .35 * p, 0, .95); hit(WOOD, .18 + .3 * p, .003, .9); if (p > .5) hit(['thump'], .35 * p, .004, 1.2); },
+  /** A power-up goes into the slot: heavier than a star. */
+  picked: () => { hit(PRESS, .45); hit(TOY, .5, .03, .9); hit(['latch2'], .3, .09, 1.15); note(523, .4, .03, .1); note(784, .45, .11, .22); chime(784, .14, .11); },
+  /** The three that are let loose on others, and the horns going up. The turbo is a deep boost with a second one on top. */
+  turbo: () => { hit(['boost1', 'boost2'], .9, 0, .8); hit(['pad1', 'pad2'], .6, .06, .9); hit(['thump'], .4, 0, 1.2); }, armed: () => { hit(['latch1'], .5, 0, .8); hit(['latch2'], .6, .09, .85); hit(['thump'], .4, .1, .9); note(262, .4, .1, .16); note(392, .4, .2, .28); },
+  glue: () => { hit(['slip2'], .5, 0, 1.3); hit(['spring1', 'spring2'], .4, 0, .8); hit(['jump1', 'jump2'], .4, .02, 1.3); }, gale: () => { quieten(.7); hit(['gust1', 'gust2'], 1, 0, .85); hit(['gust1', 'gust2'], .7, .13, 1.15); hit(['jump1', 'jump2'], .5, .02, .7); },
+  /** What they do when they land. */
+  glued: () => { hit(['stick1', 'stick2'], .9, 0, .85); hit(['slip2'], .4, .05, .8); hit(['thump'], .3, 0, 1.3); }, knocked: (n = 0) => { const at = n * .07; hit(['slam1'], .55, at, 1.1); hit(['thump'], .75, at, .95); hit(HARD, .6, at); hit(['spring1', 'spring2'], .35, at + .12, 1.2); if (!n) { note(1047, .3, .1, .1); note(1319, .3, .17, .25); } },
+  /** Nobody near enough. */
+  nobody: () => { if (!since('nobody', .3)) return; hit(['latch1'], .3, 0, 1.1); hit(DULL, .35, .05); note(330, .3, .03, .12); },
   /** Spring pad; wading into honey; crumbs under the wheels; caught by moving air. */
   spring: () => { hit(['spring1', 'spring2'], .85); hit(['jump1', 'jump2'], .35, .03, 1.2); }, stick: () => hit(['stick1', 'stick2'], .85), rattle: () => { hit(['crumbs1', 'crumbs2'], .8); hit(JOINT, .3, .05, .8); }, gust: () => hit(['gust1', 'gust2'], .8),
   /** Losing grip. Pass what was spilt if known: flour is dry, ice squeaks, anything else is wet. */

@@ -9,6 +9,8 @@ import { read, store } from '../store';
 import { calm, clock, ordinal, ui } from './dom';
 import { icon } from './icons';
 import { glyph } from './keys';
+import { powerIcon } from '../pickups_art';
+import { POWERS, type PowerId } from '../power';
 import { Corner, arrowPath, corners } from './corners';
 import { countdown } from './intro';
 
@@ -18,6 +20,8 @@ type Splits = [number, number, number];
 /** Drawn here because the shared 'reset' does not say road: a hop back onto the lane. */
 const TRACK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M.5 14C.5 5.500 4 1 9 1c4.300 0 7 2.300 7.400 5.800H20l-5.800 5.700-5.800-5.700H12C11.700 5.300 10.700 4.600 9 4.600 6 4.600 4.300 7.800 4.300 14z"/><path d="M9.600 13.500h2.600L10.600 23H3.500zM16.200 13.500h2.600L24 23h-6.200zM13.300 16h1.800l.6 7h-3z"/></svg>';
 const FLAME = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M13 .5 20 9.500v7L15.500 23h-7L4 16.500V10l3-3.500 2 3.500zM12.500 11 9 16.200l1.600 3.300h3L15 16.200z"/></svg>';
+/** The slot with nothing in it. */
+const SPARK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .8l3 8.200 8.200 3-8.200 3-3 8.200-3-8.200-8.200-3 8.200-3z"/></svg>';
 /** What a corner's number means, so it can be learned by driving. */
 const FEEL = ['', 'Hairpin', 'Sharp', 'Medium', 'Medium', 'Easy', 'Easy'];
 /** Share of the boost tank each drift stage pays, as in car.ts. */
@@ -46,7 +50,8 @@ export class Hud {
       <p class="note" role="status" hidden></p>
       <canvas class="map" aria-hidden="true"></canvas>
       <div class="dash"><p class="speed"><span id="h-speed">0</span><small>km/h</small></p><div class="stages" aria-hidden="true"><i></i><i></i><i></i></div>
-        <div class="tank">${glyph('boost')}${FLAME}<div class="meter" role="img" aria-label="Boost"><i class="soon"></i><i class="full"></i></div></div></div>
+        <div class="tank">${glyph('boost')}${FLAME}<div class="meter" role="img" aria-label="Boost"><i class="soon"></i><i class="full"></i></div></div>
+        <div class="power" data-s="empty"><p><b></b>${glyph('power')}</p><div class="slot"><i class="arc"></i><span class="p-sign"></span></div></div></div>
       <div class="tools">
         <button class="tool" id="reset" aria-label="Back on track"><span class="say">Back on track ${glyph('reset')}</span><span class="face-of">${TRACK}</span>${glyph('reset')}</button>
         <button class="tool" id="sound"><span class="face-of"></span>${glyph('mute')}</button>
@@ -57,6 +62,7 @@ export class Hud {
     // On a phone the meters live round the thumb buttons instead.
     Object.assign(this.el, { note: q('.note'), call: q('.call'), warn: q('.warn'), reset: q('#reset'), sound: q('#sound'), digit: q('.place b'), suffix: q('.place i'), tank: touch ? q('.tbw.boost', pads) : q('.tank'), stages: touch ? q('.tbw.drift', pads) : q('.stages') });
     this.el.fill = touch ? q('.arc', this.el.tank) : q('.meter .full'); this.el.soon = q('.meter .soon'); this.el.press = q('.tank .glyph'); pads.classList.toggle('flying', this.plane); pads.classList.toggle('riding', ev.kind === 'bike');
+    const pw = touch ? q('.tbw.power', pads) : q('.power'); Object.assign(this.el, { power: pw, sign: q('.p-sign', pw), called: q('b', pw), use: q('.power .glyph') }); this.power(undefined, false);
     this.leaning = ['.info', '.map', '.dash', '.call'].map(s => q(s)); this.turns = corners(path); this.home = turning(path);
     // A button that keeps the focus would be pressed again by the drift key.
     for (const [b, f] of [['reset', h.reset], ['pause', h.pause], ['sound', () => { toggleMute(); this.hear(); }]] as const) { const e = q('#' + b); e.onclick = () => { e.blur(); if (b === 'reset') this.trouble = 0; f(); }; }
@@ -75,6 +81,16 @@ export class Hud {
     const e = this.el.stars, b = e.querySelector('b')!; if (this.fresh('stars', String(n))) { b.textContent = String(n); e.setAttribute('aria-label', `${n} ${n === 1 ? 'star' : 'stars'}`); }
     if (more && !calm()) for (const [x, to] of [[e.firstElementChild!, 1.45], [b, 1.18]] as const) x.animate([{ transform: 'scale(1)' }, { transform: `scale(${to})`, offset: .3, easing: 'cubic-bezier(.2,.7,.3,1)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
   }
+  /** The slot: what is in it, whether it has somebody to go for, and how much is left of one that is at work, 1 to 0. */
+  power(id: PowerId | undefined, aims: boolean, runs?: { id: PowerId; left: number }) {
+    const { power: e, sign, called, use } = this.el, s = id ? aims ? 'aim' : 'held' : runs ? 'run' : 'empty', show = id ?? runs?.id;
+    if (this.fresh('slot', `${s}${show}`)) { e.dataset.s = s; use.classList.toggle('tap', s === 'aim'); }
+    if (this.fresh('power', String(show))) { sign.innerHTML = show ? powerIcon(show) : SPARK; called.textContent = show ? touch ? POWERS[show].name.split(' ')[0] : POWERS[show].name : ''; if (show) e.style.setProperty('--p', POWERS[show].color); e.setAttribute('aria-label', show ? POWERS[show].name : 'No power-up'); }
+    if (this.fresh('held', String(id)) && id && !calm()) sign.animate([{ transform: 'scale(.2) rotate(-30deg)' }, { transform: 'scale(1.45) rotate(6deg)', offset: .5, easing: 'cubic-bezier(.3,0,.3,1)' }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.7,.3,1)' });
+    if (this.fresh('runs', runs ? runs.left.toFixed(2) : '')) { e.style.setProperty('--f', runs ? runs.left.toFixed(3) : '0'); if (runs) e.style.setProperty('--run', POWERS[runs.id].color); e.classList.toggle('late', !!runs && runs.left < .22); }
+  }
+  /** The button was pressed with nobody near enough to hit. */
+  refuse() { if (!calm()) (this.el.sign.parentElement as HTMLElement).animate([{ translate: '0' }, { translate: '-5px' }, { translate: '5px' }, { translate: '-3px' }, { translate: '0' }], { duration: 240 }); }
   tick(p: Me, place: number, time: number, all: Racer[], frame: number) {
     const dt = clamp(time - this.t, 0, .1); this.t = time;
     this.standing(p, Math.min(place, this.count), dt); this.set('speed', String(Math.round(('pace' in p ? p.pace as number : Math.abs(p.v)) * 5.4)));

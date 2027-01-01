@@ -6,7 +6,7 @@ import { baySea } from './bay_sea';
 
 /** The greenhouse, the Beach House and the open air: one or two true things to each. */
 /** Sizes of the races these belong to. Their files load one by one, so nothing is imported from them here; test/climate_shore.test.ts keeps the two in step. */
-export const SIZES = { glass: { x: 138, z: 110 }, table: { x: 152, z: 50, y: 40 }, party: { x: 200, z: 135 }, cabs: [[-70, -76, 1], [-28, -76, 1], [14, -76, 1], [-46, -16, -1], [-8, -16, -1]], rock: { x: 1330, z: -240, sea: -7 } };
+export const SIZES = { glass: { x: 138, z: 110 }, table: { x: 158, z: 50, y: 40 }, party: { x: 200, z: 135 }, cabs: [[-70, -76, 1], [-28, -76, 1], [14, -76, 1], [-46, -16, -1], [-8, -16, -1]], rock: { x: 1330, z: -240, sea: -7 } };
 const { glass: { x: X, z: Z }, table: TABLE, party: ROOM, cabs: CABS, rock: ROCK } = SIZES, T = TABLE.y;
 /** Seconds that stand still for people who asked for less motion. */
 const clock = () => { const t = { value: 20 }; return { t, tick: (now: number, moving: boolean) => { t.value = moving ? now : 20; } }; };

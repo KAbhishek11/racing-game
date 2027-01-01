@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { V, clamp, damp, lerp, newFrame } from './path';
 import { GRAVITY } from './physics';
 import { AiPlane, PlayerPlane, Spring, dodge, follow, hoopOff, turnTo } from './plane';
-import type { Controls, World } from './racers';
+import type { Controls, Woe, World } from './racers';
 import type { Spec } from './specs';
 
 /**
@@ -77,7 +77,7 @@ export class PlayerCopter extends PlayerPlane {
   }
   protected speed(dt: number, c: Controls) {
     const t = this.tune, was = this.v; this.halt = c.brake && !this.finish;
-    const cap = this.halt ? 0 : t.top * (this.boosting ? t.boostTop : 1) * lerp(1, .8, this.hard) * (this.slow > 0 ? .95 : 1) * (this.finish ? .62 : 1) * (1 - COPTER.ease * Math.abs(this.steer)), e = cap - this.v;
+    const cap = this.halt ? 0 : t.top * (this.boosting ? t.boostTop : 1) * this.extra * lerp(1, .8, this.hard) * (this.slow > 0 ? .95 : 1) * (this.finish ? .62 : 1) * (1 - COPTER.ease * Math.abs(this.steer)), e = cap - this.v;
     const push = this.halt ? -clamp(this.v * 2.4, 6, 48) : e > 0 ? Math.min(e * 1.7 + 1.5, t.accel) * (this.boosting ? 2.2 : 1) : Math.max(e * (this.hard > .5 ? 2 : 1.4), -30);
     this.v = Math.max(0, this.v + push * dt); if (dt > 0) this.gain += ((this.v - was) / dt - this.gain) * damp(10, dt);
   }
@@ -117,6 +117,10 @@ export class AiCopter extends AiPlane {
     for (let i = 2 * n - 1; i >= 0; i--) { const a = i % n; this.limit[a] = Math.min(this.limit[a], Math.sqrt(this.limit[(a + 1) % n] ** 2 + 2 * 26 * p.ds)); }
   }
   shoved(way: THREE.Vector3, by: number) { super.shoved(way, by); if (this.yaw === this.yaw) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); this.bank.d -= (c * way.x - s * way.z) * by * .3; this.nod.d += (s * way.x + c * way.z) * by * .3; } }
+  /** A knock sends its body spinning round under the rotor, tipped over to the side it was thrown to. */
+  protected reel(w: Woe) {
+    if (w.kind === 'glue') { super.reel(w); return; } const x = clamp(w.t / 1.9, 0, 1); if (x >= 1) return; const lie = Math.sin(Math.PI * Math.sqrt(x)); this.quat.setFromEuler(e1.set(this.nod.x - .35 * lie * Math.cos(x * 9), this.yaw - w.side * Math.PI * 4 * (1 - (1 - x) ** 2), clamp(this.bank.x, -1, 1) * (1 - lie) - w.side * .95 * lie, 'YXZ')); this.work = 1 + .3 * lie;
+  }
   protected attitude(dt: number, _time: number, way: THREE.Vector3, pull: number) {
     // Straight up or down there is no telling where it is heading: it keeps the way it faced.
     const flat = Math.hypot(way.x, way.z), want = Math.atan2(-way.x, -way.z); if (this.yaw !== this.yaw) { this.yaw = want; this.was = this.v * flat; this.rose = this.v * way.y; } this.yaw += turnTo(this.yaw, want) * damp(16 * clamp(flat * 2.5, 0, 1), dt);

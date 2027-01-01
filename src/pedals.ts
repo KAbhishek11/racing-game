@@ -14,7 +14,8 @@ const within = (p: Place, x: number, y: number, more = 0) => p.round ? Math.hypo
 export class Pedals {
   private fingers = new Map<number, { on?: Pad; gas: boolean }>(); private left = -1e9;
   has(p: Pad) { for (const f of this.fingers.values()) if (f.on === p || p === 'gas' && f.gas && f.on !== 'brake') return true; return false; }
-  down(id: number, on: Pad, now: number) { this.fingers.set(id, { on, gas: on === 'gas' || on !== 'brake' && !this.has('gas') && now - this.left < HOP }); }
+  /** `on` is undefined for the power-up, which is not held but may take the gas along. */
+  down(id: number, on: Pad | undefined, now: number) { this.fingers.set(id, { on, gas: on === 'gas' || on !== 'brake' && !this.has('gas') && now - this.left < HOP }); }
   move(id: number, x: number, y: number, places: Record<Pad, Place>) {
     const f = this.fingers.get(id); if (!f) return; const to = PADS.find(p => within(places[p], x, y));
     if (to) { f.on = to; if (to === 'gas') f.gas = true; } else if (f.on && f.on !== 'gas' && !within(places[f.on], x, y, STRAY)) f.on = undefined; // the gas itself stays down wherever the thumb goes

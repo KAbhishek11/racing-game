@@ -49,7 +49,7 @@ const STAINS: V3[] = [[-60, 52, 22], [-4, -1, 21], [110, -40, 13], [150, 100, 26
 export const HOUSE: Record<string, Make> = {
   /** Breakfast is on the table: the tea, the cocoa and the pancakes steam. */
   dining: room((s, u) => weather(u, undefined,
-    steaming([{ at: [150, 10.5, 31], size: [8, 30], much: 1 }, { at: [-8, 9.5, -41], size: [7, 28], much: 1.1 }, { at: [84, 3.6, 32], size: [6, 17], much: .7 }], s, u))),
+    steaming([{ at: [150, 10.5, 31], size: [8, 30], much: 1 }, { at: [-8, 9.5, -41], size: [7, 28], much: 1.1 }, { at: [30, 3.6, 69.6], size: [6, 17], much: .7 }], s, u))),
   /** The reading lamp and the lights in the den glow. The room was right as it was. */
   living: room((s, u) => weather(u, shades(u, s, [{ at: [-97, 68, -62], color: '#ffb469', much: 2.6, r: 11 }, { at: [-98, 23, 12], color: '#ffb469', much: 1, r: 9 }]))),
   bedroom: room((s, u) => weather(u, shades(u, s, [{ at: [-124, 52, -98], color: '#ffb071', much: 1.6 }, { at: [-34, 45, -99], color: '#ffbb74', much: 1 }, { at: [92, 65, 71], color: '#ffbb74', much: 1.3 }], { haze: STARRY }))),

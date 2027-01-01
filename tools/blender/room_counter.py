@@ -14,7 +14,7 @@ MATS = {**van.MATS, 'art_coldlid': (None, 0, .13, 0, 0), 'art_tubband': (None, 0
 ART = {**van.ART}
 PANO = (72, 30, 40)
 # Where the driver looks from, start to finish; then the whole of it from above, and the sights one by one
-VIEWS = [((98, 3.6, 42), (98, 1.5, 62), 64), ((98, 3.6, 84), (97, 2, 104), 64), ((97, 3.6, 134), (84, 1.5, 164), 64), ((62, 3.6, 180), (30, 1, 180), 64), ((12, 3.6, 180), (-12, 1, 179), 64), ((-72, 7, 150), (-72, 3.6, 124), 64), ((-72, 7, 100), (-66, 4, 70), 64), ((-39, 11, 46), (-42, 9.6, 80), 64),
+VIEWS = [((98, 3.6, 42), (98, 1.5, 62), 64), ((98, 3.6, 84), (97, 2, 104), 64), ((97, 3.6, 134), (84, 1.5, 164), 64), ((62, 3.6, 180), (30, 1, 180), 64), ((60, 3.6, 180), (28, 1, 168), 64), ((24, 3.6, 160), (22, 1, 130), 64), ((14, 3.6, 94), (-14, 1, 108), 70), ((-18, 3.6, 116), (-18, 1, 140), 64), ((92, 44, 170), (0, -4, 118), 60), ((-72, 7, 150), (-72, 3.6, 124), 64), ((-72, 7, 100), (-66, 4, 70), 64), ((-39, 11, 46), (-42, 9.6, 80), 64),
          ((-52, 14.6, 90.5), (-84, 10, 89), 64), ((-95, 7, 24), (-92, 3.4, -6), 64), ((-68, 5.4, -40), (-64, 1, -72), 64), ((-44, 4.6, -100), (0, 5, -100), 64), ((24, 5, -100), (60, 1, -98), 64), ((97, 3.6, -80), (84, 1.5, -50), 64), ((65, 3.6, -40), (68, 1, -6), 64), ((78, 3.6, 2), (98, 1.5, 34), 64),
          ((6, 62, 20), (104, -14, 72), 74), ((20, 60, 60), (-90, -10, 60), 76), ((10, 50, 60), (60, 0, -110), 70), ((50, 24, 60), (84, 10, 110), 58), ((-30, 22, 130), (-96, 14, 184), 56), ((-14, 26, -40), (-92, 14, -60), 58)]
 ROAD, TAPE = '#cf558c', '#f48fb4'
@@ -115,15 +115,15 @@ def course(L, rd, rng):
                 T('matte', strip(rd, s, e, lambda q: d(q) - .5, lambda q: d(q) + .5, h), TAPE); [T('matte', strip(rd, q, min(q + .9, e - .1), lambda u: d(u) - .5, lambda u: d(u) + .5, h + .012), '#fff4ee', .8) for q in np.arange(s + .5, e - .5, 2.6)]; s = e - rng.uniform(-.6, .4)
         for s in np.arange(a * rd.ds + 5, b * rd.ds - 5, 11): T('matte', strip(rd, s, s + 3.4, -.24 + rng.uniform(-.05, .05), .24, .03), '#fff4ee', .8)
     T('steel', box(1.6, .05, 42, .02, 1).at(48, 0, 179), '#e9edee', .4)  # the strip over the joint between counter and bench
-    napkins(L, rd, rng); wafer(L, rd, rng); flaps(); lid(); patches(L, rd, rng)
+    napkins(L, rd, rng); wafer(L, rd, rng); flaps(); lid(); van.folding(-25.4, 48.9, 81, 158.95, ('x1', 'z1')); patches(L, rd, rng)
 
 
 def napkins(L, rd, rng):
-    """Paper napkins that have slid out of their box, one over the other, straight across the road. They lie flat where the cars go and curl up at the ends."""
+    """Paper napkins that have slid out of their box, one over the other, straight across the road on the table. They lie flat where the cars go and curl up at the ends."""
     for k, (x, z, r, c) in enumerate(((13, 181, .16, '#fbf3ea'), (20.4, 178.8, -.12, '#f3a9c0'), (27, 180.8, .3, '#fdf6ee'))):
         ca, sa = math.cos(r), math.sin(r)
         def y(X, Z): off = max(0, abs(-sa * X + ca * Z + z - 180) - 6.6); return .05 + k * .045 + .12 * off ** 1.5 * (.55 + .45 * math.sin(X * .8 + k)) * (abs(X) / 9.5) ** 2 + .02 * math.sin(X * 2.2 + k) * math.sin(Z * 1.7)
-        def cloth_(us, vs, h, col): n, m = len(us), len(vs); T('cotton', Geo([(X, y(X, Z) + h, Z) for Z in vs for X in us], [(j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1) for j in range(m - 1) for i in range(n - 1)]).at(x, 0, z, ry=r), col, 1.)
+        def cloth_(us, vs, h, col): n, m = len(us), len(vs); T('cotton', Geo([(X, y(X, Z) + h, Z) for Z in vs for X in us], [(j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1) for j in range(m - 1) for i in range(n - 1)]).at(x, 0, z, ry=r).at(-20, 0, -180).at(0, 0, 0, ry=-PI / 2).at(24, 0, 140), col, 1.)
         u = np.linspace(-9.5, 9.5, 13); cloth_(u, u, 0, c); pr = '#e8618c' if k != 1 else '#fff6ee'; e = np.linspace(-8, 8, 11)
         for q in (-1, 1): cloth_(e, (q * 7.9 - .3, q * 7.9 + .3), .025, pr); cloth_((q * 7.9 - .3, q * 7.9 + .3), e, .027, pr)
 
@@ -168,7 +168,7 @@ def patches(L, rd, rng):
     # Sprinkles, thick in the middle and thinning out, in a stream from the tipped tub
     p = patch(L, 'SPRINKLES')
     def on(r): a, q = r.uniform(0, 2 * PI), math.sqrt(r.random()) * 1.1; s, d = p['s'] + math.sin(a) * p['len'] / 2 * q, p['d'] + math.cos(a) * p['w'] * q; return lay(rd, s, d, .02 + r.random() * .12) if abs(d) < 5.8 else None
-    sprinkle(P, rng, 170, on); sprinkle(P, rng, 45, lambda r: (lambda t: lambda g: g.at(-12.4 + 2 * t + r.normal(0, .8 + t), .02 + r.random() * .3 * (1 - t), 167.6 + 7 * t))(r.random()))
+    sprinkle(P, rng, 170, on); sprinkle(P, rng, 45, lambda r: (lambda t: lambda g: g.at(-5.6 - 7 * t, .02 + r.random() * .3 * (1 - t), 134.6 + 2 * t + r.normal(0, .8 + t)))(r.random()))
     # Soft serve: the last turns of a swirl, sunk into its own puddle
     p = patch(L, 'SOFT SERVE'); n = 60; t = np.linspace(0, 1, n); w = [rd.at(p['s'] + math.sin(a * 6.6 * PI) * (.4 + 4.7 * a), p['d'] + math.cos(a * 6.6 * PI) * (.2 + 2.3 * a), .05 + .12 * (1 - a)) for a in t]; g = tube(w, .34 + .16 * (1 - t), 6); g.v[:, 1] *= .42; P('cream', g, '#fff8ea', .8)
 def trickle(pts, r, col):
@@ -223,7 +223,7 @@ def fallen():
 
 def jar(rng):
     """The tub of sprinkles, on its side with its mouth to the road. The sprinkles against the glass are flat: nobody comes near enough to tell."""
-    h, r = 15, 4.6; R = lambda m, g, t='#ffffff', w=.9: P(m, g.at(0, 0, 0, rx=PI / 2, s=.8).at(-12, 3.7, 158.6), t, w); R('satin', lathe([(0, .5), (r - .35, .5), (r - .3, h * .78), (0, h * .82)], 24), '#e9b7bd', .7)
+    h, r = 15, 4.6; R = lambda m, g, t='#ffffff', w=.9: P(m, g.at(0, 0, 0, rx=PI / 2, s=.8).at(0, 0, 0, ry=-PI / 2).at(3.4, 3.7, 135), t, w); R('satin', lathe([(0, .5), (r - .35, .5), (r - .3, h * .78), (0, h * .82)], 24), '#e9b7bd', .7)
     for i in range(170): R('gloss', sheet(1.05, .34).at(0, 0, 0, rz=rng.uniform(-1.5, 1.5)).at(0, rng.uniform(1, h * .77), r - .27).at(0, 0, 0, ry=rng.uniform(-PI, PI)), SPR[i % 7], .06)
     for p in ([(r - .1, 0), (r, .2), (r, .5), (r - .2, .6)], [(r, h - .6), (r + .1, h), (r - .5, h + .2)]): R('chrome', lathe(p, 26), CHROME, .3)
 
@@ -233,7 +233,7 @@ def things(rng):
     Y = 3.4; van.till(72, 0, 73, ry=-PI / 2 + .04, col='#5f9886'); van.napkins(110.4, 0, 74, ry=-PI / 2, s=.85); [van.coin(x, y, z) for x, y, z in ((107.4, 0, 81), (109.4, 0, 83), (109.2, .22, 83.4), (108.6, 0, 95.2))]; van.cup(110, 0, 26, scoops=('chocolate', 'vanilla'), ry=-1.2); van.sauce(110.2, 0, 116, col='#4a2a1c', name=9, ry=-1.4)
     van.coneholder(109.6, 0, 0, ry=PI / 2, n=3); [van.cone(109.6, 1.4, z, ry=k * 2.1, scoops=f, seed=k + 3, sauce=u) for k, (z, f, u) in enumerate(((-9, ('strawberry',), None), (0, (), None), (9, ('pistachio', 'vanilla'), '#a3202b')))]
     van.carton_(53.4, 0, -46, wide=23, h=10, d=13, ry=PI / 2, col='#8fcdb6'); van.cups(52.8, 0, -29.6, n=7); van.scoopjar(53.6, 0, -4, s=.85); van.flakebox(106, 0, -109, ry=-.12, n=5); van.radio(102, 0, 190, ry=PI + .2)
-    van.bottle(30, 0, 193, ry=2.8, col='#7a4a22', name=9); van.bottle(20, 0, 194, ry=3.4, col='#c8872a', name=10); van.bottle(10, 0, 193, ry=3.0, col='#b02a3c'); van.mug(44, 0, 164, ry=2.2); jar(rng); van.carton_(-96, 0, 181, ry=.62 + .9)
+    van.bottle(30, 0, 193, ry=2.8, col='#7a4a22', name=9); van.bottle(20, 0, 194, ry=3.4, col='#c8872a', name=10); van.bottle(10, 0, 193, ry=3.0, col='#b02a3c'); van.mug(44, 0, 164, ry=2.2); jar(rng); van.scale(3, 0, 111, ry=.35); van.carton_(-96, 0, 181, ry=.62 + .9)
     van.peas(-55.5, Y, 49.5, ry=PI / 2 + .1, s=.95); van.cup(-55.5, Y, 71, scoops=('pistachio',), ry=.6); van.spray(-84, Y, 104, ry=1.2); van.cloth(-43, Y, 101, ry=1.5, seed=2); van.crate(-99, Y, 130, ry=PI / 2); van.softserve(-98.5, 0, -59, ry=PI / 2, s=.87)
     for k in range(16): a, r = k * 2.4, math.sqrt(k / 16) * 13; x, z = math.cos(a) * r * .78, math.sin(a) * r * 1.1; g = ball(3.5, 9, 6, .94); g.v[:, 0] *= 1.16; P('vinyl', g.at(-99 + x, Y + 15.4 + 2.2 * math.sin(k * 1.9), 130 + z, ry=k, rz=.5 * math.sin(k)), ['#f2cc3d', '#f0c330', '#e9d254'][k % 3], .5)
     # Carton of lollies on the freezer, its lid torn off

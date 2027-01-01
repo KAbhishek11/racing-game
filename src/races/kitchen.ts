@@ -14,10 +14,10 @@ const I = ISLAND.y + .1;
 /**
  * Off the island up a ramp, over a bread board to the long worktop, back past the toaster, across the hob under a swinging
  * ladle, through the flour, over the full sink on a drying rack, and off the end of the worktop
- * down to a long ramp that brings it back to the island.
+ * after a wide loop round the cake stand, down to a long ramp that brings it back to the island.
  */
 export const KITCHEN: PathDef = {
-  halfWidth: 6, bank: .05, banks: [{ from: [-34, -10], to: [-58, -34], bank: .012 }, { from: [-58, -80], to: [-92, -101], bank: .012 }, { from: [170, 0], to: [179.5, 38], bank: .03 }], // leaning less on both ends of the bridge and after the rack: the lean lifts the road, and cars would skip off it
+  halfWidth: 6, bank: .05, banks: [{ from: [-34, -10], to: [-58, -34], bank: .012 }, { from: [-58, -80], to: [-92, -101], bank: .012 }, { from: [170, 0], to: [152, 28], bank: .03 }, { from: [150, 31], to: [142.3, 68], bank: .012 }, { from: [189.6, 81], to: [167, 54.6], bank: .03 }], // leaning less on both ends of the bridge and after the rack: the lean lifts the road, and cars would skip off it
   grounds: [
     { ...ISLAND, kind: 'wood' }, { x0: PROP.x - 12, x1: PROP.x + 12, z0: PROP.z - 8.5, z1: PROP.z + 8.5, y: PROP.y, kind: 'book' }, { x0: -150, x1: 206, z0: -160, z1: -82, y: 0, kind: 'stone' },
     // The window worktop, with a hole where the sink is.
@@ -28,12 +28,14 @@ export const KITCHEN: PathDef = {
     [29, I, 22], [40.6, I, 17.3], [45.4, I, 6], [40.6, I, -5.3], [28, I + .4, -10], [10, -11.4, -10], [-10, -6.6, -10], [-27, -2.4, -10], [-42, .1, -10.4], [-53, 1.1, -15], [-58, 1.5, -25],
     [-58, 1.5, -44], [-58, 1.5, -64], [-58, 1.5, -84], [-62, 1.2, -95.5], [-73, .7, -101], [-88, .1, -101], [-103, .1, -101], [-114.6, .1, -105.7], [-119.3, .1, -117], [-114.6, .1, -128.3], [-103, .1, -133],
     [-84, .1, -133], [-62, .1, -132.5], [-43, .1, -127], [-26, .1, -119], [-8, .1, -115.5], [14, .1, -115], [36, .1, -115], [58, .1, -112], [80, .1, -108], [102, .1, -109], [124, .1, -112],
-    [143, .1, -110], [160, .1, -101.5], [169, .1, -86], [170, .1, -68], [170, .1, -48], [170, .1, -26], [170, .1, -4], [174, .1, 10], [180, .1, 23], [179.5, .2, 38], [170.5, .7, 50], [156, 1.9, 54.6], [142, 3.9, 54.6], [128, 5.9, 54.4],
+    [143, .1, -110], [160, .1, -101.5], [169, .1, -86], [170, .1, -68], [170, .1, -48], [170, .1, -26], [170, .1, -4],
+    // Round the cake stand and over itself: the ramp to the leap starts where the big bend ends.
+    [168.6, .1, 6], [163, .1, 16], [154, .1, 26], [146.5, .1, 37], [143, .1, 50], [142.3, .1, 64], [143, .1, 80], [147.5, .1, 91.5], [156, .1, 99.6], [167, .1, 102.5], [178, .1, 99.6], [186, .2, 91.5], [189.6, .5, 81], [189.6, 1.4, 70], [186.2, 2.5, 61], [178, 3.7, 55.8], [167, 5, 54.6], [156, 6.2, 54.6], [142, 7.4, 54.6], [128, 8.5, 54.4],
     // The leap: 24 across, then down a long ramp that falls the way the cars do, propped on a stool by the end of the island.
-    [121, 6.8, 54.2], [114, 2.4, 54.1], [105, -.3, 54], [92, -4, 54], [80, -7.4, 54], [68, -10.6, 54], [58, -13.1, 54], [50, -14.6, 54], [42, I, 54], [35, I, 54],
+    [121, 9, 54.2], [114, 3.6, 54.1], [105, -.3, 54], [92, -4, 54], [80, -7.4, 54], [68, -10.6, 54], [58, -13.1, 54], [50, -14.6, 54], [42, I, 54], [35, I, 54],
   ],
   gap: { from: [128, 54.4], to: [105, 54] },
-  pads: [[-64, 22, 0], [16, -10, 0], [-80, -133, -2.4], [150, 54.6, 0], [112, -110.5, 2.4]],
+  pads: [[-64, 22, 0], [16, -10, 0], [-80, -133, -2.4], [136, 54.5, 0], [112, -110.5, 2.4]],
   surfaces: [
     { id: 'block', kind: 'wood', from: [24, 54], to: [-60, 54], y: I },
     { id: 'block2', kind: 'wood', from: [-58, 22], to: [38, -7.2], y: I },
@@ -43,7 +45,7 @@ export const KITCHEN: PathDef = {
     { id: 'hob', kind: 'metal', from: [-22, -117.5], to: [38, -114.8], y: .14 },
     { id: 'drainer', kind: 'metal', from: [169.4, -83], to: [170, -52], y: .14 },
     { id: 'rack', kind: 'metal', from: [170, -51], to: [170, 1], y: .26, rail: true },
-    { id: 'stone2', kind: 'stone', from: [170, 2], to: [175, 12], y: .02 },
+    { id: 'stone2', kind: 'stone', from: [170, 2], to: [165, 13], y: .02 },
   ],
   narrows: [{ id: 'bridge', from: [-58, -28], to: [-58, -80], halfWidth: 3.9 }, { id: 'rack', from: [170, -50], to: [170, -3], halfWidth: 4.8 }],
   patches: [
@@ -65,7 +67,7 @@ const ON_STONE: [number, number, number, number][] = [
   [66, -91, 7.6, 7], [84, -90, 2.6, 5.2], [89, -90, 2.6, 5.2], // mixing bowl, eggs
   [141, -137, 10.6, 22], [168, -138, 6, 18], [186, -128, 6.6, 27], [184, -146, 6.6, 27], [196, -110, 4.6, 14], // kettle, tea, coffee and pasta jars, mug
   [140, -88, 3.6, 11], [199, -58, 3, 15], // glass, washing-up liquid
-  [156, 14, 8.6, 9], [144, 24, 4.2, 8], [195, 62, 9, 30], [146, 84, 10.4, 10], [172, 86, 6, 21], [150, 34, 4, 7], // fruit bowl, lemon, herb pot, cake stand, milk bottle, apple
+  [140, 10, 8.6, 9], [166, 36, 4.2, 8], [193, 20, 9, 30], [166, 80, 10.4, 10], [181, 37, 6, 21], [172, 29, 4, 7], // fruit bowl, lemon, herb pot, cake stand, milk bottle, apple
 ];
 /** The same for the island. */
 const ON_ISLAND: [number, number, number, number][] = [
