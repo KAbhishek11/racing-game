@@ -13,7 +13,7 @@ export const REACH = { car: 2.2, air: 3.5 }, QUIET = { start: 75, end: 45 };
 /** Free space round a star: to furniture and to anything that moves. Height over the road. */
 const ROOM = { car: 1.7, air: 3 }, HEIGHT = 1.15;
 /** Small repeatable random numbers. */
-const dice = (seed: number) => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+export const dice = (seed: number) => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const f = newFrame(), a = V(), quat = new THREE.Quaternion();
 
 /** Distance from q to something solid; 0 inside. */
@@ -26,27 +26,35 @@ export function sweep(w: World) {
   sweeps.set(w, out); return out;
 }
 /** Whether q has nothing solid near it, now or ever. */
-function free(w: World, q: THREE.Vector3, room: number) {
+export function free(w: World, q: THREE.Vector3, room: number) {
   for (const c of w.colliders) if (gapTo(q, c) < room) return false; for (const c of sweep(w)) if (gapTo(q, c) < room + .3) return false; return true;
 }
 
 /** A star on the road, `d` to the side; undefined where one must not lie: over a jump or in a loop, on a spill, where cars land, at the rail, or on the outside of a bend, where reaching for it ends in the wall. */
-function onRoad(w: World, at: number, d: number): Star | undefined {
+export function onRoad(w: World, at: number, d: number, high = HEIGHT, room = ROOM.car): Star | undefined {
   const p = w.path, i = p.index(at), s = p.wrap(at); let hw = p.hw[i];
   for (let o = -14; o <= 10; o++) { const j = (i + o + p.n) % p.n; if (p.loop[j] || p.gap[j]) return; hw = Math.min(hw, p.hw[j]); }
   let k = 0; for (let o = -4; o <= 14; o++) { const x = p.k[(i + o + p.n) % p.n]; if (Math.abs(x) > Math.abs(k)) k = x; }
   const side = hw - 1.9; if (side < 0 || Math.abs(d) > side || Math.abs(k) > .022 && d * Math.sign(k) < -side * .25) return;
   for (const q of p.patches) if (Math.abs(p.delta(q.s, s)) < q.len / 2 + 7 && Math.abs(d - q.d) < q.w + 2.4) return;
   for (const h of p.hops) { const x = p.delta(h.s, s); if (x > -5 && x < 34) return; }
-  p.frame(at, f); const foot = f.pos.clone().addScaledVector(f.right, d), pos = foot.clone().addScaledVector(f.up, HEIGHT); if (!free(w, pos, ROOM.car)) return;
+  p.frame(at, f); const foot = f.pos.clone().addScaledVector(f.right, d), pos = foot.clone().addScaledVector(f.up, high); if (!free(w, pos, room)) return;
   return { at, pos, foot, up: f.up.clone(), right: f.right.clone(), tan: f.tan.clone() };
 }
 /** A star in the air, x to the right of the way through the hoops and y above it. Never in a hoop, and well away from one that sways, as there is no saying where the way runs then. */
-function inAir(w: World, at: number, x: number, y: number): Star | undefined {
-  const p = w.path, s = p.wrap(at), b = w.bounds; for (const g of w.gates) if (Math.abs(p.delta(g.s, s)) < (g.sway && !g.gold ? 20 : 9)) return;
+export function inAir(w: World, at: number, x: number, y: number): Star | undefined {
+  const p = w.path, s = p.wrap(at), b = w.bounds, room = ROOM.air; for (const g of w.gates) if (Math.abs(p.delta(g.s, s)) < (g.sway && !g.gold ? 20 : 9)) return;
   p.frame(at, f); const mid = airway(p, w.gates, at, 0, V()), pos = mid.clone().addScaledVector(f.right, x).addScaledVector(f.up, y);
-  if (b.round && Math.hypot(pos.x, pos.z) > b.x - 3 || Math.abs(pos.x) > b.x - 3 || Math.abs(pos.z) > b.z - 3 || pos.y < 3 || pos.y > b.y - 3 || !free(w, pos, ROOM.air) || !free(w, mid.lerp(pos, .5), ROOM.air - .6)) return;
+  if (b.round && Math.hypot(pos.x, pos.z) > b.x - room || Math.abs(pos.x) > b.x - room || Math.abs(pos.z) > b.z - room || pos.y < room || pos.y > b.y - room || !free(w, pos, room) || !free(w, mid.lerp(pos, .5), ROOM.air - .6)) return;
   return { at, pos, foot: pos, up: f.up.clone(), right: f.right.clone(), tan: f.tan.clone() };
+}
+
+const c = V(), Y = V(0, 1, 0);
+/** Right on the way through the hoops, facing along it and leaning into the bend as the lit arrows under it do; undefined where there is no room. */
+export function onWay(w: World, at: number, room: number): Star | undefined {
+  const p = w.path, b = w.bounds, pos = airway(p, w.gates, at, 0, V()); if (b.round && Math.hypot(pos.x, pos.z) > b.x - room || Math.abs(pos.x) > b.x - room || Math.abs(pos.z) > b.z - room || pos.y < room || pos.y > b.y - room || !free(w, pos, room)) return;
+  const tan = airway(p, w.gates, at + 2, 0, V()).sub(airway(p, w.gates, at - 2, 0, c)).normalize(), right = V().crossVectors(tan, Y).normalize().addScaledVector(Y, -clamp(p.k[p.index(at)] * 7, -.45, .45)); right.addScaledVector(tan, -right.dot(tan)).normalize();
+  return { at, pos, foot: pos, up: V().crossVectors(right, tan), right, tan };
 }
 
 /** Lays out `count` stars: the same number on every lap, some alone and some three in a row, each group somewhere in its own part of the lap. */
@@ -75,6 +83,12 @@ export function scatter(w: World, count: number, seed: number): Star[] {
   return out.sort((x, y) => x.at - y.at);
 }
 
+/** Whether the way from `was` to `to`, the last frame and this one, came close enough to s. Height matters less than aim. */
+export function passed(was: THREE.Vector3, to: THREE.Vector3, s: Star, reach: number) {
+  const dx = to.x - was.x, dy = to.y - was.y, dz = to.z - was.z, l = dx * dx + dy * dy + dz * dz, x = s.foot.x - was.x, y = s.foot.y - was.y, z = s.foot.z - was.z, t = l ? clamp((x * dx + y * dy + z * dz) / l, 0, 1) : 0;
+  const ox = x - dx * t, oy = y - dy * t, oz = z - dz * t, up = ox * s.up.x + oy * s.up.y + oz * s.up.z; return ox * ox + oy * oy + oz * oz - up * up * .55 < reach * reach;
+}
+
 const enum Is { Waiting, Caught, Gone }
 /** Stars lying about in one race (or one leg of it). main.ts moves them once a frame and gets back how many were caught. */
 export class Stars {
@@ -91,15 +105,10 @@ export class Stars {
     for (let i = this.first; i < this.list.length; i++) {
       const s = this.list[i], d = s.at - on; if (d > 14) break; if (this.is[i] === Is.Caught) this.age[i] += dt;
       if (this.is[i] === Is.Caught && this.age[i] > FLY || this.is[i] === Is.Waiting && d < -14) this.is[i] = Is.Gone;
-      if (this.is[i] === Is.Waiting && !p.finish && this.near(s, p.pos)) { this.is[i] = Is.Caught; n++; }
+      if (this.is[i] === Is.Waiting && !p.finish && passed(this.was, p.pos, s, this.reach)) { this.is[i] = Is.Caught; n++; }
     }
     while (this.first < this.list.length && this.is[this.first] === Is.Gone) this.first++;
     this.was.copy(p.pos); this.draw(now, on, p.pos); return n;
-  }
-  /** Whether the way from the last frame to this one came close enough. Height matters less than aim. */
-  private near(s: Star, to: THREE.Vector3) {
-    const dx = to.x - this.was.x, dy = to.y - this.was.y, dz = to.z - this.was.z, l = dx * dx + dy * dy + dz * dz, x = s.foot.x - this.was.x, y = s.foot.y - this.was.y, z = s.foot.z - this.was.z, t = l ? clamp((x * dx + y * dy + z * dz) / l, 0, 1) : 0;
-    const ox = x - dx * t, oy = y - dy * t, oz = z - dz * t, up = ox * s.up.x + oy * s.up.y + oz * s.up.z; return ox * ox + oy * oy + oz * oz - up * up * .55 < this.reach * this.reach;
   }
   private draw(now: number, progress: number, to: THREE.Vector3 | undefined) {
     const l = this.look; l.begin(now);

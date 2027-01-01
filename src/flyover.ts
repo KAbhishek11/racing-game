@@ -11,13 +11,13 @@ const ROAD = { speed: 44, ahead: 27, high: [6.5, 3.1], fov: [66, 40], way: [[4, 
 interface Shot { /** Where on the lap it sets off, 0 to 1. */ s: number; /** Height over the road there and at the end of the stretch. */ high?: [number, number]; /** Which side of the grid it passes on: 1 right, -1 left, away from the player. */ side?: 1 | -1; /** How much nearer or further out than usual it passes, and how much higher. */ wide?: number; up?: number }
 /** The best stretch of each lap to show, and the free side of the grid. test/flyover.test.ts makes sure that nothing is in the way. */
 export const SHOTS: Record<string, Shot> = {
-  kitchen: { s: .276, up: .8 }, dining: { s: .285, up: .7 }, living: { s: .165 }, bedroom: { s: .33 }, garage: { s: .8015, high: [10, 3.2], side: 1 }, stairs: { s: .138 }, sewing: { s: .147, high: [10, 3.2] }, attic: { s: .822, wide: 1.7 }, tower: { s: .717 }, garden: { s: .694 }, pool: { s: .551, high: [10, 3.2] }, balcony: { s: .637 }, games: { s: .583 }, final: { s: .447, high: [10, 3.2] },
-  counter: { s: .87 },
-  freezer: { s: .5 },
-  cab: { s: .74 },
-  rooftops: { s: .5 },
-  airmail: { s: .76 },
-  lighthouse: { s: .44 },
+  kitchen: { s: .2457, up: .8 }, dining: { s: .2529, up: .7 }, living: { s: .1471 }, bedroom: { s: .4152 }, garage: { s: .7936, high: [10, 3.2], side: 1, wide: 1.2 }, stairs: { s: .1228 }, sewing: { s: .1382, high: [10, 3.2] }, attic: { s: .8426, wide: 1.7 }, tower: { s: .7079 }, garden: { s: .6655 }, pool: { s: .4777, high: [10, 3.2] }, balcony: { s: .5897 }, games: { s: .5814 }, final: { s: .4192, high: [10, 3.2] },
+  counter: { s: .8848 },
+  freezer: { s: .5452 },
+  cab: { s: .776 },
+  rooftops: { s: .4316 },
+  airmail: { s: .7614 },
+  lighthouse: { s: .3988 },
 };
 
 const f = newFrame(), q = V(), Y = V(0, 1), roll = new THREE.Quaternion(), was = V(), turn = new THREE.Quaternion(), m = new THREE.Matrix4();

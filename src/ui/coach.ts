@@ -21,7 +21,7 @@ const FLAME = '<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path f
 const LAND = '<svg class="land" viewBox="0 0 44 44" aria-hidden="true"><path class="r" d="M4 40 15 8h14l11 32z"/><path class="s" d="M20.500 12h3l.4 5h-3.800zM19.700 21h4.600l.5 7h-5.600zM18.800 32h6.400l.4 6h-7.200z"/><path class="w" d="m22 34-9-10h5.500V8h7v16H31z"/></svg>';
 const ring = new Vector3();
 /** The on-screen control a prompt sits beside when thumbs are driving. */
-const AT: Partial<Record<Lesson, string>> = { gas: '#t-gas', ease: '#t-gas', steer: '#stick i', fly: '#stick i', climb: '#stick i', stall: '#stick i', drift: '#t-drift', line: '#stick i', bend: '#stick i', turn: '#t-drift', boost: '#t-boost', gust: '#t-boost', lift: '#stick i', hover: '#t-brake', land: '#stick i' };
+const AT: Partial<Record<Lesson, string>> = { gas: '#t-gas', ease: '#t-gas', steer: '#stick i', fly: '#stick i', climb: '#stick i', stall: '#stick i', drift: '#t-drift', line: '#stick i', bend: '#stick i', turn: '#t-drift', boost: '#t-boost', gust: '#t-boost', lift: '#stick i', hover: '#t-brake', power: '#t-power', land: '#stick i' };
 type Box = { x: number; y: number; w: number; h: number };
 
 /** Shows how to drive, at the moment each control is useful, and stops once the player has the hang of it. What to teach is decided in lessons.ts; this looks at the player and draws. */
@@ -38,9 +38,9 @@ export class Coach {
     return new Lessons(kind, { done: list(kept?.done), again: list(kept?.again), shown: { ...kept?.shown } }, m => store.set(KEY, JSON.stringify(m)));
   }
 
-  /** count: seconds left on the start countdown, 0 once racing. */
-  tick(dt: number, p: Player, count: number, time: number) {
-    const s = this.look(dt, p, count, time), fresh = !this.lessons.memory.done.includes('gas'), n = this.lessons.tick(dt, s), show = settings.hints || n?.id === 'gas' && (fresh || n === this.shown) ? n : undefined; // with the hints switched off too, everybody is told once that there is a gas pedal now
+  /** count: seconds left on the start countdown, 0 once racing. power: there is one in the slot that would do something now. */
+  tick(dt: number, p: Player, count: number, time: number, power = false) {
+    const s = { ...this.look(dt, p, count, time), power }, fresh = !this.lessons.memory.done.includes('gas'), n = this.lessons.tick(dt, s), show = settings.hints || n?.id === 'gas' && (fresh || n === this.shown) ? n : undefined; // with the hints switched off too, everybody is told once that there is a gas pedal now
     if (show !== this.shown) { if (show) this.draw(show, s.rise); else this.clear(); }
     if (show && this.box) this.follow(show, s, p);
   }
@@ -53,7 +53,7 @@ export class Coach {
     const hand = readControls(this.plane), g = fly && gates.length ? gates[fly.nextGate % gates.length] : undefined;
     const ask = AUTO ? { steer: p.steerView, pitch: fly ? fly.pitch * 1.5 : 0, gas: true, drift: Math.abs(p.drifting) > .3, boost: p.boosting, brake: false } : hand;
     return {
-      count: Math.max(0, count), time, finish: p.finish > 0, ask: { steer: ask.steer, pitch: ask.pitch, gas: ask.gas, drift: ask.drift, boost: ask.boost, brake: ask.brake, reset: acted('reset') }, v: p.v, steer: p.steerView, drifting: p.drifting, stage: car?.stage ?? 0, boost: p.boost, boosting: p.boosting,
+      count: Math.max(0, count), time, finish: p.finish > 0, ask: { steer: ask.steer, pitch: ask.pitch, gas: ask.gas, drift: ask.drift, boost: ask.boost, brake: ask.brake, reset: acted('reset'), use: acted('use') }, v: p.v, steer: p.steerView, drifting: p.drifting, stage: car?.stage ?? 0, boost: p.boost, boosting: p.boosting,
       offRoad: !!car?.offRoad, lost: !!car?.lost, wrongWay: p.wrongWay, progress: p.progress, ghost: p.ghost, wide: !!car && !!here && p.v > 20 && p.lateral * here.dir < 0 && (Math.abs(p.lateral) > path.widthAt(p.progress) - .95 || car.skid > .6), here, next, dist,
       gate: fly?.nextGate ?? 0, missed: fly?.missed ?? 0, ring: g && fly ? g.s + Math.floor(fly.nextGate / gates.length) * path.length - p.progress : Infinity, rise: g ? g.pos.y - p.pos.y : 0, ...this.side(fly, time), droop: fly?.droop ?? 0, jump: car && this.kind === 'bike' ? this.gap(p, at) : Infinity, air: car?.airborne ? this.air += dt : this.air = 0, thumbs: touch,
     };
@@ -81,7 +81,7 @@ export class Coach {
       steer: () => part(key('steer', 'tap'), 'Steer'), fly: () => part(key('steer', 'tap'), 'Steer') + part(key('climb', 'tap'), 'Climb and dive'),
       climb: () => part(key(way, 'hold'), way === 'up' ? 'Climb to the ring' : this.copter ? 'Sink to the ring' : 'Dive to the ring'), stall: () => part(key('down', 'hold'), 'Dive to speed up'),
       drift: () => part(both('drift'), `<span class="say-start">Hold to drift</span><span class="say-hold">Keep holding</span><span class="say-go">Let go to boost!</span><span class="say-early">Hold it longer</span><span class="charge"><i></i><i></i><i></i>${FLAME}</span>`), line: () => part(key(side, 'tap'), 'Tap to line up'), bend: () => part(key(side, 'hold'), 'Hold to turn'), turn: () => part(both('drift'), 'Turn tighter'),
-      boost: () => part(key('boost', 'hold'), 'Boost!'), gust: () => part(key('boost', 'tap'), 'Boost!'), lift: () => part(key('steer', 'tap'), 'Steer') + part(key('climb', 'tap'), 'Up and down'), hover: () => part(key('brake', 'hold'), 'Hold to hover'), land: () => part(LAND, 'Land straight for a boost'), rings: () => part(RING, 'Fly through the rings'), reset: () => part(key('reset', 'tap'), 'Back on track'),
+      boost: () => part(key('boost', 'hold'), 'Boost!'), gust: () => part(key('boost', 'tap'), 'Boost!'), lift: () => part(key('steer', 'tap'), 'Steer') + part(key('climb', 'tap'), 'Up and down'), hover: () => part(key('brake', 'hold'), 'Hold to hover'), land: () => part(LAND, 'Land straight for a boost'), rings: () => part(RING, 'Fly through the rings'), reset: () => part(key('reset', 'tap'), 'Back on track'), power: () => part(key('power', 'tap'), 'Use your power-up'),
     };
     const box = this.box = document.createElement('div'); box.className = `coach is-${n.id}`; box.dataset.step = n.step; box.setAttribute('role', 'status'); box.innerHTML = `<i class="tail"></i><i class="plate"></i>${body[n.id]()}<i class="tick only">${CHECK}</i>`;
     this.root.append(box); this.root.dataset.coach = n.id; this.keys = [...box.querySelectorAll<SVGElement>('.k')]; this.seen.clear();
@@ -125,7 +125,7 @@ export class Coach {
   /** Keeps the picture in step with the player's own hands. */
   private put(k: string, v: string, f: (v: string) => void) { if (this.seen.get(k) !== v) { this.seen.set(k, v); f(v); } }
   private follow(n: Prompt, s: Sight, p: Player) {
-    const box = this.box!, a = s.ask, down: Record<string, boolean> = { left: a.steer < -.3, right: a.steer > .3, up: a.pitch > .3, down: a.pitch < -.3, gas: a.gas, drift: a.drift, boost: a.boost, brake: a.brake, reset: a.reset };
+    const box = this.box!, a = s.ask, down: Record<string, boolean> = { left: a.steer < -.3, right: a.steer > .3, up: a.pitch > .3, down: a.pitch < -.3, gas: a.gas, drift: a.drift, boost: a.boost, brake: a.brake, reset: a.reset, power: !!a.use };
     down.leftright = down.left || down.right; down.updown = down.up || down.down; let any = false;
     for (const k of this.keys) {
       const id = k.dataset.code ?? k.dataset.k!, on = k.dataset.code ? pressed(k.dataset.code) : !!down[id]; any ||= on; const stick = k.classList.contains('k-stick'); if (!stick) this.put(id, String(on), () => k.classList.toggle('down', on));

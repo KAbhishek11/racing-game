@@ -31,7 +31,7 @@ const RUN: P3[] = [[74, W, 4], [74, .7, -1.5], ...arc(29, -1.4, 45, -6, -23, 0, 
 
 /**
  * Along the windscreen and through the loop, over the road map and the carton of cones on the passenger seat, through the doorway to the worktop and round the melted ice cream,
- * over the aisle on a shelf board, round under the hatch, up the wafer boxes and off: back through the doorway in one leap, down the price board between the seats, under a charm on a string and over the log book behind the wheel.
+ * over the aisle on a shelf board, along under the hatch and round the till, up the wafer boxes and off: back through the doorway in one leap, down the price board between the seats, under a charm on a string and over the log book behind the wheel.
  */
 export const CAB: PathDef = {
   halfWidth: 5.2, bank: .05, banks: [{ from: [74, 6], to: [47, -62, LIP.y], bank: .012 }, { from: [-64, -231], to: [-80, -198], bank: 0 }, { from: [86, -209], to: [74, -235], bank: 0 },
@@ -45,18 +45,20 @@ export const CAB: PathDef = {
     ...arc(-76, -216, 15, -90, -200, D), ...arc(-76, -216, 15, -212, -225, D, 2), ...ramp(D, C, flat([[-83, 0, -201.8], [-79.2, 0, -197.6], ...arc(-98, -182.7, 24, -26, 0, 0, 3), [-74, 0, -176], [-74, 0, -169.4]])),
     [-74, C, -162], [-74, C, -153], ...ramp(C, W, [[-74, -145], [-74, -138], [-73.8, -131], [-73.6, -124], [-73.6, -116.5]]), [-74.4, W, -108], [-78, W, -97], [-84.4, W, -85], [-91, W, -73.5], [-96, W, -62],
     ...arc(-82, -48, 16, 180, 0, W, 7), [-66, W, -54], ...arc(-52, -57, 14, 180, 270, W, 4), [-40, 1, -71], [-20, 1, -71], [0, 1, -71], [20, 1, -71], [38, 1, -71],
-    [52, 1, -71], [66, W, -71], [82, W, -71], ...arc(84, -55, 16, -75, 0, W, 4), [100, W, -44], [100, W, -28], [100, W, -10], ...arc(87, 4, 13, 0, 160, W, 6),
+    [52, 1, -71], [66, W, -71], [82, W, -71], ...arc(84, -55, 16, -75, 0, W, 4), [100, W, -44], [100, W, -28], [100, W, -10], [100, W, 4], [100.6, W, 18], [102.6, W, 32], [104.8, W, 46], [106, W, 60],
+    // Far along the counter and round the till
+    ...arc(82, 78, 24, 0, 180, W, 8), [58, W, 64], [58, W, 52], [59.4, W, 41], [64, W, 29], [70, W, 17],
     ...RUN, leap(8, 12.6), leap(16, 10), ...[24, 32, 42, 52, 62, 72, 80].map(u => leap(u, BOARD(u))), leap(88, LID + .5), leap(94, LID), leap(102, LID), leap(116, LID), leap(128, LID), leap(138, LID),
     ...arc(-8.5, -194, 15, 151.2, 270, D, 6), [2, D, -209], ...ramp(D, D + 5, [[12, -209], [19, -209], [26, -209], [33, -209], [40, -209]]), [49, D + 5, -209], ...ramp(D + 5, D, [[58, -209], [65, -209], [72, -209], [79, -209], [85, -209]]),
     ...arc(86, -222, 13, 80, -90, D, 6), [74, D, -235], [58, D, -235],
   ],
   loop: { x: -30, z: -231, radius: 8.5, shift: 13 },
-  pads: [[32, -234.7, 0], [-74, -128, 0], [82, 9.5, 0]],
+  pads: [[32, -234.7, 0], [-74, -128, 0], [58, 58, 0]],
   // tools/blender/room_cab.py models these objects by id.
   surfaces: [
     { id: 'mat', kind: 'felt', from: [72, -235], to: [12, -233], y: D }, { id: 'dash', kind: 'table', from: [-70, -231], to: [-84, -203], y: D, slope: true },
     { id: 'map', kind: 'card', from: [-83, -201.8], to: [-74, -172], y: C, slope: true, rail: true }, { id: 'carton', kind: 'card', from: [-74, -170.6], to: [-74, -144.6], y: C, slope: true }, { id: 'flap', kind: 'card', from: [-74, -143], to: [-73.6, -118], y: C, slope: true, rail: true },
-    { id: 'steel', kind: 'metal', from: [-75, -106], to: [-66, -57], y: .06 }, { id: 'plank', kind: 'wood', from: [-44, -71], to: [50, -71], y: 1, rail: true }, { id: 'counter', kind: 'stone', from: [100, -50], to: [100, -8], y: .04 },
+    { id: 'steel', kind: 'metal', from: [-75, -106], to: [-66, -57], y: .06 }, { id: 'plank', kind: 'wood', from: [-44, -71], to: [50, -71], y: 1, rail: true }, { id: 'counter', kind: 'stone', from: [100, -50], to: [104, 40], y: .04 },
     { id: 'logbook', kind: 'book', from: [41, -209], to: [57, -209], y: D + 5, slope: true }, { id: 'bend', kind: 'table', from: [89, -209.4], to: [76, -235], y: D },
     { id: 'ramp', kind: 'metal', from: on(-43), to: on(-1.5), y: 5, slope: true, rail: true }, { id: 'board', kind: 'wood', from: on(25), to: on(85), y: 0, slope: true, rail: true }, { id: 'lid', kind: 'table', from: on(90), to: on(125), y: LID, slope: true },
   ],
@@ -77,6 +79,7 @@ export const ON_DASH: [number, number, number, number][] = [
   [-60, -96, 8.6, 15], [-82, -48, 7, 11], [-109, -90, 4.4, 24], [-108, -106, 4.4, 20], // ice cream tub, scoops in their water pot, cones in a stack
 ], ON_COUNTER: [number, number, number, number][] = [
   [87, -20, 3.2, 17], [87, -31, 3.2, 17], [87, -43, 5, 11], [58, -14, 4.6, 12], [57, -92, 6.4, 13], [101, -100, 7, 15], // sauce bottles, cone holder, sprinkles, jar of flakes, tub
+  [74, 57, 7.5, 24], [90, 57, 7.5, 24], [74, 71, 7.5, 32], [90, 71, 7.5, 32], [85, 27, 7, 13], // till, napkins
 ];
 /** The charm hangs from the mirror: where it is tied, and how far down its weight is. The dog's head rocks on its neck. */
 const HOOK: P3 = [6, 66, -204], CORD = 71, NECK: P3 = [28, DASH.y + 6.1, -220];

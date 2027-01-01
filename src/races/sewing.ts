@@ -7,19 +7,23 @@ import '../beside/sewing';
 
 /** The long dresser top stands a little higher than the sewing table, across a gap you can see the floor through. */
 export const DRESSER = 7.5, FLOOR = -76;
-const D = DRESSER + .1;
+const D = DRESSER + .1, B = 8.1;
+/** Points of a round bend: middle, start and end angle in degrees (0 is +x, 90 is +z), height. */
+const bend = (x: number, z: number, a0: number, a1: number, y: number, r = 14) => [0, 1, 2, 3].map((i): [number, number, number] => { const a = (a0 + (a1 - a0) * i / 3) * Math.PI / 180; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; });
 
 /**
  * Along the quilt, through the buttons and under the arm of the sewing machine, up the open sewing box, over a tape measure
- * to the dresser, past grandma's things, and back over two rulers and a paper pattern in the window.
+ * to the dresser, out over the gap again on two yardsticks, round on top of the shirt boxes and home along a zip, past grandma's things,
+ * and back over two rulers and a paper pattern in the window.
  */
 export const SEWING: PathDef = {
   halfWidth: 6.2, bank: .02, base: 'felt',
   grounds: [{ x0: -125, x1: 125, z0: -42, z1: 78, y: 0, kind: 'wood' }, { x0: -126, x1: 114, z0: -114, z1: -72, y: DRESSER, kind: 'wood' }],
   points: [
-    [-36, .3, 62], [-10, .3, 62], [18, .3, 62], [46, .3, 62], [72, .3, 62], [90, .4, 62], [101, .5, 57.6], [105.6, .5, 47], [101, .5, 36.4], [90, .4, 32], [68, .2, 32], [44, .2, 32], [22, .2, 32], [0, .2, 32], [-20, .2, 33], [-40, .2, 34],
-    [-60, .3, 33.2], [-73.6, .4, 27.6], [-79.4, .5, 14.6], [-73.6, .4, 1.6], [-60, .3, -4], [-40, .2, -4], [-24, .2, -4], [-6, 1.1, -4], [13, 2.7, -4], [36, 5.4, -4], [62, 8.1, -4], [74, 8.1, -4.4], [84.5, 8.1, -8], [91.6, 8.1, -16], [94, 8.1, -27],
-    [94, 8.1, -40], [94, 8.1, -58], [94, 8.1, -71], [91.4, 8, -81], [84, 7.8, -89], [73, D, -92.2], [58, D, -92.5], [38, D, -93.6], [16, D, -90.4], [-8, D, -90], [-32, D, -94], [-56, D, -95], [-76, D, -94], [-93, 7.7, -90.5], [-103.5, 7.9, -81],
+    [-36, .3, 62], [-10, .3, 62], [18, .3, 62], [46, .3, 62], [72, .3, 62], [86, .3, 62], [100, .4, 62], [111, .5, 57.6], [115.6, .5, 47], [111, .5, 36.4], [100, .4, 32], [86, .3, 32], [68, .2, 32], [44, .2, 32], [22, .2, 32], [0, .2, 32], [-20, .2, 33], [-40, .2, 34],
+    [-60, .3, 33.2], [-73.6, .4, 27.6], [-79.4, .5, 14.6], [-73.6, .4, 1.6], [-60, .3, -4], [-40, .2, -4], [-24, .2, -4], [-6, 1.1, -4], [13, 2.7, -4], [36, 5.4, -4], [62, 8.1, -4], [76, 8.1, -4.2], [88.5, 8.1, -8], [95.6, 8.1, -16], [98, 8.1, -27],
+    [98, 8.1, -40], [98, 8.1, -58], [98, 8.1, -71], [95.4, 8, -81], [88, 7.8, -89], [77, D, -92.2],
+    ...bend(62, -78.2, 270, 180, D), [48, 8, -66], [48, 8, -52], ...bend(34, -40, 0, 90, B), [19, B, -26], ...bend(4, -40, 90, 180, B), [-10, B, -52], [-10, B, -66], ...bend(-24, -80, 0, -90, D), [-38, D, -94.3], [-56, D, -95], [-76, D, -94], [-93, 7.7, -90.5], [-103.5, 7.9, -81],
     [-106, 8, -68], [-106, 8, -52], [-106, 7.9, -38], [-106, 5.4, -22], [-106, 2.2, -5], [-106, .4, 11], [-106, .2, 28], [-104, .2, 44], [-95, .2, 56.5], [-80, .2, 61.6], [-60, .3, 62],
   ],
   pads: [[50, 62, 0], [66, 32, 2.6], [-48, -4, 0], [-106, 14, 0]],
@@ -27,15 +31,16 @@ export const SEWING: PathDef = {
     { id: 'quilt', kind: 'cloth', from: [-56, 62], to: [80, 62], y: .3 },
     { id: 'bed', kind: 'metal', from: [21, 32], to: [-3, 32], y: .7 },
     // Short boxes and long ramps: with tops any sharper a car at full speed flies off each step into the next ramp.
-    { id: 'tray1', kind: 'wood', from: [10, -4], to: [16, -4], y: 2.7, rail: true }, { id: 'tray2', kind: 'wood', from: [36, -4], to: [43, -4], y: 5.4, rail: true }, { id: 'tray3', kind: 'wood', from: [63, -4], to: [74, -4.4], y: 8.1, rail: true },
-    { id: 'tape', kind: 'card', from: [93.4, -20], to: [93.8, -74], y: 8.1, rail: true },
-    { id: 'lace', kind: 'cloth', from: [60, -92.4], to: [-70, -94.4], y: D },
+    { id: 'tray1', kind: 'wood', from: [10, -4], to: [16, -4], y: 2.7, rail: true }, { id: 'tray2', kind: 'wood', from: [36, -4], to: [43, -4], y: 5.4, rail: true }, { id: 'tray3', kind: 'wood', from: [63, -4], to: [74, -4.2], y: 8.1, rail: true },
+    { id: 'tape', kind: 'card', from: [97.4, -20], to: [97.8, -74], y: 8.1, rail: true },
+    { id: 'sticks', kind: 'wood', from: [48, -75], to: [48, -41], y: 8, rail: true }, { id: 'boxes', kind: 'card', from: [29, -26], to: [9, -26], y: B, rail: true }, { id: 'zip', kind: 'cloth', from: [-10, -41], to: [-10, -75], y: B, rail: true },
+    { id: 'lace', kind: 'cloth', from: [-27, -94], to: [-70, -94.4], y: D },
     { id: 'rulers', kind: 'wood', from: [-106, -74], to: [-106, -38], y: 8, rail: true },
     { id: 'pattern', kind: 'card', from: [-106, 13], to: [-82, 61.2], y: .1 },
   ],
-  narrows: [{ id: 'tape', from: [94, -26], to: [94, -68], halfWidth: 4.2 }, { id: 'rulers', from: [-106, -70], to: [-106, -42], halfWidth: 4.8 }],
-  patches: [{ kind: 'crumbs', at: [48, 32], d: -1.2, w: 4.4, len: 18, say: 'Buttons!' }, { kind: 'butter', at: [-13, 32.6], d: 2.6, w: 2.8, len: 10, say: 'Oil!' }, { kind: 'honey', at: [-20, -92], d: 3, w: 2.6, len: 9 }],
-  hops: [{ at: [20, 62], d: -3, w: 2.2, power: .8 }, { at: [2, -90.4], d: 2.8, w: 2.2, power: 1.1 }],
+  narrows: [{ id: 'tape', from: [98, -26], to: [98, -68], halfWidth: 4.2 }, { id: 'sticks', from: [48, -71], to: [48, -45], halfWidth: 4.8 }, { id: 'zip', from: [-10, -45], to: [-10, -71], halfWidth: 5 }, { id: 'rulers', from: [-106, -70], to: [-106, -42], halfWidth: 4.8 }],
+  patches: [{ kind: 'crumbs', at: [48, 32], d: -1.2, w: 4.4, len: 18, say: 'Buttons!' }, { kind: 'butter', at: [-13, 32.6], d: 2.6, w: 2.8, len: 10, say: 'Oil!' }, { kind: 'honey', at: [-61, -95], d: 3, w: 2.6, len: 9 }],
+  hops: [{ at: [20, 62], d: -3, w: 2.2, power: .8 }, { at: [-33, -94], d: -2.8, w: 2.2, power: 1.1 }],
 };
 
 /** Things standing on the table: x, z, radius, height. tools/blender/room_sewing.py models each one at the same spot. */
@@ -43,15 +48,15 @@ const ON_TABLE: [number, number, number, number][] = [
   [9, 15, 6.6, 30], [9, 48.5, 3.4, .5], // sewing machine: pillar, end of the bed
   [-54, 14.4, 9.5, 11], [-104, 72, 3.4, 9], [82, 47, 6.4, 5], [67, 47, 2.6, 7], [57, 47, 2.6, 7], // pin cushion, thimble tower, tin, reels
   [38, 47, 2.6, 7], [26, 47.5, 2.6, 5], [-30, 48, 3.6, 5], [-44, 48, 2.6, 7], [-62, 47, 3.4, 9], // reels, chalk, wool
-  [118, 66, 5, 11], [116, 22, 7, 13], [114, 2, 5, 12], [58, 15, 5.4, 9], [32, 14, 4.4, 8], [-24, 15, 3.4, 7], // jar, wool ball, oil can
+  [119, 71, 5, 11], [116, 22, 7, 13], [114, 2, 5, 12], [58, 15, 5.4, 9], [32, 14, 4.4, 8], [-24, 15, 3.4, 7], // jar, wool ball, oil can
   [-88, -30, 6.4, 11], [-66, -26, 6.4, 11], [-34, -26, 5, 4], [112, -30, 5.6, 14], [-91, 31, 2.8, 7], [-92, 3, 2.8, 7],
 ];
 /** And on the dresser. */
 const ON_DRESSER: [number, number, number, number][] = [
-  [62, -107, 5.4, 22], [36, -110, 3, 16], [10, -106.4, 7.6, 18], [21, -106.4, 7.6, 18], [-14, -107, 5, 11], [-44, -108.6, 5, 24], [-72, -108, 5, 9], [-104, -106, 6, 26], [106, -104, 5.6, 12], [-4, -77, 3.4, 6], [-40, -78, 3.6, 7], [28, -79, 3, 7], [-74, -78.6, 3, 7],
+  [62, -107, 5.4, 22], [36, -110, 3, 16], [10, -106.4, 7.6, 18], [21, -106.4, 7.6, 18], [-14, -107, 5, 11], [-44, -108.6, 5, 24], [-72, -108, 5, 9], [-104, -106, 6, 26], [106, -104, 5.6, 12], [-61, -83.6, 3.4, 6], [-40, -78, 3.6, 7], [28, -79, 3, 7], [-74, -78.6, 3, 7],
 ];
 /** Reels and boxes under the bridges and the raised felt. */
-const UNDER: [number, number, number, number, number][] = [[94, -24, 3, 0, 7.6], [94, -38, 3, 0, 7.6], [-106, -38, 5, 0, 7.4], [-106, -26, 4, 0, 5.2], [88, -11, 3, 0, 7.4], [26, -4, 2.4, 0, 2.9], [53, -4, 2.4, 0, 5.6]];
+const UNDER: [number, number, number, number, number][] = [[98, -24, 3, 0, 7.6], [98, -38, 3, 0, 7.6], [-106, -38, 5, 0, 7.4], [-106, -26, 4, 0, 5.2], [92, -11, 3, 0, 7.4], [44, -30, 3, 0, 7.6], [48, -39.4, 4, 0, 7.4], [19, -26, 7, 0, 7.4], [-6, -30, 3, 0, 7.6], [-10, -39.4, 4, 0, 7.4], [26, -4, 2.4, 0, 2.9], [53, -4, 2.4, 0, 5.6]];
 
 export function layout(): Layout {
   const path = new Path(SEWING);

@@ -11,7 +11,7 @@ from room_games import adder, arc, ring3, screens, lap_views
 PI, T = math.pi, 40
 X, Z, CEIL, LOW = 200, 135, 140, .03
 PANO = (0, 72, 10)
-VIEWS = [((-150, 92, 84), (70, 40, -30), 70), ((150, 96, -96), (-60, 40, 30), 70), ((60, 62, 60), (112, 44, 0), 58), ((-60, 60, -58), (-20, 42, 20), 62), ((20, 70, 20), (-190, 60, -10), 66), ((90, 84, -30), (-40, 70, 110), 60), ((-60, 70, 30), (200, 62, 20), 62)]
+VIEWS = [((-150, 92, 84), (70, 40, -30), 70), ((150, 96, -96), (-60, 40, 30), 70), ((60, 62, 60), (114, 44, 0), 58), ((-60, 60, -58), (-20, 42, 20), 62), ((20, 70, 20), (-190, 60, -10), 66), ((90, 84, -30), (-40, 70, 110), 60), ((-60, 70, 30), (200, 62, 20), 62)]
 SUN = {'color': [1, .70, .45], 'strength': 14.0}
 SKY = {'color': [1, .80, .66], 'radiance': 3.6}
 AMBIENT = .06
@@ -211,7 +211,7 @@ def lounge():
 
 # ---------------------------------------------------------------- the table
 def table(L, rng):
-    W, D = 152, 50; g = quad(2 * W, 2 * D).at(0, T, D, rx=-PI / 2)
+    W, D = 158, 50; g = quad(2 * W, 2 * D).at(0, T, D, rx=-PI / 2)
     for i in range(4): P('cloth', quad(W / 2, 2 * D).at(-W * .75 + i * W / 2, T - .02, D, rx=-PI / 2), '#fbf4e6', .9)
     # skirt of the cloth: soft folds that open downwards, deeper at the corners
     per = [(x, D, 0, 1) for x in np.linspace(-W, W, 96)] + [(W, z, 1, 0) for z in np.linspace(D, -D, 34)[1:]] + [(x, -D, 0, -1) for x in np.linspace(W, -W, 96)[1:]] + [(-W, z, -1, 0) for z in np.linspace(-D, D, 34)[1:-1]]; n = len(per); rows = 5; v, f, uv = [], [], []
@@ -223,9 +223,9 @@ def table(L, rng):
     R('cloth', Geo(v, f, np.array(uv, float)), '#fbf4e6', .5)
     for e, w, c in ((3, .7, TEAL), (4.6, .25, CORAL)):   # woven border
         for s in (-1, 1): P('cloth', quad(2 * (W - e), w).at(0, T + .012, s * (D - e) + w / 2, rx=-PI / 2), c, .3); P('cloth', quad(w, 2 * (D - e)).at(s * (W - e), T + .012, D - e, rx=-PI / 2), c, .3)
-    R('oak', box(298, 3, 94, .4, 1).at(0, 36, 0), WOOD, .4); R('oak', box(270, 5, 3, .3, 1).at(0, 30.6, 38), WOOD, .2); R('oak', box(270, 5, 3, .3, 1).at(0, 30.6, -38), WOOD, .2)
+    R('oak', box(310, 3, 94, .4, 1).at(0, 36, 0), WOOD, .4); R('oak', box(282, 5, 3, .3, 1).at(0, 30.6, 38), WOOD, .2); R('oak', box(282, 5, 3, .3, 1).at(0, 30.6, -38), WOOD, .2)
     for a in (-1, 1):
-        for b in (-1, 1): R('oak', box(6, 36, 6, .8, 2).at(a * 140, 0, b * 40), WOOD, .5)
+        for b in (-1, 1): R('oak', box(6, 36, 6, .8, 2).at(a * 146, 0, b * 40), WOOD, .5)
 
 
 def slabtop(B, z0, z1, y0, y1, e=.25):
@@ -265,7 +265,7 @@ def household(L, rd, rng):
     b = B['album']; y = b.y - LOW; z0, z1 = -43, -29; g, c = slabtop(b, z0, z1, T + .3, y, .12); P('matte', g, '#eadcba', .6); P('art_album', lid(c), '#ffffff', 1.5); x0, x1 = b.at(0, z1), b.at(1, z1); P('satin', box(x1 - x0 - .1, .3, z1 - z0 + 1.2, .1, 1).at((x0 + x1) / 2, T, (z0 + z1) / 2), '#8a3a2c', .5)
     for k in range(1, 5):
         for z, r in ((z1, 0), (z0, PI)): P('matte', quad(x1 - x0 - .2, .06).at(0, 0, .01).at(ry=r).at((x0 + x1) / 2, T + .3 + k * .4, z), '#c9b68e', .1)
-    b = B['napkin']; y = b.y - LOW; g, c = slabtop(b, -20.6, -5.2, T, y, .05); P('art_napkin', lid(c, 3, 2), '#ffffff', 1.2); P('matte', g, '#dfe6e2', .2)
+    b = B['napkin']; y = b.y - LOW; g, c = slabtop(b, -20.6, -5.2, T, y, .05); P('art_napkin', lid(c, 5, 2), '#ffffff', 1.2); P('matte', g, '#dfe6e2', .2)
     # Two wooden rulers side by side carry the bridge
     s = next(q for q in L['surfaces'] if q['id'] == 'rulers'); a, e = rd.P[s['i0']] - rd.T[s['i0']] * .6, rd.P[s['i1']] + rd.T[s['i1']] * .6; ln = np.linalg.norm(e - a); mid = (a + e) / 2; ry = math.atan2(-(e - a)[2], (e - a)[0]); Q = lambda m, g, t='#ffffff', w=.8: P(m, g.at(mid[0], s['y'] - LOW, mid[2], ry=ry), t, w)
     for k in (-1, 1):
@@ -275,8 +275,8 @@ def household(L, rd, rng):
     # Crumbs of a good party: confetti, curled streamers, crackers lying about
     fr = rd.P[:, [0, 2]]; free = lambda x, z, r: np.min(np.hypot(fr[:, 0] - x, fr[:, 1] - z)) > r; k = 0
     while k < 300:
-        x, z = rng.uniform(-149, 149), rng.uniform(-48, 48)
-        if not free(x, z, 6.4) or math.hypot(x - 112, z) < 14: continue
+        x, z = rng.uniform(-155, 155), rng.uniform(-48, 48)
+        if not free(x, z, 6.4) or math.hypot(x - 114, z) < 14: continue
         q = rng.uniform(.25, .5); P('satin', Geo([(-q, 0, -q * .6), (-q, 0, q * .6), (q, 0, q * .6), (q, 0, -q * .6)], [(0, 1, 2, 3)]).at(x, T + .03, z, ry=rng.uniform(0, 6)), PARTY[k % 6], .05); k += 1
     for x, z, c, a in ((-20, 1.5 + 20, CORAL, .4), (44, 47, '#f0b03c', 0), (-70, 47, TEAL, .1), (96, -47, '#d9809c', .2), (-34, -47, '#f0b03c', -.1), (124, 46.5, TEAL, 0), (40, -4.6, CORAL, -.5), (-44, 1.5, '#3b4a86', .5)):
         n = 40; v, f = [], []
@@ -288,7 +288,7 @@ def household(L, rd, rng):
 
 
 def cake():
-    A = adder('props', x=112, y=T, z=0); ice, pink, rng = '#fbf1e2', '#efa58e', np.random.default_rng(5)
+    A = adder('props', x=114, y=T, z=0); ice, pink, rng = '#fbf1e2', '#efa58e', np.random.default_rng(5)
     A('gloss', lathe([(0, 0), (12.4, 0), (13, .7), (12.6, 1), (0, .9)], 56), '#7fa9a8'); A('matte', lathe([(11.6, 1), (11.8, 1.6), (11.8, 11.4), (11.2, 12.4), (8, 12.6)], 60), ice, 1.6); A('matte', lathe([(7.4, 12.5), (7.6, 13), (7.6, 19.8), (7, 20.6), (0, 20.8)], 48), pink, 1.4)
     for r, y, n, s, c in ((11.9, 1.2, 44, .8, pink), (11.2, 12.3, 40, .85, ice), (7.7, 12.8, 30, .75, ice), (6.8, 20.5, 26, .7, ice)):   # piped swirls
         for k in range(n): a = k / n * 2 * PI; A('matte', lathe([(s, 0), (s * .9, s * .5), (s * .35, s * 1.1), (0, s * 1.4)], 7).at(math.cos(a) * r, y - .2, math.sin(a) * r), c, .15)
@@ -318,10 +318,10 @@ def goods(rng):
         A('metal', box(.35, .1, 4, .04, 1).at(r * .5, .78, .2, ry=.5 + k, rx=0), '#d8d9dc', .1); A('metal', box(.9, .1, 1.4, .1, 1).at(r * .5 - 1.3 * math.sin(.5 + k) * -1, .74, .2 + 2.4 * math.cos(.5 + k), ry=.5 + k), '#d8d9dc', .1)
     def cupcake(x, z, h, k): A = at(x, z); s = h / 5; A('card', lathe([(0, 0), (1.5, 0), (2.1, 2.2), (0, 2.2)], 18).at(s=max(s, .7)), ['#3b4a86', CORAL][k], .4); s = max(s, .7); [A('matte', lathe([(q, 0), (q * .98, .5), (q * .7, .8), (0, .9)], 16).at(0, (2 + j * .68) * s, 0, s=s), '#fbe7d8' if k else '#bfe0dc', .3) for j, q in enumerate((2.3, 1.7, 1.0))]; A('gloss', ball(.45, 9, 6).at(0, 4.4 * s, 0), '#cf2f2a', .1)
     def candle(x, z, r, h): A = at(x, z); A('metal', lathe([(0, 0), (r, 0), (r, .5), (r * .4, .9), (.7, 1.6), (.7, 3), (1.4, 3.6), (1.4, 4.2), (0, 4.2)], 24), GOLD, .6); A('matte', cyl(1, .95, h - 5.6, 14).at(0, 4, 0), '#f6ead2', .4); A('glow', ball(.42, 8, 6, 1.8).at(0, h - 1.5, 0), '#ffffff', .1)
-    cake(); bottle(146, 42); bottle(146, -42, c='#8a5a1e'); candle(-146, 44, 3.6, 13); candle(-147, -45, 3.4, 14); candle(-148, 3, 3, 8.4)
-    for k, (x, z, r) in enumerate(((27, -46.5, 2), (-118, -24.8, 2.4), (-46, -25.6, 2), (-10, -20.5, 2.4), (78, -26, 2.2), (-82, 24.4, 2.4), (-6, 24.6, 2.4), (46, 24.6, 2.2))): cup(x, z, k, r)
+    cake(); bottle(152, 43); bottle(152, -43, c='#8a5a1e'); candle(-152.5, 44.5, 3.6, 13); candle(-153, -45, 3.4, 14); candle(-153, 0, 3, 8.4)
+    for k, (x, z, r) in enumerate(((27, -46.5, 2), (-118, -24.8, 2.4), (-46, -25.6, 2), (-10, -20.5, 2.4), (71, .5, 2.2), (-82, 24.4, 2.4), (-6, 24.6, 2.4), (46, 24.6, 2.2))): cup(x, z, k, r)
     for k, (x, z, r) in enumerate(((-60, -24.6, 5.6), (-28, -23, 5.4), (62, -25, 5.6), (-58, 24.6, 5.6), (-28, 25, 5.6), (30, 24, 5.6), (62, 24.3, 5.4))): plate(x, z, r, k)
-    cupcake(98, -21, 3.4, 0); cupcake(96, 22, 5, 1)
+    cupcake(80, -3.5, 3.4, 0); cupcake(88, 4, 5, 1)
     A = at(32, -22.1); A('metal', lathe([(0, 0), (3.6, 0), (4, .4), (4.8, 8.4), (5.1, 8.6), (5.1, 9), (4.6, 9), (3.9, 1), (0, 1)], 36), '#d9dbdf', 1.2)   # ice bucket
     for s in (-1, 1): A('metal', tube([(s * 4.6, 7.2, -1.5), (s * 5.3, 7.3, -1.4), (s * 5.7, 7.3, -.8), (s * 5.8, 7.3, 0), (s * 5.7, 7.3, .8), (s * 5.3, 7.3, 1.4), (s * 4.6, 7.2, 1.5)], .28, 6), GOLD, .1)
     for k in range(16): a = k * 2.4; q = .9 * math.sqrt(k + .4); A('gloss', box(1.7, 1.7, 1.7, .25, 1).at(math.cos(a) * q, 7.4 + (k % 3) * .4, math.sin(a) * q, rx=k, rz=k * .7), ['#e3f0f4', '#cfe4ec', '#f2f8fa'][k % 3], .2)

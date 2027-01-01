@@ -16,13 +16,13 @@ FELT, WOOD, WHITE, SEA = '#2a8a55', '#d9b9a2', '#f3efe6', '#3f7480'
 BALL = ['#f4efe2', '#efb51c', '#2350a8', '#c92a1e', '#5a3488', '#e8701c', '#1f7a43', '#7d2420', '#17181b']
 
 
-def lap_views(stops=(0, 72, 100, 140, 200, 300, 345, 425, 520, 640, 690, 750, 800, 855, 930, 985, 1040, 1100)):
+def lap_views(stops=(0, 72, 100, 140, 200, 300, 345, 425, 520, 640, 690, 750, 790, 825, 850, 890, 930, 965, 1000, 1034, 1109, 1164, 1219, 1279)):
     """Cameras behind a car, evenly spaced round the lap, then a few of the room."""
     f = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '.cache', 'layout', 'pool.json')
     if not os.path.exists(f): return []
     rd = Road(json.load(open(f))); at = lambda s, h: tuple(float(x) for x in rd.at(s % (rd.n * rd.ds), .6, 0) + (0, h, 0))
     return [(at(s - 6, 2.5), at(s + 7, .9), 62) for s in stops]
-VIEWS = lap_views() + [((20, 118, 150), (0, -8, -4), 72), ((190, 40, 120), (-60, 0, -30), 70), ((-190, 40, 60), (120, 10, -60), 70), ((0, 40, 60), (0, 30, -190), 80), ((0, 40, -60), (0, 30, 190), 80), ((-40, 30, 0), (245, 20, 0), 80), ((-95, 9, 10), (-140, 2, -20), 60)] + lap_views((22, 47, 251, 406, 790, 1074))   # the last six look at pads, springs and spills
+VIEWS = lap_views() + [((20, 118, 150), (0, -8, -4), 72), ((190, 40, 120), (-60, 0, -30), 70), ((-190, 40, 60), (120, 10, -60), 70), ((0, 40, 60), (0, 30, -190), 80), ((0, 40, -60), (0, 30, 190), 80), ((-40, 30, 0), (245, 20, 0), 80), ((-95, 9, 10), (-140, 2, -20), 60)] + lap_views((22, 47, 251, 406, 925, 985, 1253))   # the last seven look at pads, springs and spills
 
 
 def lamps(L):
@@ -86,7 +86,7 @@ def rope(rd, s0, s1, side, e=.62, r=.52):
 def course(L, rd, rng):
     T = lambda m, g, t='#ffffff', w=1.0: geo.add('track', m, g, t, w); fr = L['frames']; n = rd.n
     # Chalk lines on the cloth: worn, broken, drawn by hand
-    laid = ((86, 193), (743, 781), (854.5, 906), (984, 1033))  # boards, mats and towel
+    laid = ((86, 193), (743, 781), (1033.2, 1084.7), (1162.7, 1211.8))  # boards, mats and towel
     on = [f['surf'] == 'felt' and not f['wall'] and f['p'][1] < .5 and not any(a < i * rd.ds < b for a, b in laid) for i, f in enumerate(fr)]
     for side in (-1, 1):
         ph = rng.uniform(0, 6, 3); i = 0
@@ -121,15 +121,15 @@ def course(L, rd, rng):
     for s in np.arange(748, 779, 6.2): board(rd, s, s + .9, 'satin', '#e8b13a', .3, lift=.03, thick=.03, step=1, w=.5)
     for sd in (-1, 1): rope(rd, 163, j0 - 19.4, sd); rope(rd, j1 + .6, 674, sd); rope(rd, 745, 765, sd)
     # Beer mats: two fanned stacks with one leaning at each end
-    board(rd, 854.6, 869.8, 'card', '#e9d3ad', -.1, thick=.14, step=1.5); board(rd, 890.8, 906, 'card', '#e9d3ad', -.1, thick=.14, step=1.5)
-    for j, s in enumerate((875.2, 886)):
+    board(rd, 1033.3, 1048.5, 'card', '#e9d3ad', -.1, thick=.14, step=1.5); board(rd, 1069.5, 1084.7, 'card', '#e9d3ad', -.1, thick=.14, step=1.5)
+    for j, s in enumerate((1053.9, 1064.7)):
         for i in range(5):
             o = rd.at(s, 0, 0); q = lambda g: g.at(o[0] + (0 if i == 4 else rng.uniform(-.5, .5)), i * .3, o[2] + (0 if i == 4 else rng.uniform(-.5, .5)), ry=0 if i == 4 else rng.uniform(-.09, .09))
             T('card', q(box(10.9, .28, 11.6, .1, 1)), '#efe0c2', .7)
             if i == 4: T('art_mats', q(cell(sheet(10.6, 11.3), j, 2, 1).at(0, -5.65, 0).at(0, 0, 0, rx=-PI / 2, ry=0).at(0, .295, 0)), '#ffffff', 1.4)
     # Beach towel
     stripe = ['#f2ead8', '#d9573d', '#f2ead8', '#2f7f93', '#f2ead8', '#e9b13e']
-    e = [985.5 + i * 2.35 for i in range(20)]
+    e = [1164.3 + i * 2.35 for i in range(20)]
     for i in range(19): board(rd, e[i], e[i + 1], 'terry', stripe[i % 6], 2.6, 0, step=2.4, w=1.1)
     for end, sg in ((e[0], -1), (e[-1], 1)):
         for k in range(24): d = -8 + k * .7; T('terry', tube([rd.at(end, d, .12), rd.at(end + sg * 1.3, d + rng.uniform(-.25, .25), .07)], .1, 4), '#f2ead8', .3)
@@ -265,12 +265,12 @@ def litter(L, rd, rng):
     for x, z in ((78.6, 15.2), (77.4, 20.8), (79.3, 18.4), (82.4, 16.8), (84.8, 19.4), (90.6, 25.6), (93.6, 21.4), (77.6, 5), (109.6, 27), (110.5, 21)): crisp(x, z, rng.uniform(.75, 1.05))
     for x, z in ((-145.4, -20), (-145.8, -31), (-145.3, -35)): crisp(x, z, .9, TOP)
     # Chalk cubes, one in a brass cup
-    for x, z, r in ((16, 31, .3), (-78, -52, .8), (86, 24, 1.1), (-96, 59.5, .5), (-22, 86, .2), (130, 82, .7)):
+    for x, z, r in ((16, 31, .3), (-64, -14, .8), (86, 24, 1.1), (-96, 59.5, .5), (-22, 86, .2), (130, 82, .7)):
         y = TOP if abs(z) > 70 else 0; q = at(x, z, r, y); q('satin', box(2.35, 2.15, 2.35, .1, 1), '#24507e', .7); q('matte', box(2.1, .12, 2.1, .05, 1).at(0, 2.14, 0), '#5aa0cf', .5); q('matte', lathe([(.8, 0), (0, .02)], 12).at(0, 2.265, 0), '#3d7fae', .3); q('matte', lathe([(2.6, 0), (1.4, .012), (0, .014)], 16).at(0, .012, 0), '#4f8f9c', .3)
     # Playing cards lying where they were dealt
-    for i, (x, z, r) in enumerate(((-74, 9, .3), (-68.5, 5.5, -.25), (-71, 1, 1.2), (-80, 2, 2.0), (-16, 56, .1), (12, -47, .5), (17.5, -44, 1.4), (118, 34, .9))): q = at(x, z, r); q('satin', box(6.3, .05, 8.8, 0), '#f6f1e6', .5); q('art_cards', cell(sheet(6.2, 8.7), i % 8, 4, 2).at(0, -4.35, 0).at(0, .06, 0, rx=-PI / 2), '#ffffff', 1.2)
+    for i, (x, z, r) in enumerate(((-72, 4, .3), (-66.5, .5, -.25), (-69, -4, 1.2), (-78, -3, 2.0), (-16, 56, .1), (12, -47, .5), (17.5, -44, 1.4), (118, 34, .9))): q = at(x, z, r); q('satin', box(6.3, .05, 8.8, 0), '#f6f1e6', .5); q('art_cards', cell(sheet(6.2, 8.7), i % 8, 4, 2).at(0, -4.35, 0).at(0, .06, 0, rx=-PI / 2), '#ffffff', 1.2)
     # A dart that missed
-    q = at(-27, -34, .7); q('metal', tube([(0, .45, 0), (3.4, .12, 0)], [.14, .03], 6), '#b9bec4', .3); q('metal', tube([(-5, .5, 0), (0, .45, 0)], [.34, .38], 10), '#c9a765', .5); q('satin', tube([(-9, .56, 0), (-5, .5, 0)], .16, 6), '#c8432f', .3)
+    q = at(-24, -31, .7); q('metal', tube([(0, .45, 0), (3.4, .12, 0)], [.14, .03], 6), '#b9bec4', .3); q('metal', tube([(-5, .5, 0), (0, .45, 0)], [.34, .38], 10), '#c9a765', .5); q('satin', tube([(-9, .56, 0), (-5, .5, 0)], .16, 6), '#c8432f', .3)
     for t in (.5, 2.1, 3.6, 5.2): f = [(0, 0), (-1, 1.15), (-3, 1.15), (-3.3, 0)]; q('satin', slab(f, .05, 0).at(-8, .56, 0, rx=t), '#c8432f', .3)
     # South rail, which the road does not use: shells, sunglasses, coasters, a paperback, a lamp of beach glass
     y = TOP; q = at(-60, 79, .2, y)

@@ -33,7 +33,16 @@ body[data-screen="garage"] .backdrop img { filter: blur(9px) brightness(.8); tra
 /* one that can be had right now */ .able .g-price { color: var(--ink); } .able .g-price::before { background: var(--yellow); } .able .g-price .ico:last-child { color: inherit; }
 @media (hover: hover) { .g-pick:not(.on):hover .thumb { rotate: -6deg; scale: 1.08; } .g-arrow[data-do]:hover .ico { scale: 1; translate: 3px 0; } .g-arrow[data-do="prev"]:hover .ico { translate: -3px 0; } }
 
-.g-do { position: relative; } .g-go { width: 100%; padding-inline: .5em; }
+/* a power-up to take along: three wide keys over the shelf. The packed one is pushed in and framed like the chosen vehicle. */
+.g-boost { grid-column: 1; margin-bottom: 4px; } .g-boost[hidden] { display: none; } .g-boost > p { font: 700 clamp(15px, 1.2vw, 18px)/1 var(--hud); color: var(--dim); margin-bottom: 11px; } .g-boost > div { display: flex; gap: 12px; }
+.g-pow { flex: 0 1 262px; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: center; padding: 9px 15px 9px 11px; text-align: left; }
+.g-coin { grid-row: 1 / 3; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 31px; color: #fffdf5; background: linear-gradient(180deg, #ffffff45, #fff0 55%, #00000024) var(--p); box-shadow: inset 0 2px 0 #ffffff59, 0 2px 0 #0005; } .g-coin .eye { fill: var(--ink); } .g-coin .pow { filter: drop-shadow(0 1.500px 0 #0a060c59); }
+.g-pow b { font: 900 17px/1 var(--display); align-self: end; } .g-ask { display: flex; align-items: center; gap: .25em; font: 900 16px/1 var(--display); align-self: end; } .g-ask .ico { color: var(--yellow); } .g-pow em { grid-column: 2 / 4; align-self: start; font: 600 14px/1.2 var(--hud); color: #fffdf5b8; }
+.g-pow.on, .g-pow.on:hover { --up: 1px; --deep: 1px; --face: #57406a; translate: 0 4px; } .g-pow.on::after { content: ""; position: absolute; inset: -4px; transform: skewX(-8deg); border: 5px solid var(--yellow); border-radius: 12px; box-shadow: 0 3px 0 #b96a00, inset 0 1px 0 #b96a00; pointer-events: none; }
+.g-pow.dear :is(.g-coin, b, .g-ask) { opacity: .42; } .g-pow.dear .g-coin { filter: saturate(.5); } .g-pow.dear em { color: var(--white); }
+.g-go .g-word .g-cost { font-size: .74em; } 
+
+.g-do { grid-column: 2; position: relative; } .g-line { grid-column: 1; } .g-go { width: 100%; padding-inline: .5em; }
 /* a window in the face of the button, in which its word changes */ .g-word { width: 100%; padding-block: .3em; margin-block: -.3em; overflow: clip; } .g-word > span { display: flex; align-items: center; justify-content: center; gap: .55em; } .g-word .g-old { bottom: .3em; }
 .g-go.alt { font-size: clamp(19px, 1.75vw, 27px); } .g-cost { display: inline-flex; align-items: center; gap: .28em; } .g-go.alt .g-cost .ico { color: var(--yellow); } .g-go.alt > .ico { font-size: .82em; opacity: .8; } @media (hover: hover) { .g-go.alt:hover .g-cost .ico { color: inherit; } }
 .g-need { position: absolute; right: 0; bottom: calc(100% + 12px); width: max-content; max-width: min(25em, 32vw); font-size: clamp(15px, 1.3vw, 19px); line-height: 1.3; color: #fffdf5d9; text-shadow: 0 1px 6px #120a14cc; text-align: right; text-wrap: balance; } .g-need b { color: var(--white); }
@@ -57,7 +66,8 @@ body[data-screen="garage"] .backdrop img { filter: blur(9px) brightness(.8); tra
 /* eight of a kind fit side by side; the ninth child is the frame */ @media (min-width: 1001px) and (min-height: 461px) and (min-aspect-ratio: 4/5) { .g-strip:not(:has(> :nth-child(10))) > * { width: clamp(66px, 9vw - 23.500px, 132px); } }
 /* a phone on its side */
 @media (max-height: 460px) { .g-bar { --do: 176px; } .g-card { margin-top: 10px; width: 38vw; } .g-card .word { font-size: 11.500vh; } .g-tag { font-size: 14px; margin-top: 5px; } 
-  .g-arrow { display: none; } .g-pick, .g-mark { width: 84px; } .g-pick { padding: 3px; } .g-price { font-size: 12px; bottom: 4px; } .g-go, .g-go.alt { font-size: 17px; } .g-need { font-size: 13px; max-width: 190px; bottom: calc(100% + 8px); } .g-own { min-height: 38px; bottom: calc(100% + 11px); padding-inline: .8em .5em; } .g-own.btn { font-size: 14px; } .g-kit { font-size: 13px; } .waits .g-need { bottom: calc(100% + 58px); } }
+  .g-arrow { display: none; } .g-pick, .g-mark { width: 84px; } .g-pick { padding: 3px; } .g-price { font-size: 12px; bottom: 4px; } .g-go, .g-go.alt { font-size: 17px; }
+  .g-bar { row-gap: 9px; } .g-boost { margin: 0; position: relative; z-index: 1; } .g-boost > p { font-size: 13px; margin-bottom: 6px; } .g-boost > div { gap: 8px; } .g-pow { flex-basis: 184px; column-gap: 8px; row-gap: 2px; padding: 5px 9px 5px 7px; } .g-coin { width: 32px; height: 32px; font-size: 22px; } .g-pow b, .g-ask { font-size: 13px; } .g-pow em { font-size: 11.500px; line-height: 1.1; } .g-need { font-size: 13px; max-width: 190px; bottom: calc(100% + 8px); } .g-own { min-height: 38px; bottom: calc(100% + 11px); padding-inline: .8em .5em; } .g-own.btn { font-size: 14px; } .g-kit { font-size: 13px; } .waits .g-need { bottom: calc(100% + 58px); } }
 /* a phone upright, or a tablet: the vehicle under its name, then everything for the thumb */
 @media (max-aspect-ratio: 4/5) {
   .garage::before { background: linear-gradient(180deg, #120a14cc 0, #120a1400 40%), linear-gradient(0deg, #120a14f2 0, #120a14cc 34%, #120a1400 56%); }
@@ -65,7 +75,11 @@ body[data-screen="garage"] .backdrop img { filter: blur(9px) brightness(.8); tra
   .g-tag { font-size: clamp(16px, 2.6vw, 23px); } .g-need { font-size: clamp(15px, 2.2vw, 19px); }
   .g-bar { grid-template-columns: minmax(0, 1fr); gap: 18px; } .g-tray { margin-inline: calc(var(--edge-x) * -1); } .g-tray::before { inset-inline: -20px; } .g-strip { padding-inline: var(--edge-x); } .g-mark { left: var(--edge-x); } .g-pick, .g-mark { width: clamp(92px, 15vw, 132px); }
   .g-need { left: 0; right: 0; bottom: calc(100% + 10px); width: auto; max-width: none; text-align: center; } .poor .g-line { translate: 0 -46px; } /* a line more to read */ .waits .g-line { translate: 0 -64px; } .waits .g-stats { translate: 0 -18px; } .g-line { transition: translate .25s var(--out); }
+  .garage:has(.g-boost:not([hidden])) .g-stats { translate: 0 -122px; } .g-pow { flex: 1 1 0; max-width: 270px; } .g-pow em { white-space: nowrap; } .g-do, .g-line, .g-boost { grid-column: 1; } .g-do { display: flex; gap: 12px; } .g-own { position: relative; inset: auto; flex: 0 1 auto; bottom: auto; } .g-go { flex: 1; width: auto; }
   .g-air p { left: 50%; top: 28%; }
+}
+@media (max-width: 640px) and (max-aspect-ratio: 4/5) {
+  .g-pow { grid-template-columns: auto 1fr; column-gap: 6px; row-gap: 5px; padding: 8px 9px 9px; align-content: start; } .g-coin { grid-row: 1; width: 32px; height: 32px; font-size: 22px; } .g-ask { justify-self: end; align-self: center; font-size: 15px; grid-area: 1 / 2; } .g-pow b { grid-column: 1 / 3; font-size: 14px; } .g-pow em { grid-column: 1 / 3; font-size: 12px; } .g-boost > div { gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .garage * { transition: none !important; animation: none !important; } }
 /* Browsers do not turn a swipe along with a turned page, so there the row follows the finger itself (slides, garage.ts). */

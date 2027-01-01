@@ -8,7 +8,7 @@ from room_kitchen import soft, rod, rect, strip, sweep, span, rows, ring
 
 PI = math.pi
 PANO = (10, 24, -170)
-VIEWS = [((6, 52, -132), (-6, -14, -214), 78), ((60, -6.6, -235.6), (20, -10.6, -234), 64), ((-95, -4, -221), (-74, -5, -168), 66), ((-73.6, 6, -120), (-88, 1, -72), 66), ((-14, 44, -6), (18, 2, -92), 66), ((69, 13, -22), (40, 9, -76), 64), ((39, 13.5, -76), (-2, -12, -152), 66), ((-8, -4.6, -210), (40, -8, -208), 66),
+VIEWS = [((6, 52, -132), (-6, -14, -214), 78), ((60, -6.6, -235.6), (20, -10.6, -234), 64), ((-95, -4, -221), (-74, -5, -168), 66), ((-73.6, 6, -120), (-88, 1, -72), 66), ((-14, 44, -6), (18, 2, -92), 66), ((100, 5, 2), (103, 1, 40), 66), ((106, 5, 56), (96, 1, 100), 70), ((60, 5, 92), (58, 1, 56), 66), ((58, 5, 52), (72, 1, 6), 66), ((30, 46, 10), (90, -2, 66), 62), ((69, 13, -22), (40, 9, -76), 64), ((39, 13.5, -76), (-2, -12, -152), 66), ((-8, -4.6, -210), (40, -8, -208), 66),
          ((100, 5.4, -64), (99, 1, -20), 66), ((96, -4, -205), (40, -8, -236), 66), ((-52, 26, -204), (-52, -8, -158), 66), ((22, -3, -209), (24, -8, -236), 50)]
 MATS = {**van.MATS, 'track': ('tin', 36, .32, 0, .16), 'clear': (None, 30, .5, 0, 0)}   # the toy track has been driven on all summer: scratches, rubbed places
 ART = {**van.ART, 'art_cab_map': '#dcdcb4', 'art_cab_board': '#36423e', 'art_cab_log': '#a8433a'}
@@ -41,7 +41,7 @@ def along(rd, i, out=0.):
 def tapes(rd, rng):
     """Edges of the open stretches: torn masking tape on paint and stone, lolly sticks end to end round the melted ice cream."""
     col = {'table': '#f0e4b8', 'stone': '#ecdcae', 'card': '#c8483c'}
-    for a, b in rows(rd, lambda i: rd.fr[i]['surf'] in col and rd.fr[i]['base'] is not None and abs(rd.T[i][1]) < .05 and not 1024 <= i <= 1040):
+    for a, b in rows(rd, lambda i: rd.fr[i]['surf'] in col and rd.fr[i]['base'] is not None and abs(rd.T[i][1]) < .05 and not 1210 <= i <= 1226):
         if b - a < 14: continue
         for sd in (-1, 1):
             s = a * rd.ds + .3
@@ -119,7 +119,7 @@ def shop(rng):
     van.tub(-60, 0, -96, ry=PI / 2 + .1, s=.82, flavour='pistachio', fill=.72, seed=4); van.scoopjar(-82, 0, -48, s=1.22, ry=.6); van.cones(-109, 0, -90, n=8); van.cones(-108, 0, -106, n=6, seed=3); van.cloth(-58, .02, -28.6, s=.5, ry=.1, seed=2)
     van.sauce(87, 0, -20, ry=PI / 2, col='#a3202b', name=8); van.sauce(87, 0, -31, ry=PI / 2 + .2, col='#5a3218', name=9); van.coneholder(87, 0, -43, n=1, ry=PI / 2); van.cone(87, 1.4, -43, scoops=('strawberry', 'vanilla'), flake=True)
     van.sprinkles(58, 0, -14, h=12); van.flakebox(57, 0, -92, n=8); van.tub(101, 0, -100, ry=PI, s=.72, flavour='mango', lid=True); van.spill('props', [(63, -9, 2.4), (59, -5, 1.6)], .02, n=50)
-    van.napkins(66, 0, 34, ry=PI); van.till(84, 0, 70, ry=-PI / 2 - .2); van.softserve(-20, 0, 180, ry=PI)
+    van.napkins(85, 0, 27, ry=PI); van.till(82, 0, 66, ry=PI); van.softserve(-20, 0, 180, ry=PI)
     # What can be seen of the van's own dressing from this road
     K = dict(page='room', w=.5); van.apron(-100, 80, 199, ry=PI, **K); van.permit(100, 46, -119.8, wide=15, h=20, **K); van.prices(-114.6, 63, 14, ry=PI / 2, wide=44, h=26, **K); van.notes(-114.4, 66, 58, ry=PI / 2, i=3, wide=13, h=13, **K); van.radio(-102, 57.2, 112, ry=PI / 2, **K)
     geo.add('room', 'art_van_clock', van.disc(8).at(0, 102, -118.6), '#ffffff', .6); geo.add('room', 'chrome', lathe([(7.8, 0), (8, 1.8), (9, 1.8), (9.4, 0)], 26).at(0, 0, 0, rx=PI / 2).at(0, 102, -119.9), '#e2e5e7', .3)

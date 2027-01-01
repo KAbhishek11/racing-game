@@ -11,10 +11,14 @@ type P3 = [number, number, number]; type P2 = [number, number];
 export const ART = { ...VAN_ART, ...FREEZER_ART };
 /** T: just over the counters. SNOW: on the frozen snow that covers the bottom layer of cartons. DECK: the round terrace of tubs that the bikes land on from above. */
 export const SNOW = CHEST.inner.floor + 14; const T = .1, G = SNOW + .1, DECK = -24;
+/** A folding table set up in the aisle, close against the counter and as high: over the aisle and back on it, round the cones. */
+export const TABLE = { x0: -25.4, x1: TOPS.counter.x0, z0: -21, z1: 65 };
 /** Points of a round bend: middle, radius, start and end angle in degrees (0 is +x, 90 is +z). */
 const arc = (x: number, z: number, r: number, a0: number, a1: number): P2[] => { const n = Math.ceil(Math.abs(a1 - a0) / 30); return Array.from({ length: n + 1 }, (_, i): P2 => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; }); };
 /** Points every `step` or so along a straight line, both ends with them. */
 const line = (a: P2, b: P2, step = 5): P2[] => { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); return Array.from({ length: n + 1 }, (_, i): P2 => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); };
+/** Wider road round a bend, to 6.4 on either side: in steps of .2 every `step`, so that the edge of the road runs out and in again without a corner. `from` and `to` are where it begins and ends; the arrows say which way the road goes there. */
+const wide = (from: P2, on: P2, to: P2, off: P2, step = 3) => [0, 1, 2, 3, 4].map(i => ({ from: [from[0] + on[0] * step * i, from[1] + on[1] * step * i] as P2, to: [to[0] - off[0] * step * i, to[1] - off[1] * step * i] as P2, halfWidth: 5.6 + .2 * i }));
 const flat = (y: number, way: P2[]) => way.map(([x, z]): P3 => [x, y, z]);
 /** Radius of humps and hollows. Over a hump gravity alone holds a bike down up to about 40 per second. */
 const CREST = 52, SAG = 34;
@@ -41,15 +45,15 @@ const leap = ({ x, z: [z0, z1, z2, z3], y: [y0, y1, y2, y3] }: typeof LEAPS.rim,
 };
 
 /**
- * Down the sunny counter past the cones, over the aisle on the old menu board and off the end of the worktop, over the rim into the cold: a long landing along the back wall, round a terrace of tubs,
+ * Down the sunny counter past the cones, out on to the folding table in the aisle and round on it, back round the carton of wafers, over the aisle on the old menu board and off the end of the worktop, over the rim into the cold: a long landing along the back wall, round a terrace of tubs,
  * from one tub through the air to the next, down on to the snow and over bare ice, and up two long ramps of lolly sticks out into the warm again.
  */
 export const FREEZER: PathDef = {
   halfWidth: 5.4, bank: 0, base: 'metal',
-  grounds: [{ ...TOPS.counter, y: 0, kind: 'metal' }, { ...TOPS.bench, x1: TOPS.counter.x0, y: 0, kind: 'metal' }, { ...TOPS.worktop, y: 0, kind: 'metal' }, { x0: CHEST.inner.x0, x1: CHEST.inner.x1, z0: CHEST.inner.z0, z1: CHEST.inner.z1, y: SNOW, kind: 'stone' }],
+  grounds: [{ ...TOPS.counter, y: 0, kind: 'metal' }, { ...TOPS.bench, x1: TOPS.counter.x0, y: 0, kind: 'metal' }, { ...TOPS.worktop, y: 0, kind: 'metal' }, { ...TABLE, y: 0, kind: 'metal' }, { x0: CHEST.inner.x0, x1: CHEST.inner.x1, z0: CHEST.inner.z0, z1: CHEST.inner.z1, y: SNOW, kind: 'stone' }],
   points: [
-    // The counter, in and out of the sun between the cones, and the bridge
-    ...flat(T, [[86, 112], [86, 98], [86, 84], [84, 70], [77, 55], [70, 40], [67, 26], [70, 12], [78, -3], [85, -18], [88, -33], [87, -48], [84, -62], ...arc(64, -76, 22, 0, -90)]),
+    // The counter, the table and back round the wafers, in and out of the sun, and the bridge
+    ...flat(T, [[102, 112], [102, 98], [102, 85], ...arc(80, 72, 22, 0, -90), [64, 50], [50, 50], [36, 50], [22, 50], ...arc(10, 21.5, 28.5, 90, 270), [22, -7], [36, -7], [50, -7], ...arc(65.5, -30, 23, 90, 0), [88, -45], [84, -62], ...arc(64, -76, 22, 0, -90)]),
     ...slopes(line([61, -98], [-61, -98], 4), [[2, T], [11, 1.7], [111, 1.7], [120, T]]), ...flat(T, [[-68, -98], ...arc(-76, -76, 22, 270, 180), [-98, -62]]),
     ...leap(LEAPS.rim, 12, 14).slice(1),
     ...flat(DECK, [[-98, 88], [-98, 98], [-98, 106], ...arc(-70.5, 114, 27.5, 180, 0)]),
@@ -58,10 +62,10 @@ export const FREEZER: PathDef = {
     ...slopes([[-43, 11], ...arc(-60.5, 10, 17.5, 0, -180), [-78, 18], [-77, 28], [-73, 40], [-66, 53], [-60, 66], [-57, 80], [-57, 94], [-57, 106], ...arc(-78, 118, 21, 0, 180)], [[6, LEAPS.tubs.y[3]], [100, G], [999, G]]),
     // Up, round the other way, up again and over the rim to the bench
     ...slopes([[-99, 108], ...line([-99, 100], [-99, 20], 8), ...arc(-83, 10, 16, 180, 360), ...line([-67, 20], [-68, 148], 8), [-68, 156], ...arc(-48, 160, 20, 180, 90), [-38, 180], [-28, 180]], [[4, G], [96, -36], [150, -29], [278, 4.6], [293, 4.6], [327, T], [999, T]]),
-    ...flat(T, [[-14, 180], [0, 181], [16, 182], [32, 181], [48, 179], ...arc(62, 155, 24, 90, 0), [86, 142], [86, 127]]),
+    ...flat(T, [[-14, 180], [0, 181], [16, 182], [32, 181], [48, 180], [62, 179.5], ...arc(78, 155, 24, 90, 0), [102, 142], [102, 127]]),
   ],
   gap: [{ from: [LEAPS.rim.x, LEAPS.rim.z[1], 4], to: [LEAPS.rim.x, LEAPS.rim.z[2], -4] }, { from: [LEAPS.tubs.x, LEAPS.tubs.z[1], -20], to: [LEAPS.tubs.x, LEAPS.tubs.z[2], -27] }],
-  pads: [[86, 90, 0], [0, -98, 0], [-45, 122, 0, DECK], [-57, 70, 0, SNOW], [-67, 60, 0, -18]],
+  pads: [[56, 50, 0], [0, -98, 0], [-45, 122, 0, DECK], [-57, 70, 0, SNOW], [-67, 60, 0, -18]],
   surfaces: [
     { id: 'bridge', kind: 'wood', from: [58, -98], to: [-58, -98], y: 1.7, slope: true, rail: true },
     { id: 'kicker', kind: 'wood', from: [-98, -50, 0], to: [-98, -25, 4], y: 2, slope: true, rail: true }, { id: 'landing', kind: 'wood', from: [-98, 3, -5], to: [-98, 81, -24], y: -14, slope: true, rail: true },
@@ -72,9 +76,9 @@ export const FREEZER: PathDef = {
     { id: 'climb', kind: 'wood', from: [-99, 104, SNOW], to: [-58, 177, 1], y: -20, slope: true, rail: true },
   ],
   banks: [{ from: [-96, 122, DECK], to: [-45, 122, DECK], bank: .09 }],
-  narrows: [],
+  narrows: [...wide([102, 98], [0, -1], [52, 50], [-1, 0]), ...wide([40, -7], [1, 0], [87, -51], [0, -1])],
   patches: [
-    { kind: 'crumbs', at: [83, 66], d: -1.8, w: 2.8, len: 12, say: 'Sprinkles!' }, { kind: 'milk', at: [79, -5], d: 1.6, w: 3, len: 13, say: 'Melted ice cream!' },
+    { kind: 'crumbs', at: [30, 50], d: -1.8, w: 2.8, len: 12, say: 'Sprinkles!' }, { kind: 'milk', at: [34, -7], d: 1.6, w: 3, len: 13, say: 'Melted ice cream!' },
     { kind: 'flour', at: [-61, 64, SNOW], d: 1.8, w: 2.8, len: 13, say: 'Soft snow!' }, { kind: 'ice', at: [-61, 128, SNOW], d: 0, w: 4.4, len: 26 }, { kind: 'milk', at: [-68, 104, -7], d: 1.9, w: 2.6, len: 12, say: 'Meltwater!' },
   ],
   hops: [{ at: [0, 181], d: -1.4, w: 2.6, power: .8 }],
@@ -94,8 +98,9 @@ export const PROPS: { id: string; cyl?: [number, number, number, number, number]
   ...[86, 70, 54, 38, 22].map((z, i) => ({ id: 'steps', box: [-100, SNOW, z, 14, 2.6 + i * 3.8, 15.4] as [number, number, number, number, number, number] })),
   // Worktop: the soft-serve machine. Counter: on the inside of each bend, and along the hatch. Bench
   { id: 'softserve', box: [-70, 0, -45, 38, 76, 35] },
-  { id: 'cone stack', cyl: [58, 74, 7, 0, 34] }, { id: 'sauce', cyl: [101, 66, 4, 0, 22] }, { id: 'sauce', cyl: [103, 55, 4, 0, 22] }, { id: 'sprinkles', cyl: [95, 58, 3.6, 0, 11] },
+  { id: 'cone stack', cyl: [58, 74, 7, 0, 34] }, { id: 'sauce', cyl: [109, 45, 4, 0, 22] }, { id: 'sauce', cyl: [103, 39, 4, 0, 22] }, { id: 'sprinkles', cyl: [94, 41, 3.6, 0, 11] },
   { id: 'tub', cyl: [103, -12, 11, 0, 14] }, { id: 'tub', cyl: [98, 13, 12, 0, 14] }, { id: 'scoop pot', cyl: [66, -50, 6, 0, 14] }, { id: 'wafers', cyl: [62, -29, 13.5, 0, 5.3] }, { id: 'napkins', box: [106, 0, -58, 12, 13, 17] }, { id: 'bottles', cyl: [106, -34, 6, 0, 26] },
+  { id: 'cone holder', box: [37, 0, 29, 28, 16, 10] },
   { id: 'glasses', cyl: [24, 167, 4, 0, 17] }, { id: 'glasses', cyl: [14, 168, 4, 0, 17] }, { id: 'cone box', box: [-8, 0, 193, 30, 18, 10] }, { id: 'crate', box: [-96, 0, 181, 30, 24, 38] },
 ];
 

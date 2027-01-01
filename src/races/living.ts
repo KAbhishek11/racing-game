@@ -2,21 +2,21 @@ import { Layout, box, cyl, gate, hoops } from '../layout';
 import { Path, PathDef, V } from '../path';
 import { Collider } from '../racers';
 
-/** Low past the television, up into the sun, a dive through the shelf, along the sofa, under the lamp, through the box, over the toy railway, under the table, low beneath the window, up along the television wall, beneath the fan and round the balloon. */
+/** Low past the television, up into the sun, a dive through the shelf, along the sofa, under the lamp, through the box, all the way round the toy railway, under the table, wide and low beneath the window, up along the television wall, beneath the fan, out over the sofa and home round the balloon. */
 export const LIVING: PathDef = {
   halfWidth: 5,
   points: [
-    [-34, 32, 54], [0, 29, 56], [38, 27, 57], [74, 31, 56], [99, 40, 43], [109, 49, 18], [108, 45, -4], [101, 34, -20], [88, 31, -31],
-    [67, 36, -34.5], [46, 36, -41], [22, 32, -54], [-8, 32, -60], [-46, 37, -62], [-70, 44, -72], [-96, 46, -82], [-116, 44, -66],
-    [-117, 34, -44], [-106, 20, -26], [-98, 13, -6], [-98, 12, 14], [-97, 13, 38], [-87, 14.5, 56], [-68, 14, 58], [-50, 11.5, 40], [-37, 8.7, 16],
-    [-16, 8, 2.5], [12, 8, -2], [35, 9, -1], [55, 11.5, 8.5], [76, 13, 12], [96, 15, 23], [103, 20, 43], [88, 31, 62], [65, 42, 71], [41, 52, 66], [21, 58, 51], [3, 60, 35], [-17, 60, 19],
-    [-42, 61, 2], [-66, 67, -14], [-90, 71, -14], [-107, 66, 4], [-104, 53, 28], [-90, 42, 46], [-66, 35, 53],
+    [-34, 32, 54], [0, 29, 56], [38, 27, 57], [74, 31, 56], [99, 40, 43], [109, 49, 18], [108, 45, -4], [101, 34, -20], [88, 31, -31], [67, 36, -34.5], [46, 36, -41], [22, 32, -54],
+    [-8, 32, -60], [-46, 37, -62], [-70, 44, -72], [-96, 46, -82], [-116, 44, -66], [-117, 34, -44], [-106, 20, -26], [-98, 13, -6], [-98, 12, 14], [-97, 13, 38], [-94.5, 14, 55], [-82, 15, 66],
+    [-65, 14.5, 66], [-50, 12.5, 54], [-43, 10, 35], [-34, 8.6, 12], [-16, 8, 2.5], [12, 8, -2], [35, 9, -1], [55, 10.8, 8], [76, 12.5, 11.5], [99, 14.5, 13.5], [113, 17.5, 28], [114.5, 21, 49],
+    [100, 33, 71], [79, 43, 77.5], [52, 52, 75], [31, 57, 71], [9, 60, 57], [0, 60, 38], [-1, 59.5, 17], [1, 61, -9], [-1, 64, -34], [-14, 67, -54], [-37, 70, -62], [-60, 71, -55],
+    [-79, 70.5, -39], [-93, 70, -22], [-104, 67, -5], [-107.5, 60, 13], [-104, 53, 28], [-90, 42, 46], [-66, 35, 53],
   ],
 };
 /** The hoops of a lap: x, y, z, radius. */
 const HOOPS: Parameters<typeof hoops>[1] = [
-  [3.6, 25.3, 60.6, 8.4], [87.7, 37, 48.8, 8.5], [75.4, 34.7, -35.4, 8.2], [-48.9, 45.1, -67.3, 8.2], [-99.8, 9.7, -10.7, 8.2],
-  [-35.5, 10.7, 19.2, 8.2], [74.6, 10.9, 9, 7.6], [52.7, 47.1, 68.1, 8.3], [-70.2, 70.1, -16.4, 7.9], [-105, 45.1, 39.3, 8.2],
+  [3.6, 25.3, 60.6, 8.4], [87.7, 37, 48.8, 8.5], [80, 33.5, -34, 8.4], [-48.9, 45.1, -67.3, 8.2], [-99.8, 9.7, -10.7, 8.2],
+  [-39, 10.7, 23, 8.2], [74.6, 11.8, 11.5, 7.6], [93, 37.5, 72, 8.4], [11, 59.8, 58.5, 8.2], [-6, 65.5, -43, 8.2], [-83, 70.4, -34, 8.2], [-105, 45.1, 39.3, 8.2],
 ];
 export const ROOM = { x: 130, y: 92, z: 96 };
 /** Wooden railway on the floor, the balloon hanging from the ceiling and the ceiling fan. room_living.py builds them from these. */
@@ -64,7 +64,7 @@ export function layout(): Layout {
   const gates = [
     ...hoops(path, HOOPS),
     g(108.8, 49, 20, 4.4, { gold: [4, 14] }), // up in the breeze from the tilted window
-    g(-58, 13, 50, 4, { gold: [0, -6.4], face: [45, 0] }), // inside the ring of rails: slip in between two passes of the train
+    g(-45, 12.6, 57.5, 4, { gold: [-12, -6], face: [-25, 0] }), // inside the ring of rails, off to the left: slip in between two passes of the train
     g(-4, 60, 27, 4.2, { gold: [14, 8.6] }), // right under the fan blades, against the downdraught
   ].sort((a, b) => a.s - b.s);
   return { id: 'living', sun: [1, .62, .42], windows: [{ wall: 130, y0: 22, y1: 88, z0: -8, z1: 62 }],

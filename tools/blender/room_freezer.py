@@ -25,7 +25,7 @@ def lap_views(stops):
     L = data()
     if not L: return []
     rd = Road(L); at = lambda s, h: tuple(float(x) for x in rd.at(s % (rd.n * rd.ds), .4, 0) + (0, h, 0)); return [(at(s - 8.5, 4.6), at(s + 8, 1.2), 62) for s in stops]
-VIEWS = lap_views((4, 90, 170, 250, 330, 420, 456, 500, 580, 650, 700, 760, 830, 900, 960, 1000, 1060, 1150, 1200, 1270, 1340, 1420, 1500)) + [((40, 70, 60), (-90, -30, 70), 60), ((-88, -34, 96), (-60, -54, 20), 78), ((-104, -16, -8), (-60, -44, 110), 78), ((30, 60, -110), (0, 0, 120), 70), ((-30, 50, 175), (-75, -10, 0), 70)]
+VIEWS = lap_views((4, 46, 89, 150, 215, 290, 344, 424, 504, 594, 630, 674, 754, 824, 874, 934, 1004, 1074, 1134, 1174, 1234, 1324, 1374, 1444, 1514, 1594, 1676)) + [((96, 44, 100), (0, -8, 16), 66), ((8, -30, -60), (14, -30, 40), 70), ((40, 70, 60), (-90, -30, 70), 60), ((-88, -34, 96), (-60, -54, 20), 78), ((-104, -16, -8), (-60, -44, 110), 78), ((30, 60, -110), (0, 0, 120), 70), ((-30, 50, 175), (-75, -10, 0), 70)]
 
 
 def lamps(L):
@@ -235,10 +235,10 @@ def things(L, rd, rng):
     # Worktop
     van.softserve(-70, 0, -45, ry=PI / 2); van.cloth(-62, 0, -78, ry=.4)
     # Counter
-    van.cones(58, 0, 74, n=7, seed=2, s=1.1); van.cones(65.5, 0, 79, n=4, seed=5); van.sauce(101, 0, 66, name=8); van.sauce(103, 0, 55, name=9, col='#4a2a18'); van.sprinkles(95, 0, 58, h=9, r=3.4); van.tub(103, 0, -12, ry=PI / 2 - .05, flavour='strawberry', fill=.7, seed=2); van.scoopjar(64, 0, -52); van.napkins(107, 0, -58, ry=-PI / 2); van.bottle(105, 0, -31); van.bottle(107, 0, -37, h=22, col='#e2b23c', name=9)
+    van.cones(58, 0, 74, n=7, seed=2, s=1.1); van.cones(65.5, 0, 79, n=4, seed=5); van.sauce(109, 0, 45, name=8); van.sauce(103, 0, 39, name=9, col='#4a2a18'); van.sprinkles(94, 0, 41, h=9, r=3.4); van.tub(103, 0, -12, ry=PI / 2 - .05, flavour='strawberry', fill=.7, seed=2); van.scoopjar(64, 0, -52); van.napkins(107, 0, -58, ry=-PI / 2); van.bottle(105, 0, -31); van.bottle(107, 0, -37, h=22, col='#e2b23c', name=9)
     [P(m, g.at(62, 0, -29, ry=math.radians(-35)), c, .6) for m, g, c in (('card', box(29, 5.2, 19, .3, 1), '#e2c79c'), ('satin', box(3.4, .1, 19.1, 0).at(0, 5.2, 0), '#cfa768'))]   # a flat carton of wafers: the cat's place behind the first page
     van.tub(98, 0, 13, ry=PI / 2 + .06, flavour='mint', fill=.6, seed=5); van.till(62, 0, 112, ry=-PI / 2 + .1)
-    van.coneholder(106, 0, 104, ry=PI / 2, n=3); [van.cone(106, 1.4, 104 + (i - 1) * 9, scoops=s, flake=i == 1, seed=i) for i, s in enumerate((('vanilla',), ('strawberry', 'vanilla'), ('pistachio',)))]
+    van.coneholder(37, 0, 29, n=3); [van.cone(37 + (i - 1) * 9, 1.4, 29, scoops=s, flake=i == 1, seed=i) for i, s in enumerate((('vanilla',), ('strawberry', 'vanilla'), ('pistachio',)))]; van.cloth(2, 0, 21, ry=.5)
     # Bench
     van.cups(24, 0, 167, n=7); van.cups(14, 0, 167, n=4, col='#a9d4c4'); van.carton_(-8, 0, 193, ry=PI, w=28, h=17, d=10, lab=1); van.sauce(34, 0, 194, name=10, col='#b9742a', ry=PI); van.mug(24, 0, 192, ry=.8); van.crate(-96, 0, 181, ry=PI / 2); van.cloth(-96, 24.1, 181, ry=PI / 2 + .06)
     # Down in the cold
@@ -247,4 +247,4 @@ def things(L, rd, rng):
 
 def build(L):
     rng = np.random.default_rng(29); rd = Road(L); course(L, rd, rng); snow(L, rd, rng); spilt(L, rd, rng); springs(L, rd); start(rd); penguin()
-    boards(L, rd); track_props({**L, 'supports': [], 'braces': [], 'chevrons': [c for c in L['chevrons'] if not hung(c)]}, rd, rng, False); things(L, rd, rng); van.shell(L, 'shop', chest='near', sink=False)
+    boards(L, rd); van.folding(-25.4, 48.95, -21, 65, ('x1',), 'stick'); track_props({**L, 'supports': [], 'braces': [], 'chevrons': [c for c in L['chevrons'] if not hung(c)]}, rd, rng, False); things(L, rd, rng); van.shell(L, 'shop', chest='near', sink=False)

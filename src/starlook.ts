@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import type { Star } from './stars';
 
-const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const OUT = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 /** A cushion in the shape of a star, thick in the middle and round at every edge, like a brass charm. Radius 1. */
-function cushion() {
+export function cushion() {
   const N = 80, M = 7, T = .4, pos: number[] = [0, 0, T, 0, 0, -T], idx: number[] = [], K = .88, rim = (t: number) => Math.cos((2 * Math.asin(K) + Math.PI * 3) / 10) / Math.cos((2 * Math.asin(K * Math.cos(t * 5)) + Math.PI * 3) / 10) * .92 + .08; // straight sides, soft tips
   for (const side of [1, -1]) for (let m = 1; m <= M; m++) for (let n = 0; n < N; n++) {
     const t = n / N * Math.PI * 2, u = Math.sin(m / M * Math.PI / 2), r = rim(t) * u, ridge = 1 - .16 * (1 - Math.cos(t * 5)) / 2 * Math.sin(u * Math.PI); // a faint ridge along each arm

@@ -164,6 +164,20 @@ def worktop(b, hole=None, up=(), t=3.4, page='track', w=1.5, m='steel', col='#ff
         if e['z1']: A(m, Geo([(A0, y, F0), (C0, y, F0), (C1, u, F1), (A1, u, F1)], [(3, 2, 1, 0)]), k=.6)
 
 
+def folding(x0, x1, z0, z1, on=(), wood='satin'):
+    """A folding table in the aisle, on the floor of the van and as high as the counters: a steel top, legs that cross, a shelf of slats between them. `on`: the sides where it is pushed against a counter or bench and lies flat over its edge."""
+    T = lambda m, g, t='#ffffff', w=1.4: geo.add('track', m, g, t, w); P = lambda m, g, t='#ffffff', w=1.: geo.add('props', m, g, t, w); C, mx, mz = '#dfe3e4', (x0 + x1) / 2, (z0 + z1) / 2; worktop((x0, x1, z0, z1), None, on, t=2.6)
+    for k, g in (('x1', lambda: box(2.4, .07, z1 - z0 - 2, 0).at(x1 - .35, -.02, mz)), ('z1', lambda: box(x1 - x0 - 2, .07, 2.4, 0).at(mx, -.02, z1 - .35))):   # strip over the joint
+        if k in on: T('steel', g(), '#c9ced0', .4)
+    def under(w, h, d, r=.2): g = box(w, h, d, r, 1); return Geo(g.v, [f for f in g.f if np.cross(g.v[f[1]] - g.v[f[0]], g.v[f[2]] - g.v[f[0]])[1] <= 1e-6])   # open at the top: the only floor here is the table's own top
+    P('steel', under(x1 - x0 - 5, 1, z1 - z0 - 4).at(mx - .6, -3.9, mz), '#b9bec0', .4); [P('paint', under(x1 - x0 - 6, 5, 1.6, .3).at(mx - 1, -8.2, z), '#8fc4b0', .5) for z in (z0 + 4, z1 - 4)]; [P('paint', under(1.6, 5, z1 - z0 - 8, .3).at(x, -8.2, mz), '#8fc4b0', .5) for x in (x0 + 4, x1 - 6)]
+    for z in (z0 + 7, z1 - 7):
+        a, b = x0 + 6, x1 - 11
+        for p, q, o in ((a, b, .9), (b, a, -.9)): P('chrome', tube([(p, -6, z + o), (q, FLOOR + 1.2, z + o)], 1.05, 9), C, .5); P('rubber', lathe([(0, 0), (1.7, 0), (1.7, 1.6), (1.1, 2), (0, 2)], 12).at(q, FLOOR, z + o), '#22262a', .1)
+        P('chrome', lathe([(1.6, -2.2), (1.8, -2), (1.8, 2), (1.6, 2.2)], 12).at(0, 0, 0, rx=PI / 2).at((a + b) / 2, (FLOOR - 4.8) / 2, z), C, .1)
+    [P(wood, box(4.2, 1.2, z1 - z0 - 10, .3, 1).at(mx + x, -60, mz), '#cfb07a', .3) for x in (-13, -7, -1, 5, 11)]; [P('chrome', tube([(mx - 18, -60.6, z), (mx + 16, -60.6, z)], .7, 7), C, .2) for z in (z0 + 7, z1 - 7)]
+
+
 def counters(R, part, skip, sink):
     near = part != 'cab'; w = 1.5 if near else .5; pg = 'track' if near else 'room'
     if 'counter' not in skip: worktop(COUNTER, None, ('x1', 'z1', 'z0'), page=pg, w=w); front(R, lambda g: g.at(0, 0, 0, ry=-PI / 2).at(50, 0, 21), 278, 76, [(46, 'd'), (46, '3'), (56, 'o'), (48, 'v'), (40, '3'), (42, 'd')], MINT); R('paint', quad(65, 86).at(0, 0, 0, ry=PI).at(82, FLOOR, -117.4), CREAM, .3)

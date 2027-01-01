@@ -113,8 +113,9 @@ export class SpeedLines {
     });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 999; this.mesh.visible = false;
   }
-  tick(dt: number, t: number, on: boolean, aspect: number) {
-    if (on && !this.was) this.a = 1; this.was = on; this.a = Math.max(0, this.a - dt * 2.2);
+  /** `hold`: how much of them stays, 0 to 1, for as long as a turbo burns. */
+  tick(dt: number, t: number, on: boolean, aspect: number, hold = 0) {
+    if (on && !this.was) this.a = 1; this.was = on; this.a = Math.max(hold * .5, this.a - dt * 2.2);
     this.m.uniforms.a.value = Math.min(1, this.a * 1.6); this.m.uniforms.t.value = t; this.m.uniforms.r.value = aspect; this.mesh.visible = this.a > .02;
   }
 }
@@ -123,7 +124,7 @@ export class SpeedLines {
 const ROWS = 76, STEP = 2, WIDE = 2.3, UNDER = 2.1, BACK = 2;
 /** Striped plastic hoops, solid gold ones for the optional extras, and arrows of light in the air that run through the hoops still to come. Five calls at most however many hoops there are. The next hoop glows green with a bright film across it, the one after is pale green, and the rest are plain and grey. */
 export class Rings {
-  group = new THREE.Group(); private road = new THREE.BufferGeometry(); private lane = { s: { value: 0 }, gate: { value: 0 }, t: { value: 0 } }; private hoops: THREE.InstancedMesh; private tint: THREE.InstancedBufferAttribute; private turn: number[]; private pops: number[]; private film: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private wave: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  group = new THREE.Group(); private road = new THREE.BufferGeometry(); private lane = { s: { value: 0 }, gate: { value: 0 }, t: { value: 0 }, kept: { value: V(-1e4, -1e4, -1e4) } }; /** Where in the race something hangs right on the way: the arrows fade there, so that they do not cut through it. */ clear: number[] = []; private hoops: THREE.InstancedMesh; private tint: THREE.InstancedBufferAttribute; private turn: number[]; private pops: number[]; private film: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private wave: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** How far the next hoop has opened up to let the plane through, how well the plane is lined up with it, and the plane the wave belongs to. */ private wide = 1; /** The same for the one just flown through, which stays open until the tail is out. */ private kept = 1; private lined = 0; private of?: { pos: THREE.Vector3 }; private lit = 0;
   private o = new THREE.Object3D(); private c = new THREE.Color(); private lap: number; private a = V(); private b = V(); private r = V();
   constructor(private gates: Gate[], private path: Path) {
@@ -164,10 +165,10 @@ export class Rings {
         transparent: true, depthWrite: false, side: THREE.DoubleSide, depthFunc: seen ? THREE.LessEqualDepth : THREE.GreaterDepth, uniforms: { ...this.lane, a: { value: seen ? 1 : .22 } },
         // uv.y: how far along the course. s and gate: where the player and the next hoop are, on the same scale.
         vertexShader: 'varying vec2 u; varying float z; void main(){ u = uv; vec4 p = modelViewMatrix * vec4(position, 1.); z = -p.z; gl_Position = projectionMatrix * p; }',
-        fragmentShader: `varying vec2 u; varying float z; uniform float s, gate, t, a;
+        fragmentShader: `varying vec2 u; varying float z; uniform float s, gate, t, a; uniform vec3 kept;
         void main(){
           float x = min(1., abs(u.x)), d = u.y - s, next = 1. - smoothstep(-2., 2., u.y - gate);
-          float fade = smoothstep(2., 13., d) * mix(smoothstep(12., 34., d), 1., step(.5, a)) * (1. - smoothstep(95., 140., d)) * smoothstep(5., 13., z) * mix(.42, 1., next);
+          float fade = smoothstep(2., 13., d) * mix(smoothstep(12., 34., d), 1., step(.5, a)) * (1. - smoothstep(95., 140., d)) * smoothstep(5., 13., z) * mix(.42, 1., next); vec3 k = abs(u.y - kept); fade *= .1 + .9 * smoothstep(1.5, 7., min(k.x, min(k.y, k.z)));
           float q = (u.y + x * 2.3 - t * 8.) / 8., f = fwidth(q), c = abs(fract(q) - .5) * 8., side = 1. - smoothstep(.62, .8, x);
           float arrow = mix(smoothstep(1.05 + f * 8., 1.05 - f * 4., c) * side, .24 * side, smoothstep(.12, .4, f)), veil = pow(1. - x * x, 2.);
           vec3 lit = mix(vec3(1., .97, .9), vec3(.13, .9, .34), next);
@@ -205,7 +206,7 @@ export class Rings {
   /** next: the hoop to fly through now. s: how far along the player is. time: race clock, which moves the swaying hoops. plane: whoever is flying. */
   tick(dt: number, t: number, next: number, s: number, time = 0, plane?: PlayerPlane) {
     const n = this.gates.length, now = next % n; let then = (now + 1) % n; while (this.gates[then].gold && then !== now) then = (then + 1) % n;
-    const zero = this.lay(s, time), g = this.gates[now]; this.lane.s.value = s - zero; this.lane.gate.value = s + (g ? this.path.delta(this.path.wrap(s), g.s) : 0) - zero; this.lane.t.value = t;
+    const zero = this.lay(s, time), g = this.gates[now]; this.lane.s.value = s - zero; this.lane.kept.value.set((this.clear[0] ?? -1e4) - zero, (this.clear[1] ?? -1e4) - zero, (this.clear[2] ?? -1e4) - zero); this.lane.gate.value = s + (g ? this.path.delta(this.path.wrap(s), g.s) : 0) - zero; this.lane.t.value = t;
     this.film.visible = false; if (plane) this.meet(dt, g, time, plane);
     const w = this.wave, wm = w.material.uniforms.a; w.visible = this.lit > .02; if (w.visible && this.of) { this.lit = Math.max(0, this.lit - dt * 3); wm.value = this.lit * this.lit * .26; w.position.copy(this.of.pos); w.scale.multiplyScalar(1 + dt * 1.6); }
     for (let i = 0; i < n; i++) {

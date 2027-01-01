@@ -4,7 +4,7 @@ import { PADS, Pedals, type Pad, type Place } from '../src/pedals';
 
 /** As much of a page as input.ts asks for: a window that hears keys, and the controls for thumbs. */
 class Part extends EventTarget { style = { setProperty() {}, removeProperty() {} } as unknown as CSSStyleDeclaration; dataset: Record<string, string> = {}; firstElementChild?: Part; names = new Set<string>(); at: Place = { x: 0, y: 0, w: 0, h: 0 };
-  classList = { toggle: (n: string, on: boolean) => { on ? this.names.add(n) : this.names.delete(n); }, contains: (n: string) => this.names.has(n), remove: (n: string) => { this.names.delete(n); } };
+  classList = { toggle: (n: string, on: boolean) => { on ? this.names.add(n) : this.names.delete(n); }, contains: (n: string) => this.names.has(n), remove: (n: string) => { this.names.delete(n); }, add: (n: string) => { this.names.add(n); } };
   getBoundingClientRect() { const { x, y, w, h } = this.at; return { x, y, left: x, top: y, width: w, height: h }; } setPointerCapture() {} closest() { return null; } }
 const parts = new Map<string, Part>(), page = new EventTarget(); let pad: { index: number; connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] } | null = null;
 let input: typeof import('../src/input'); const get = (id: string) => { let p = parts.get(id); if (!p) parts.set(id, p = new Part()); return p; };
@@ -39,7 +39,7 @@ describe('keys', () => {
 describe('gamepad', () => {
   const held = (b: Record<number, number>, x = 0) => { pad = { index: 0, connected: true, axes: [x, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: (b[i] ?? 0) > .5, value: b[i] ?? 0 })) }; };
   it('has the pedals on the triggers, boost on the face and drift on the right shoulder', () => {
-    for (const [b, k] of [[7, 'gas'], [6, 'brake'], [0, 'boost'], [2, 'boost'], [5, 'drift']] as const) { held({ [b]: 1 }); expect(on(car()), `button ${b}`).toEqual([k]); } held({ 7: 1, 0: 1, 5: 1 }, 1); expect(car()).toMatchObject({ gas: true, boost: true, drift: true, steer: 1 });
+    for (const [b, k] of [[7, 'gas'], [6, 'brake'], [0, 'boost'], [5, 'drift']] as const) { held({ [b]: 1 }); expect(on(car()), `button ${b}`).toEqual([k]); } held({ 7: 1, 0: 1, 5: 1 }, 1); expect(car()).toMatchObject({ gas: true, boost: true, drift: true, steer: 1 });
   });
   it('takes a trigger pressed a little for pressed, and one that only trembles for nothing', () => { held({ 7: .25 }); expect(car().gas).toBe(true); held({ 7: .06, 6: .06 }); expect(on(car())).toEqual([]); });
   it('leaves planes both right buttons for the tight turn and both left ones for the brake', () => { for (const b of [5, 7]) { held({ [b]: 1 }); expect(on(input.readControls(true))).toEqual(['drift']); } for (const b of [4, 6]) { held({ [b]: 1 }); expect(on(input.readControls(true))).toEqual(['brake']); } });
@@ -53,6 +53,23 @@ describe('thumbs', () => {
   });
   it('takes a second finger for boost, drift or both', () => { touch('pointerdown', 'gas', 1, ...middle('gas'), 0); touch('pointerdown', 'boost', 2, ...middle('boost'), 5); touch('pointerdown', 'drift', 3, ...middle('drift'), 8); expect(on(car())).toEqual(['gas', 'boost', 'drift']); touch('pointerup', 'boost', 2, 0, 0, 30); touch('pointerup', 'gas', 1, 0, 0, 40); expect(on(car())).toEqual(['drift']); });
   it('holds each button on its own in the air, as before', () => { get('touch').names.add('flying'); touch('pointerdown', 'boost', 1, ...middle('boost'), 0); touch('pointermove', 'boost', 1, ...middle('drift'), 9); const c = input.readControls(true); expect(on(c)).toEqual(['boost']); touch('pointerup', 'boost', 1, 0, 0, 20); expect(on(input.readControls(true))).toEqual([]); });
+});
+
+describe('the power-up button', () => {
+  const heard = () => { const l: string[] = []; input.setAction(a => l.push(a)); return l; };
+  it('is E, or Enter for whoever steers with the arrows, once for each press, and only E outside a race', () => {
+    const l = heard(); input.pollPad(false); hold('KeyE', 'Enter', 'NumpadEnter'); expect(l).toEqual(['use', 'use', 'use']); key('keydown', 'KeyE', { repeat: true }); expect(l.length).toBe(3); expect(on(car())).toEqual([]);
+    input.pollPad(true); l.length = 0; hold('Enter'); expect(l).toEqual(['confirm']); input.pollPad(false);
+  });
+  it('is the left button on the face of a gamepad, which does not boost any more', () => {
+    const l = heard(), held = (i?: number) => { pad = { index: 0, connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, (_, n) => ({ pressed: n === i, value: +(n === i) })) }; }; held(); input.pollPad(false, 0);
+    held(2); expect(on(car())).toEqual([]); for (const t of [10, 500, 1500]) input.pollPad(false, t); expect(l).toEqual(['use']); held(); input.pollPad(false, 1600); held(2); input.pollPad(false, 1700); expect(l).toEqual(['use', 'use']);
+  });
+  it('is a button for the thumb, and leaves the gas alone', () => {
+    const l = heard(), power = (type: string, id: number, at: number) => { const e = Object.assign(new Event(type, { cancelable: true }), { pointerId: id, clientX: 480, clientY: 130, pointerType: 'touch' }); Object.defineProperty(e, 'timeStamp', { value: at }); get('t-power').dispatchEvent(e); };
+    touch('pointerdown', 'gas', 1, ...middle('gas'), 0); power('pointerdown', 2, 100); expect(l).toEqual(['use']); expect(on(car())).toEqual(['gas']); power('pointerup', 2, 200); expect(on(car())).toEqual(['gas']); expect(l.length).toBe(1);
+    touch('pointerup', 'gas', 1, 0, 0, 300); power('pointerdown', 2, 380); expect(on(car())).toEqual(['gas']); power('pointerup', 2, 500); expect(on(car())).toEqual([]);
+  });
 });
 
 describe('a finger that wanders', () => {

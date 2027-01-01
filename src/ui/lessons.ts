@@ -1,16 +1,17 @@
 import type { Kind } from '../specs';
 import type { Corner } from './corners';
 
-/** What there is to learn. `gas` is what makes a car or a bike go at all, `ease` letting go of it, or braking, for a sharp bend. `fly` is steering with both pairs of keys, `line` small taps to line up with a ring, `bend` holding the key to turn, `turn` the tight turn, which is an extra, `gust` the boost of a paper plane. `lift` is `fly` for a helicopter, `hover` its brake, `land` coming down straight on a bike. */
-export type Lesson = 'gas' | 'steer' | 'ease' | 'fly' | 'climb' | 'line' | 'bend' | 'drift' | 'turn' | 'boost' | 'gust' | 'lift' | 'hover' | 'land' | 'rings' | 'stall' | 'reset';
+/** What there is to learn. `gas` is what makes a car or a bike go at all, `ease` letting go of it, or braking, for a sharp bend. `fly` is steering with both pairs of keys, `line` small taps to line up with a ring, `bend` holding the key to turn, `turn` the tight turn, which is an extra, `gust` the boost of a paper plane. `lift` is `fly` for a helicopter, `hover` its brake, `land` coming down straight on a bike. `power` is the button for what lies in the slot, told of the first time there is something. */
+export type Lesson = 'gas' | 'steer' | 'ease' | 'fly' | 'climb' | 'line' | 'bend' | 'drift' | 'turn' | 'boost' | 'gust' | 'lift' | 'hover' | 'land' | 'rings' | 'stall' | 'reset' | 'power';
 /** Kept between races. done: knows how. again: was reminded once, never more. shown: how often it was offered in vain. */
 export interface Memory { done: Lesson[]; again: Lesson[]; shown: Partial<Record<Lesson, number>> }
 /** Everything the coach can see of the player in one frame. */
 export interface Sight {
   /** Seconds left on the countdown, and on the race clock. */ count: number; time: number; finish: boolean;
-  /** What the hands are doing. */ ask: { steer: number; pitch: number; gas: boolean; drift: boolean; boost: boolean; brake: boolean; reset: boolean };
+  /** What the hands are doing. */ ask: { steer: number; pitch: number; gas: boolean; drift: boolean; boost: boolean; brake: boolean; reset: boolean; use?: boolean };
   v: number; steer: number; drifting: number; stage: number; boost: number; boosting: boolean;
   offRoad: boolean; /** Falling, or being put back on the road. */ lost: boolean; wrongWay: boolean; progress: number; ghost: number; /** Leaning on the outside edge of a bend, or sliding out to it. */ wide: boolean;
+  /** There is a power-up in the slot that would do something now. */ power?: boolean;
   /** Bend being driven, and the next one with the distance to it. */ here?: Corner; next?: Corner; dist: number;
   /** Rings passed or missed so far, missed in a row, distance to the next and how far above the plane it is. */ gate: number; missed: number; ring: number; rise: number; /** How far to the right of the nose the next ring is, in radians, and whether the plane is heading through it. */ off: number; lined: boolean;
   /** How far a paper plane is into a stall. */ droop: number; /** Seconds until the road ends in a jump, and how long the wheels have been off the ground. */ jump: number; air: number;
@@ -19,7 +20,7 @@ export interface Sight {
 /** What to show. step: for a drift, not yet, holding, or worth letting go; parts: which halves of `fly` are done. */
 export interface Prompt { id: Lesson; dir: -1 | 1; good: boolean; step: 'start' | 'hold' | 'go' | 'early'; parts: { steer: boolean; climb: boolean } }
 
-const PLAN: Record<Kind, Lesson[]> = { car: ['reset', 'gas', 'steer', 'ease', 'drift', 'boost'], bike: ['reset', 'gas', 'steer', 'land', 'ease', 'drift', 'boost'], copter: ['reset', 'lift', 'rings', 'line', 'bend', 'climb', 'hover', 'boost', 'turn'], plane: ['reset', 'fly', 'rings', 'line', 'bend', 'climb', 'boost', 'turn'], paper: ['reset', 'stall', 'fly', 'rings', 'line', 'bend', 'climb', 'gust', 'turn'] };
+const PLAN: Record<Kind, Lesson[]> = { car: ['reset', 'gas', 'power', 'steer', 'ease', 'drift', 'boost'], bike: ['reset', 'gas', 'power', 'steer', 'land', 'ease', 'drift', 'boost'], copter: ['reset', 'power', 'lift', 'rings', 'line', 'bend', 'climb', 'hover', 'boost', 'turn'], plane: ['reset', 'power', 'fly', 'rings', 'line', 'bend', 'climb', 'boost', 'turn'], paper: ['reset', 'stall', 'power', 'fly', 'rings', 'line', 'bend', 'climb', 'gust', 'turn'] };
 /** Seconds of praise, of quiet between two prompts, and the longest one stays up. */
 const PRAISE = .9, REST = 1.1, LONG = 9;
 /** Seconds a car stands about before somebody who knows the gas is told of it again: on the grid, and later on. */
@@ -75,6 +76,7 @@ export class Lessons {
     if (known && (this.memory.again.includes(l) || !(l === 'drift' && this.bends >= 7 || (l === 'boost' || l === 'gust') && this.full > 12))) return false;
     if (!known && (tries >= RACE || (this.memory.shown[l] ?? 0) >= EVER)) return false;
     if (l === 'steer') return racing && s.v > 8 && !s.offRoad;
+    if (l === 'power') return racing && !!s.power && !s.offRoad && s.time > 1;
     if (l === 'fly' || l === 'lift') return s.count < 3.3;
     if (!racing || s.offRoad || s.wrongWay || s.time < 1.5) return false;
     const soon = s.dist < reach * 1.7 && s.dist > reach * .25;
@@ -97,7 +99,7 @@ export class Lessons {
     switch (l) {
       case 'steer': case 'fly': case 'lift': return true;
       case 'gas': return !this.knows('gas') || s.ask.gas || s.v < 4;
-      case 'reset': return this.stuck > 0;
+      case 'reset': return this.stuck > 0; case 'power': return !!s.power;
       case 'stall': return s.droop > .03 || this.did.dive > 0;
       case 'line': return s.ring > 12 && Math.abs(s.off) < .5;
       case 'bend': case 'turn': return Math.abs(s.off) > .2 || this.did.hold > 0;
@@ -123,7 +125,7 @@ export class Lessons {
     if (Math.abs(s.ask.pitch) > .3) d.climb = Math.max(d.climb, Math.min(most, d.climb + dt));
     if (!racing) return out;
     d.gas = s.ask.gas && s.v > 4 ? d.gas + dt : 0; if (d.gas > .3) out.push('gas');
-    if (d.steer > .5) out.push('steer'); if (d.climb > .4) out.push('climb');
+    if (was.power && s.ask.use) out.push('power'); if (d.steer > .5) out.push('steer'); if (d.climb > .4) out.push('climb');
     // Half of flying is enough if the other half is not needed yet: climbing has a lesson of its own.
     if (d.steer > .5) { if (n === 'fly' || n === 'lift') this.half += dt; if (d.climb > .4 || this.half > 3.5) out.push('fly', 'lift'); }
     if (n === 'drift') this.left = s.here === this.corner || s.next === this.corner ? 0 : this.left + dt;

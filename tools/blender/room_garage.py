@@ -27,7 +27,7 @@ def lap_views(stops):
     L = data()
     if not L: return []
     rd = Road(L); at = lambda s, h: tuple(float(x) for x in rd.at(s % (rd.n * rd.ds), .4, 0) + (0, h, 0)); return [(at(s - 8.5, 4.6), at(s + 8, 1.2), 62) for s in stops]
-VIEWS = lap_views((4, 60, 150, 225, 345, 430, 508, 545, 600, 672, 790, 842, 968, 1060, 1100, 1205)) + [((-150, 70, 120), (40, 10, -60), 78), ((150, 80, 110), (-60, 20, -90), 78), ((-20, 60, -80), (60, 30, 150), 80), ((-60, 30, 40), (190, 70, -10), 74), ((40, 40, 20), (-190, 50, -30), 74), ((-40, 60, -60), (-50, 62, -150), 70)]
+VIEWS = lap_views((4, 60, 150, 225, 345, 430, 508, 545, 600, 672, 735, 800, 850, 905, 965, 1130, 1210, 1330)) + [((-150, 70, 120), (40, 10, -60), 78), ((150, 80, 110), (-60, 20, -90), 78), ((-20, 60, -80), (60, 30, 150), 80), ((-60, 30, 40), (190, 70, -10), 74), ((40, 40, 20), (-190, 50, -30), 74), ((-40, 60, -60), (-50, 62, -150), 70)]
 
 
 def lamps(L):
@@ -151,7 +151,7 @@ def course(L, rd, rng):
         for d in (-4, 4):
             q = [rd.P[near(x + o)] for o in (-1.8, 1.8)]; h = [p[1] - 1.32 for p in q]; b_ = box(3.6, 1, 4.2, 0).at(x, 0, -122 + d); b_.v[:, 1] = np.where(b_.v[:, 1] < .5, foot, np.where(b_.v[:, 0] < x, h[0], h[1])); P('beam', b_, '#d2cdc4', .5)
     # Cardboard from the chest down: a flattened box, its long sides folded up, arrows drawn by a child
-    a, b = S['cardboard']; e = b + 8; T('card', section(rd, a - 5, e, lambda i: [(-6.7, -.35), (-6.75, 1.5 if a < i < b + 2 else .02), (-6.35, 1.5 if a < i < b + 2 else .02), (-6.2, .0), (-5.7, -.04), (5.7, -.04), (6.2, 0), (6.35, 1.5 if a < i < b + 2 else .02), (6.75, 1.5 if a < i < b + 2 else .02), (6.7, -.35)], 3), '#e3cba4', 1.6)
+    a, b = S['cardboard']; e = b + 8; T('card', section(rd, a - 5, e, lambda i: [(-6.7, -.35), (-6.75, 1.5 if a < i < b + 2 else .02), (-6.35, 1.5 if a < i < b + 2 else .02), (-6.2, .0), (-5.7, -.02), (5.7, -.02), (6.2, 0), (6.35, 1.5 if a < i < b + 2 else .02), (6.75, 1.5 if a < i < b + 2 else .02), (6.7, -.35)], 3), '#e3cba4', 1.6)
     st = list(range(a + 2, b + 6, 4)) + [b + 7]; v = [rd.at(s * rd.ds, d, -.012) for s in st for d in (-5.5, 5.5)]; uv = lambda k, d: (d, (len(st) - 1 - k) / (len(st) - 1) if False else k / (len(st) - 1)); g = Geo(v, [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(len(st) - 1)], np.array([c for k in range(len(st) - 1) for c in (uv(k, 0), uv(k, 1), uv(k + 1, 1), uv(k + 1, 0))])); T('art_garramp', g, '#ffffff', 1.8)
     T('satin', strip(rd, (a - 6) * rd.ds, (a + 1.5) * rd.ds, -5.9, 5.9, .03, 1.5), '#8f969b', .6); T('satin', strip(rd, (e - 3) * rd.ds, (e + 1.6) * rd.ds, -6.4, 6.4, .03, 1.5), '#8f969b', .6)   # duct tape at both ends
     for z, s in ((-79, 13), (-64, 12), (-49, 12)): h = min(rd.P[i][1] for i in range(a, b) if abs(rd.P[i][2] - z) < 6.6) - .75; P('card', box(s, h, 11, .25, 1).at(144, 0, z, ry=.05), '#c9ad84', .5)
@@ -246,10 +246,10 @@ def things(L, rd, rng):
     q = put(16, 0, 54, 0, 1); P('gloss', q(lathe([(0, 0), (5.4, 0), (5.8, .3), (8.4, 6.2), (9, 7.6), (9, 8), (8.6, 7.9), (8, 6.2), (6.2, 2)], 40)), '#e9ebe6'); P('gloss', q(lathe([(8.7, 7.7), (9.06, 7.9), (8.7, 8.06)], 40)), '#2c4f7c', .4); P('water', q(lathe([(8, 6), (0, 6.02)], 36)), '#7f9ba0', .8)
     P('rubber', tube([(16 + math.cos(t) * (6.6 + 1.2 * math.sin(3 * t)), 6.3 + 1.7 * max(0, math.sin(t * 1.0 - .4)), 54 + math.sin(t) * (6.2 + .8 * math.cos(2 * t))) for t in np.linspace(0, 2 * PI, 41)[:-1]], .62, 8, True), '#2a2b2e', .6)
     toolbox(P, put(-22, 0, 54, 0, 1), rng); bench_things(L, rng)
-    # Paint tins of the slalom
-    big = [(49, -10, '#3f6f8a'), (-6, -15, '#c8892c'), (87, -22, '#efeae0'), (44, -39, '#5f7f5a'), (59, -40, '#a8402c')]
+    # Paint tins the road goes round
+    big = [(54, -30, '#3f6f8a'), (-6, -15, '#c8892c'), (104, -18, '#efeae0'), (50, -53, '#5f7f5a'), (64, -58, '#a8402c')]
     for i, (x, z, c) in enumerate(big): G.paint(P, put(x, 0, z, i * 1.3, 1), 6.5, 12.9, c, 4, i != 2, i + 3, .4 + i, None, 36)
-    for i, (x, z, c) in enumerate(((38, -4, '#d8b02c'), (8, -19, '#7a3a2a'), (71, -35, '#3c5a78'), (-18, -20, '#8fa58a'))): G.paint(P, put(x, 0, z, i * 2.1, 1), 3.5, 7.9, c, 3, True, i + 20, None, None, 26)
+    for i, (x, z, c) in enumerate(((66, -36, '#d8b02c'), (10, -19, '#7a3a2a'), (60, -45, '#3c5a78'), (-18, -20, '#8fa58a'))): G.paint(P, put(x, 0, z, i * 2.1, 1), 3.5, 7.9, c, 3, True, i + 20, None, None, 26)
     G.football(P, lambda g: g.at(-50, 0, 7, ry=.6), 6.9)
     q = put(.8, 0, 32, 0, 1); n = 118; t = np.linspace(0, 5.2 * 2 * PI, n); lay = np.minimum(t / (2 * PI) / 5.2 * 2, 1.999); pts = [(math.cos(k) * (4.9 - .95 * (l % 1) * 3 % 2.2 - .15 * math.sin(k * 2.3)), .62 + 1.05 * int(l) * 1.0 + .06 * math.sin(k * 3), math.sin(k) * (4.9 - .95 * (l % 1) * 3 % 2.2)) for k, l in zip(t, lay)]; pts = [tuple(p) for p in np.array([np.convolve(np.pad(c, 2, 'edge'), np.ones(5) / 5, 'valid') for c in np.array(pts).T]).T]
     P('gloss', q(tube(pts, .56, 6)), '#3f7a45', .8); P('chrome', q(tube([pts[-1], tuple(np.array(pts[-1]) + (1.4, .5, 1.2)), tuple(np.array(pts[-1]) + (3, .9, 2.6))], [.75, .7, .4], 9)), '#c9a765', .4)

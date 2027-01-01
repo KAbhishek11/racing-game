@@ -17,7 +17,7 @@ const arc = (x: number, z: number, r: number, a0: number, a1: number, y: number)
  * under the flight. Even without the launcher anybody clears it; at full boost one comes down before the landing runs out.
  */
 const JUMP = -74.5, KICK: [number, number][] = [[-24, R], [-20, 4.87], [-16, 5.62], [-12, 6.62], [-8, 7.62], [-5, 8.32], [0, 8.1], [4, 6.95], [8, 6.6], [14, 6.27], [22, 5.83], [34, 5.17], [44, 4.72], [52, R]];
-/** One lap: felt, ramp, west rail, past a corner pocket, jump the side pocket, east rail, cue bridge, rack, under the bridge twice. */
+/** One lap: felt, ramp, west rail, past a corner pocket, jump the side pocket, east rail, cue bridge, round the loose balls at the far end, back through the rack, under the bridge twice. */
 export const POOL: PathDef = {
   halfWidth: 5.6, bank: 0, base: 'felt', grounds: [{ x0: -FELT.x, x1: FELT.x, z0: -FELT.z, z1: FELT.z, y: 0, kind: 'felt' }],
   points: [
@@ -25,12 +25,12 @@ export const POOL: PathDef = {
     [-138.5, R, -5], [-138.5, R, -34], ...arc(-125.5, -65.5, 13, 180, 270, R),
     [-104, R, -78.5], [-84, R, -78.3], [-66, R, -76.8], [-50, R, -75], [-38, R, JUMP], [-30, R, JUMP], ...KICK.map(([x, y]): [number, number, number] => [x, y, JUMP]),
     [66, R, -75], [82, R, -76.8], [98, R, -78.4], [110, R, -78.5], ...arc(125.5, -65.5, 13, 270, 360, R), [138.5, R, -46], ...arc(123.5, -28, 15, 0, 90, R).slice(0, -1),
-    ...ramp(R, BRIDGE, [[123.5, -13], [118, -13], [112, -13], [105, -13]]), [98, BRIDGE, -13], [80, BRIDGE, -13], [56, BRIDGE, -13], [46, BRIDGE, -13], ...ramp(BRIDGE, F0, [[39, -13], [34, -13], [29, -13], [24, -13], [19, -13], [14, -13], [9, -13], [4, -13]]), [-14, F0, -13.2], ...arc(-32, 1, 14.3, 270, 90, F0).slice(0, -2),
-    ...ramp(F0, MATS, [[-39.2, 13.4], [-35.8, 14.8], [-32, 15.3], [-27.5, 15.4], [-23, 15.4]]), [-17, MATS, 15.4], [-11, MATS, 15.4], [-5, MATS, 15.4], ...ramp(MATS, F0, [[1, 15.4], [6, 15.4], [10.5, 15.4], [15, 15.3]]), [21, F0, 15.2], ...arc(28, 1.2, 14, 90, 0, F0).slice(1), [42, F0, -14], ...arc(56.5, -29.5, 14.5, 180, 270, F0),
+    ...ramp(R, BRIDGE, [[123.5, -13], [118, -13], [112, -13], [105, -13]]), [98, BRIDGE, -13], [80, BRIDGE, -13], [56, BRIDGE, -13], [46, BRIDGE, -13], ...ramp(BRIDGE, F0, [[39, -13], [34, -13], [29, -13], [24, -13], [19, -13], [14, -13], [9, -13], [4, -13]]), [-14, F0, -13.2], [-26, F0, -13.2], ...arc(-36, -27.7, 14.5, 90, 180, F0), ...arc(-66, -33, 15.5, 0, -90, F0), [-79, F0, -48.5], ...arc(-92, -32.5, 16, 270, 180, F0), [-108, F0, -17], ...arc(-90.5, -2, 17.5, 180, 90, F0), [-74, F0, 15.5], [-56, F0, 15.4],
+    ...ramp(F0, MATS, [[-41, 15.4], [-36.5, 15.4], [-32, 15.4], [-27.5, 15.4], [-23, 15.4]]), [-17, MATS, 15.4], [-11, MATS, 15.4], [-5, MATS, 15.4], ...ramp(MATS, F0, [[1, 15.4], [6, 15.4], [10.5, 15.4], [15, 15.3]]), [21, F0, 15.2], ...arc(28, 1.2, 14, 90, 0, F0).slice(1), [42, F0, -14], ...arc(56.5, -29.5, 14.5, 180, 270, F0),
     [72, F0, -44], ...arc(87.5, -29.5, 14.5, 270, 360, F0), [102, F0, -8], [102, F0, 12], ...arc(85.5, 29.5, 16.5, 0, 90, F0),
   ],
   gap: { from: [-7.6, JUMP], to: [7.8, JUMP] },
-  pads: [[-40, JUMP, 0], [28, 45, 2.7], [70, -13, 0, BRIDGE], [102, 8, -2.6]],
+  pads: [[-40, JUMP, 0], [28, 45, 2.7], [70, -13, 0, BRIDGE], [-108, -24, 2.6], [102, 8, -2.6]],
   narrows: [
     { id: 'rail', from: [-120, 45.4], to: [122, -13.8], halfWidth: 4.5 },
     { id: 'cues', from: [112, -13, BRIDGE], to: [20, -13, 3.4], halfWidth: 3.5 },
@@ -47,20 +47,20 @@ export const POOL: PathDef = {
   patches: [
     { kind: 'flour', at: [2, 43], d: 1.6, w: 3.6, len: 15, say: 'Sand!' }, // sand off somebody's feet
     { kind: 'crumbs', at: [-138.5, -26], d: -1, w: 3, len: 15 }, { kind: 'ice', at: [86, -77.2], d: 1.7, w: 2.3, len: 13 },
-    { kind: 'ice', at: [74, -44], d: -2.4, w: 2.6, len: 10 }, { kind: 'crumbs', at: [102, 24], d: 2, w: 3, len: 11 },
+    { kind: 'crumbs', at: [-79, -48.5], d: -2, w: 3, len: 11 }, { kind: 'ice', at: [74, -44], d: -2.4, w: 2.6, len: 10 }, { kind: 'crumbs', at: [102, 24], d: 2, w: 3, len: 11 },
   ],
-  hops: [{ at: [22, 44.3], d: -2.6, w: 2.3 }, { at: [-138.5, 14], d: 1.6, w: 2.3, power: .8 }],
+  hops: [{ at: [22, 44.3], d: -2.6, w: 2.3 }, { at: [-138.5, 14], d: 1.6, w: 2.3, power: .8 }, { at: [-76, 15.5], d: -2.6, w: 2.3 }],
 };
 
 /** Pool balls lying still: x, z, number. */
 export const BALLS: [number, number, number][] = [
-  [-86, 8, 1], [-98.5, -14, 2], [-73, -24, 3], [-64, 21, 4], [-108, 24, 5], [-60, -48, 6], [-91, -46, 7], [-20, -46, 8], [4, -34, 9], [22, -52, 10], [61, 29, 13], [82, -27, 14], [-6.6, 30, 15], [-15.4, 29.6, 1], [-15.4, .9, 10], [-6.6, 1.2, 6], [116, -56, 11], [28, -27, 2], [118, 50, 3],
+  [-87, 0, 1], [-96, -14, 2], [-73, -24, 3], [-64, 27, 4], [-108, 24, 5], [-46, -51, 6], [-86, -35, 7], [-20, -46, 8], [4, -34, 9], [22, -52, 10], [61, 29, 13], [82, -27, 14], [-6.6, 30, 15], [-15.4, 29.6, 1], [-15.4, .9, 10], [-6.6, 1.2, 6], [116, -56, 11], [28, -27, 2], [118, 50, 3],
 ];
 /** Other things on the felt: x, z, radius, height. */
 const PROPS: [number, number, number, number][] = [
   [-11, 1.8, 1.6, 8], [-11, 29, 1.6, 8], // the rack, stood on edge across the road
   [54, 59, 3.4, 9], [64.5, -57, 3.3, 6.4], [70.5, -57, 3.3, 6.4], [72, 11, 5, 4.4], // a beaker, another tipped over, a bag of crisps
-  [-96, 59.5, 2, 2.4], [16, 31, 1.7, 2.3], [-78, -52, 1.7, 2.3], [86, 24, 1.7, 2.3], // chalk
+  [-96, 59.5, 2, 2.4], [16, 31, 1.7, 2.3], [-64, -14, 1.7, 2.3], [86, 24, 1.7, 2.3], // chalk
 ];
 /** Trestles under the cue bridge and blocks under the ramps. */
 const FEET: [number, number][] = [[118, -13], [88, -13], [58, -13], [30, -13], [-109, 45.6], [-117, 45]];

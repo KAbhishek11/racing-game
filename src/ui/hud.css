@@ -49,6 +49,17 @@
 :is(.stages, .tbw.drift) i:nth-of-type(1) { --sc: #58f0ff; } :is(.stages, .tbw.drift) i:nth-of-type(2) { --sc: #ffb347; } :is(.stages, .tbw.drift) i:nth-of-type(3) { --sc: #ff2f8e; }
 .flying .stages { display: none; }
 
+/* the power-up: one slot over the tank, dark and quiet while it is empty. The ring round it runs down while one is at work; a second dot of light says that there is somebody to hit. */
+.power { position: absolute; right: calc(100% + 16px); bottom: 24px; display: flex; align-items: center; gap: 14px; --p: var(--white); --run: var(--white); }
+.power p { display: grid; justify-items: end; gap: 7px; font: 900 21px/1 var(--display); white-space: nowrap; text-shadow: 0 1px 2px #0a060cb3, 0 0 5px #0a060c99, 0 0 16px #0a060c80; } .power b { font: inherit; transform: skewX(-8deg); } .power .glyph { font-size: 13.200px; text-shadow: none; }
+.slot { position: relative; width: 66px; height: 66px; border-radius: 50%; background: var(--bed); display: grid; place-items: center; }
+.p-sign { display: grid; } .slot .p-sign { width: 50px; height: 50px; border-radius: 50%; place-items: center; font-size: 34px; color: #fffdf5; background: linear-gradient(180deg, #ffffff45, #fff0 55%, #00000024) var(--p); box-shadow: inset 0 2px 0 #ffffff59, 0 3px 7px #0a060c80; transition: background-color .15s; }
+.p-sign .eye { fill: var(--ink); } .p-sign .pow { filter: drop-shadow(0 1.500px 0 #0a060c59); }
+.power .arc, .tbw.power .arc { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--run) calc(var(--f, 0) * 360deg), #0000 0); -webkit-mask: radial-gradient(farthest-side, #0000 calc(100% - 7px), #000 calc(100% - 6px)); mask: radial-gradient(farthest-side, #0000 calc(100% - 7px), #000 calc(100% - 6px)); }
+.power:is([data-s="empty"], [data-s="run"]) .glyph { visibility: hidden; } .power[data-s="empty"] p { visibility: hidden; } .power[data-s="empty"] .slot { opacity: .75; } .power[data-s="empty"] .p-sign { background: none; box-shadow: none; color: #fffdf552; font-size: 22px; }
+.late .arc { animation: late .3s steps(2, jump-none) infinite alternate; } @keyframes late { to { opacity: .25; } }
+[data-s="aim"] > .slot::after, .tbw.power[data-s="aim"]::after { content: ""; position: absolute; right: 0; top: 0; width: 15px; height: 15px; border-radius: 50%; background: var(--up); border: 3px solid var(--ink); animation: pip .45s var(--out) infinite alternate; } @keyframes pip { from { scale: .8; } to { scale: 1.12; } }
+
 /* pause, sound, back on track: small moulded keys, calm enough to lie over the picture. The button itself is a little bigger than what is seen of it. */
 .tools { top: calc(var(--pt) - 6px); right: calc(var(--px) - 6px); display: flex; gap: 2px; }
 #ui .tool { --face: var(--plum); --lip: var(--plum-lip); --up: 4px; --deep: var(--up); position: relative; width: 50px; min-height: 50px; display: grid; justify-items: center; align-content: start; padding-top: 5px; outline: none; transition: --deep .42s var(--spring); }
@@ -117,14 +128,20 @@
 #touch:not(.flying) #t-brake { border-radius: 16px; } #touch:not(.flying) .brake .tb::before { inset: 9px 14px 26px; } #touch:not(.flying) .brake svg { display: none; }
 .tbw.gas .tb.on { --face: #fff; --lip: #a8977a; } .tbw.gas:has(.on) { background: #fffdf599; } #touch:not(.flying) .tb.on { --rib: #3b2c47; }
 
+/* The power-up lies above drift, one slide or a short hop away from everything else. With nothing in it, it is only a mark on the picture. */
+.tbw.power { --d: 78px; right: calc(var(--right) + 101px); bottom: calc(var(--foot) + 165px); --p: var(--plum); --run: var(--white); transition: opacity .15s; } .flying .tbw.power { right: calc(var(--right) + 113px); bottom: calc(var(--foot) + 88px); }
+#touch .tbw.power .tb { inset: 8px; gap: 1px; font-size: 13px; --up: 5px; --face: var(--p); --lip: color-mix(in srgb, var(--p) 52%, #17101f); } .tbw.power svg { width: 28px; height: 28px; fill: currentColor; } .tbw.power .tb b { font: inherit; text-shadow: 0 1px 2px #0a060c99; } .tbw.power .p-sign { font-size: 28px; }
+.tbw.power[data-s="empty"] { opacity: .5; background: #140c1740; } .tbw.power[data-s="empty"] .tb { --up: 0px; background: none; box-shadow: none; pointer-events: none; color: #fffdf580; } .tbw.power[data-s="empty"] svg { width: 22px; height: 22px; } .tbw.power[data-s="empty"] b { display: none; } .tbw.power[data-s="run"] .tb { --deep: 1px; pointer-events: none; filter: saturate(.7) brightness(.8); }
+#touch .tbw.power .tb.on { --face: var(--white); --lip: #a8977a; } .tbw.power[data-s="aim"]::after { right: 2px; top: 2px; }
+
 /* On a phone the thumbs own the bottom, so everything to read sits along the top. */
 .is-touch .hud { --px: max(14px, var(--safe-left), var(--safe-right)); --pt: max(12px, var(--safe-top)); }
-.is-touch .tank, .is-touch .stages { display: none; } .is-touch .place { font-size: 62px; } .is-touch .time { font-size: 22px; } .is-touch .lap { font-size: 16px; margin-top: 5px; } .is-touch .best { font-size: 14px; margin-top: 4px; } .is-touch .gaps { font-size: 14px; margin-top: 10px; } .is-touch .gaps .got { font-size: 18px; } .is-touch .got .ico { width: 18px; height: 18px; } .is-touch .info { column-gap: 8px; margin-left: 4px; }
+.is-touch .tank, .is-touch .stages, .is-touch .dash .power { display: none; } .is-touch .place { font-size: 62px; } .is-touch .time { font-size: 22px; } .is-touch .lap { font-size: 16px; margin-top: 5px; } .is-touch .best { font-size: 14px; margin-top: 4px; } .is-touch .gaps { font-size: 14px; margin-top: 10px; } .is-touch .gaps .got { font-size: 18px; } .is-touch .got .ico { width: 18px; height: 18px; } .is-touch .info { column-gap: 8px; margin-left: 4px; }
 .is-touch .dash { left: calc(var(--px) + 4px); right: auto; bottom: auto; top: calc(var(--pt) + 98px); width: auto; transform-origin: 0 0; } .is-touch .speed { font-size: 24px; text-align: left; } .is-touch .speed small { font-size: 14px; }
 .is-touch .map { left: auto; bottom: auto; right: calc(var(--px) - 6px); top: calc(var(--pt) + 46px); transform-origin: 100% 0; }
 .is-touch .call svg { width: 46px; height: 46px; } .is-touch .call b { font-size: 44px; } .is-touch .call span { font-size: 15px; } .is-touch .say { font-size: 16px; } .is-touch .note { font-size: 15px; padding: 7px 16px 8px; gap: 5px; } .is-touch .note b { font-size: 18px; } .is-touch .tools .glyph { display: none; }
 /* What pops up stays below the notice, and on the smallest screens "Wrong way" makes room for the way back beside it. */
-.is-touch .hud:has(.note:not([hidden])) .pop:not(.big) { top: calc(var(--pt) + 88px); } @media (max-width: 780px) and (orientation: landscape) { .is-touch .warn { top: calc(var(--pt) + 46px); font-size: 20px; } }
+/* below the sign for the next bend, also when it has risen */ @media (min-width: 721px), (orientation: landscape) { .is-touch .hud .pop:not(.big) { top: calc(var(--pt) + 92px); } } @media (max-width: 780px) and (orientation: landscape) { .is-touch .warn { top: calc(var(--pt) + 46px); font-size: 20px; } }
 @media (max-width: 720px) and (orientation: portrait) {
   .hud .call, .hud .warn, .hud .note { top: calc(var(--pt) + 150px); }
   .hud .say { position: fixed; right: auto; left: 50%; top: calc(var(--pt) + 262px); height: 44px; translate: -50% 0; } .hud .pop:not(.big) { top: calc(var(--pt) + 214px); } .hud.flying .pop.big { top: calc(var(--pt) + 196px); }
