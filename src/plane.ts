@@ -5,7 +5,7 @@ import { Collider, Controls, Gate, Mover, Racer, type Woe, World, gatePos, mover
 import { Spec } from './specs';
 
 const f = newFrame(), g0 = newFrame(), e1 = new THREE.Euler(), q1 = new THREE.Quaternion();
-const a1 = V(), a2 = V(), a3 = V(), tip = V(), hoop = V(), dir = V(), side = V(), norm = V(), wind = V(), slip = V();
+const a1 = V(), a2 = V(), a3 = V(), tip = V(), hoop = V(), dir = V(), side = V(), norm = V(), wind = V(), slip = V(), blown = V();
 const TAU = Math.PI * 2, ease = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 export const turnTo = (from: number, to: number) => { const d = (to - from) % TAU; return d > Math.PI ? d - TAU : d < -Math.PI ? d + TAU : d; };
 
@@ -91,7 +91,7 @@ const counts = (gates: Gate[], k: number) => { for (let i = 0; i < gates.length;
 export function hoopOff(p: Path, g: Gate, t: number, out: THREE.Vector3) { const i = p.index(g.s + .01); gatePos(g, t, hoop).sub(p.pos[i]); return out.set(hoop.dot(p.right[i]), hoop.dot(p.up[i]), 0); }
 
 /** A hoop right where a plane is set down: fills in how far aside its middle is, less and less for one further off, so that nobody waits with a wing through its frame. */
-function amid(w: World, s: number, out: THREE.Vector3) {
+export function amid(w: World, s: number, out: THREE.Vector3) {
   out.set(0, 0, 0); for (const g of w.gates) if (!g.gold) { const k = ease(1.6 - Math.abs(w.path.delta(w.path.wrap(s), g.s)) / 10); if (k > 0) { hoopOff(w.path, g, 0, out).multiplyScalar(k); break; } } return out;
 }
 /** Keeps wings off the frames of the hoops ahead: through the middle of an ordinary one, and well inside or well outside a golden one, whichever it is on already. x, y: where the plane is now. */
@@ -267,6 +267,8 @@ export class AiPlane extends Racer {
 
 /** How fast a turbo blows a paper plane along, as a share of its top speed, and what it adds for the others who are boosting already. */
 const TURBO = 1.32, EXTRA = 1.05;
+/** What a friend's power-up does to the player, as shares of top speed and in seconds. glue: what it leaves (toy, rotor; paper, which would fall out of the air). hit: how long a knock has the plane in hand; slow: what it is left with by then; over: when it has all of its speed again, bit by bit; far: how far it is thrown, as far as there is room. brake: how fast speed goes. rest: for so long nothing can hit it again. */
+const WOE = { glue: [.5, .55], hit: 1.15, over: 4.5, slow: [.2, .32], far: [10, 7.5, 5.5, 3.5], brake: 60, rest: 3 };
 /** The quickest a knock turns the nose, together with what the hands do, in radians a second. */
 const SPIN = 5;
 /** Player plane: free flight through the room, with hoops to hit in order. The stick banks it, and the bank turns it. */
@@ -283,6 +285,33 @@ export class PlayerPlane extends Racer {
   private near = { s: 0, i: 0, dist: 0 }; private auto = noControls(); private gold: Float64Array;
   get reached() { return this.on; } get roll() { return this.bank.x; } get pitch() { return this.nose.x; }
   constructor(spec: Spec, world: World, isPlayer: boolean) { super(spec, world, isPlayer); this.gold = new Float64Array(world.gates.length).fill(-1e9); this.nextGate = counts(world.gates, 0); if (world.kind === 'paper') this.launch = .85; }
+
+  /** After a power-up: seconds until the next one can hit. */ private sore = 0; private upright = new THREE.Quaternion();
+  /** How it would lie if it did not tumble: what the view goes by. */ get view() { return this.woe ? this.upright : this.quat; }
+  /** Hit by a friend's power-up; in a race alone nobody has one, and rivals never do. Glue holds it back, a knock blows it aside and down, as far as the air is clear. */
+  struck(kind: Woe['kind'], by: Racer, way = 0) {
+    if (by instanceof AiPlane || this.woe || this.finish || this.ghost || this.sore) return false; const p = this.world.path; p.frame(this.near.s, f); a1.copy(this.pos).sub(by.pos); const s = Math.sign(way) || Math.sign(a1.dot(f.right)) || 1; this.upright.copy(this.quat); this.woe = { kind, t: 0, side: s }; if (kind === 'glue') return true;
+    this.rush = this.padTime = this.gust = this.launch = this.kick = 0; a2.copy(this.pos).sub(f.pos); const x = a2.dot(f.right), y = a2.dot(f.up); let best = 0, dx = 0, dy = 0;
+    WAYS.forEach(([a, b], i) => { const l = Math.hypot(a, b); for (const far of WOE.far) { const worth = far * (1 - i * .06); if (worth <= best) break; const u = a * s / l * far, v = b / l * far; if (this.clear(x, y, u, v)) { best = worth; dx = u; dy = v; break; } } });
+    if (Math.abs(dx) > .5) this.woe.side = Math.sign(dx); p.frame(this.near.s, f); const k = this.world.kind === 'paper' ? 1.7 : 2.6; this.air.set(0, 0, 0).addScaledVector(f.right, dx * k).addScaledVector(f.up, dy * k); this.ghost = WOE.hit; return true;
+  }
+  /** Is the air clear from where it is now, seen from the line of the course, to (u, v) further aside and up, and on from there? */
+  private clear(x: number, y: number, u: number, v: number) {
+    const w = this.world, b = w.bounds; for (let s = 0; s < 36; s += 3) {
+      w.path.frame(this.near.s + s, g0); const k = Math.min(1, s / 12), back = 1 - clamp((s - 18) / 18, 0, 1); a3.copy(g0.pos).addScaledVector(g0.right, (x + u * k) * back).addScaledVector(g0.up, (y + v * k) * back); if (b.round ? Math.hypot(a3.x, a3.z) > b.x - OFF : Math.abs(a3.x) > b.x - OFF || Math.abs(a3.z) > b.z - OFF) return false; if (a3.y < OFF || a3.y > b.y - OFF) return false;
+      for (const c of w.colliders) if ((c.t === 'box' ? tip.copy(a3).clamp(c.min, c.max).distanceTo(a3) : Math.hypot(Math.max(0, Math.hypot(a3.x - c.x, a3.z - c.z) - c.r), Math.max(0, c.y0 - a3.y, a3.y - c.y1))) < OFF) return false;
+    } return true;
+  }
+  private well() { this.woe = undefined; this.sore = WOE.rest; }
+  /** Glue and a knock take speed away, but never so much that paper falls. */
+  private held(dt: number, paper: boolean) {
+    const w = this.woe!, top = this.tune.top, k = +paper, to = top * (w.kind === 'glue' ? WOE.glue[k] * (this.boosting ? 1.06 : 1) : lerp(WOE.slow[k], 1, clamp((w.t - WOE.hit) / (WOE.over - WOE.hit), 0, 1))); this.v = Math.max(Math.min(this.v, to), this.v - WOE.brake * dt); if (paper) this.v = Math.max(this.v, Math.min(to, this.v + 20 * dt));
+  }
+  /** On top of how it lies in the air: over and over from a knock, slower and slower, or shaking itself in glue. */
+  protected whirl(w: Woe) {
+    if (w.kind === 'glue') { this.quat.multiply(q1.setFromEuler(e1.set(0, 0, Math.sin(w.t * 13) * .1 * clamp((GLUED - w.t) * 3, 0, 1)))); return; }
+    const x = clamp(w.t / WOE.hit, 0, 1); if (x < 1) this.quat.multiply(q1.setFromEuler(e1.set(-.5 * Math.sin(x * Math.PI), 0, -w.side * TAU * 2 * (1 - (1 - x) ** 1.8), 'YXZ')));
+  }
 
   place(s: number, lateral: number) {
     const p = this.world.path; p.frame(s, f);
@@ -305,6 +334,8 @@ export class PlayerPlane extends Racer {
     const t = this.tune, w = this.world, p = w.path, paper = w.kind === 'paper';
     if (this.finish) { this.guide(this.auto); this.auto.boost = this.auto.drift = false; c = this.auto; } // hand over to a gentle autopilot after the flag
     this.padTime = Math.max(0, this.padTime - dt); this.slow = Math.max(0, this.slow - dt); this.bump = Math.max(0, this.bump - dt); this.touch = Math.max(0, this.touch - dt); this.spared = Math.max(0, this.spared - dt); this.ghost = Math.max(0, this.ghost - dt);
+    this.sore = Math.max(0, this.sore - dt); const { woe } = this; if (woe && (woe.t += dt) > (woe.kind === 'glue' ? GLUED : WOE.over)) { this.well(); if (paper) this.launch = .5; } // paper is thrown again
+    if (this.woe?.kind === 'knock' && this.woe.t < WOE.hit && !this.finish) { blown.copy(this.air); this.air.set(0, 0, 0); this.guide(this.auto); this.air.copy(blown); c = this.auto; c.boost = c.drift = c.brake = false; c.steer *= .7; c.pitch *= .7; } // nobody steers now; its nose stays on the course, so that it comes out of it the right way round
     const tight = c.drift && !this.finish;
 
     // Leaning on something solid does nothing.
@@ -321,13 +352,13 @@ export class PlayerPlane extends Racer {
       this.boost = clamp(this.boost + (want ? -t.boostDrain : .022 + .09 * this.hard * Math.abs(this.steer)) * dt, 0, 1); this.boosting = want || this.padTime > 0 || this.turbo;
     }
 
-    this.blow = windAt(w, this.pos, time, wind); this.speed(dt, c, paper);
+    this.blow = windAt(w, this.pos, time, wind); this.speed(dt, c, paper); if (this.woe) this.held(dt, paper);
     this.inWind = Math.max(0, this.inWind - dt); if (this.blow > .25) { if (!this.inWind) this.onEvent('gust'); this.inWind = 1; }
     this.air.addScaledVector(wind, (paper ? 1 : .7) * dt).multiplyScalar(Math.exp(-(paper ? 1.1 : 2.4) * dt));
 
     this.off = this.toHoop(time); this.prev.copy(this.pos); const yaw = this.yaw, n = Math.max(1, Math.ceil(dt * 120 - .01)); for (let k = 0; k < n; k++) this.fly(dt / n, ask, rise, tight, paper); // small steps, so it handles the same at any frame rate
     this.pos.addScaledVector(this.air, dt);
-    this.own = turnTo(yaw, this.yaw); this.collide(dt, time); this.pose(time);
+    this.own = turnTo(yaw, this.yaw); this.collide(dt, time); this.pose(time); if (this.woe) { this.upright.copy(this.quat); this.whirl(this.woe); }
 
     // Progress along the course.
     this.find(); this.on += p.delta(p.wrap(this.on), this.near.s); if (!this.finish) this.shortcut(time);
@@ -365,9 +396,9 @@ export class PlayerPlane extends Racer {
   }
 
   /** How fast a paper plane drops through the air with its nose level: hardly at all at its glide, more when it is slower. Just enough for the speed that it holds or gains to come out of its height. */
-  sink() { return (DRAG + TRIM * Math.max(0, this.tune.top * FLOAT - this.v)) * this.v / GRAVITY; }
+  sink() { return this.woe ? 0 : (DRAG + TRIM * Math.max(0, this.tune.top * FLOAT - this.v)) * this.v / GRAVITY; }
   /** How steeply a paper plane still climbs, as a share: with little speed left to spend it rounds off by itself. */
-  private get spare() { const t = this.tune.top; return clamp((this.v - t * STALL) / (t * (FLOAT - STALL)), .2, 1); }
+  private get spare() { if (this.woe) return 1; const t = this.tune.top; return clamp((this.v - t * STALL) / (t * (FLOAT - STALL)), .2, 1); }
 
   protected speed(dt: number, c: Controls, paper: boolean) {
     const t = this.tune, turning = Math.abs(this.steerView), d = this.aim();
@@ -380,7 +411,7 @@ export class PlayerPlane extends Racer {
       if (this.v > t.top * 1.35) push -= (this.v - t.top * 1.35) * 2; if (this.finish) push -= Math.max(0, this.v - 28) * .6;
       this.boost = Math.min(1, this.boost + Math.max(0, wind.y) * .014 * dt); const kick = this.kick * damp(8, dt); this.kick -= kick; this.v += kick;
       // Held up for too long: it dips a little, gathers speed and carries on.
-      if (this.v < t.top * STALL && this.nose.x > .05) this.stalled = true; else if (this.v > t.top * STALL + 4 || this.nose.x < -.25) this.stalled = false;
+      if (this.woe) this.stalled = false; else if (this.v < t.top * STALL && this.nose.x > .05) this.stalled = true; else if (this.v > t.top * STALL + 4 || this.nose.x < -.25) this.stalled = false;
       this.droop += ((this.stalled ? 1 : 0) - this.droop) * damp(this.stalled ? 2.5 : 3, dt);
       this.v = Math.max(14, this.v + push * dt); return;
     }
@@ -486,6 +517,7 @@ export class PlayerPlane extends Racer {
   }
 
   respawn(s = this.on) {
+    if (this.woe) this.well();
     const g = this.world.gates, n = g.length, L = this.world.path.length;
     this.place(s, 0); this.v = this.tune.top * (this.world.kind === 'paper' ? .75 : .6); this.missed = 0; this.slow = 0; this.gust = 0; this.ghost = 1.5; if (this.world.kind === 'paper') { this.boost = Math.max(this.boost, .34); this.launch = .5; } // thrown again
     if (n) { // next hoop is the first one still ahead of us
@@ -529,6 +561,16 @@ export function bumpPlanes(racers: Racer[], onBump: (strength: number) => void) 
     const firm = (near - gap) * (upright ? 18 : 9); shove(a, a1, firm); shove(b, a1, -firm);
     const back = ds > 0 ? b : a, front = ds > 0 ? a : b, d = back.v - front.v; if (d > 0 && Math.abs(ds) > near * .5) { const k = damp(8, a.step); back.v -= d * .6 * k; front.v += d * .4 * k; }
     if (a.now - (a.knocks.get(b) ?? -9) > 1.2 && (a.isPlayer || b.isPlayer)) { a.knocks.set(b, a.now); onBump(clamp(.35 + Math.abs(d) / 16, 0, 1)); }
+  }
+}
+/** The same when the others are friends, each flown on a computer of its own: only the player's own plane may be moved here, and every browser does that for its own. An armed one knocks away whoever it comes near. */
+export function nudgePlanes(me: PlayerPlane, racers: Racer[], onBump: (strength: number) => void) {
+  for (const r of racers) r.pack = racers; const upright = me.world.kind === 'copter', near = upright ? 3.7 : 3.2, wide = upright ? 5.6 : 4.6;
+  for (const o of racers) {
+    if (o === me) continue; a1.copy(me.pos).sub(o.pos); const gap = upright ? Math.hypot(a1.x, a1.y * 1.4, a1.z) : a1.length(); if (gap < wide + RAM && me.woe?.kind !== 'knock' && rams(me, o) || me.ghost || o.ghost || gap > near) continue;
+    me.world.path.frame(me.progress, f); const ds = a1.dot(f.tan), d = o.v - me.v; a1.addScaledVector(f.tan, -ds); if (a1.lengthSq() < .01) a1.copy(f.right).multiplyScalar(me.spec.id < o.spec.id ? -1 : 1); a1.normalize(); shove(me, a1, (near - gap) * (upright ? 18 : 9));
+    if (Math.abs(ds) > near * .5 && d > 0 === ds > 0) me.v += d * (ds > 0 ? .4 : .6) * damp(8, me.step); // nose to tail: the one behind is held up, the one in front gets a push
+    if (me.now - (me.knocks.get(o) ?? -9) > 1.2) { me.knocks.set(o, me.now); onBump(clamp(.35 + Math.abs(d) / 16, 0, 1)); }
   }
 }
 function shove(r: Racer, way: THREE.Vector3, by: number) { if (r instanceof PlayerPlane) r.shoved(way, by * r.step * 3); else if (r instanceof AiPlane) r.shoved(way, by * r.step * 9); }

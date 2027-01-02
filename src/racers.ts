@@ -111,7 +111,7 @@ export abstract class Racer {
   /** Everyone in the race, filled in by bumpRacers. */ pack: Racer[] = [];
   /** Race clock, length of the last step, and when each other racer was last knocked. */ now = 0; step = 0; knocks = new Map<Racer, number>();
   /** Power-ups (power.ts): seconds of extra speed left, and seconds in which touching a rival knocks it off course. */ rush = 0; ram = 0; /** A rival: how much quicker it has become for the rest of the race, because the player used some. */ spur = 0; /** What one is doing to this vehicle, until it has got over it. */ woe?: Woe;
-  /** Hit by a power-up of `by`. False if it does nothing: to the player, to somebody still getting over the last one, or after the flag. */ struck(_kind: Woe['kind'], _by: Racer): boolean { return false; }
+  /** Hit by a power-up of `by`. False if it does nothing: to somebody still getting over the last one, or after the flag. */ struck(_kind: Woe['kind'], _by: Racer, _side?: number): boolean { return false; }
   onEvent: (e: RaceEvent) => void = () => {};
   constructor(public spec: Spec, public world: World, public isPlayer: boolean) { this.tune = tuning(spec); }
   /** What is added to a rival's skill for that now. One ahead of the player gets nothing. */

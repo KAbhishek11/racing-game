@@ -48,6 +48,7 @@ export class Hud {
       <div class="call" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path class="edge"/><path/></svg><b id="h-grade"></b><span><em id="h-feel"></em><i id="h-far"></i></span></div>
       <p class="warn" hidden><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M5 23V10a7 7 0 0 1 14 0v3h4l-6 7-6-7h4v-3a3 3 0 0 0-6 0v13z"/></svg>Wrong way!</p>
       <p class="note" role="status" hidden></p>
+      <p class="danger" aria-hidden="true" hidden><i></i><b></b></p>
       <canvas class="map" aria-hidden="true"></canvas>
       <div class="dash"><p class="speed"><span id="h-speed">0</span><small>km/h</small></p><div class="stages" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="tank">${glyph('boost')}${FLAME}<div class="meter" role="img" aria-label="Boost"><i class="soon"></i><i class="full"></i></div></div>
@@ -60,7 +61,7 @@ export class Hud {
     const hud = ui().firstElementChild as HTMLElement, q = (s: string, from: ParentNode = hud) => from.querySelector<HTMLElement>(s)!, pads = document.getElementById('touch')!;
     for (const id of ['place', 'time', 'lap', 'best', 'ahead', 'behind', 'grade', 'feel', 'far', 'speed', 'stars']) this.el[id] = q('#h-' + id);
     // On a phone the meters live round the thumb buttons instead.
-    Object.assign(this.el, { note: q('.note'), call: q('.call'), warn: q('.warn'), reset: q('#reset'), sound: q('#sound'), digit: q('.place b'), suffix: q('.place i'), tank: touch ? q('.tbw.boost', pads) : q('.tank'), stages: touch ? q('.tbw.drift', pads) : q('.stages') });
+    Object.assign(this.el, { note: q('.note'), danger: q('.danger'), call: q('.call'), warn: q('.warn'), reset: q('#reset'), sound: q('#sound'), digit: q('.place b'), suffix: q('.place i'), tank: touch ? q('.tbw.boost', pads) : q('.tank'), stages: touch ? q('.tbw.drift', pads) : q('.stages') });
     this.el.fill = touch ? q('.arc', this.el.tank) : q('.meter .full'); this.el.soon = q('.meter .soon'); this.el.press = q('.tank .glyph'); pads.classList.toggle('flying', this.plane); pads.classList.toggle('riding', ev.kind === 'bike');
     const pw = touch ? q('.tbw.power', pads) : q('.power'); Object.assign(this.el, { power: pw, sign: q('.p-sign', pw), called: q('b', pw), use: q('.power .glyph') }); this.power(undefined, false);
     this.leaning = ['.info', '.map', '.dash', '.call'].map(s => q(s)); this.turns = corners(path); this.home = turning(path);
@@ -89,6 +90,8 @@ export class Hud {
     if (this.fresh('held', String(id)) && id && !calm()) sign.animate([{ transform: 'scale(.2) rotate(-30deg)' }, { transform: 'scale(1.45) rotate(6deg)', offset: .5, easing: 'cubic-bezier(.3,0,.3,1)' }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.7,.3,1)' });
     if (this.fresh('runs', runs ? runs.left.toFixed(2) : '')) { e.style.setProperty('--f', runs ? runs.left.toFixed(3) : '0'); if (runs) e.style.setProperty('--run', POWERS[runs.id].color); e.classList.toggle('late', !!runs && runs.left < .22); }
   }
+  /** A friend is about to do this to the player; nothing, and it is over. */
+  warn(id?: PowerId) { if (!this.fresh('danger', String(id))) return; const e = this.el.danger; e.hidden = !id; if (!id) return; e.style.setProperty('--p', POWERS[id].color); e.firstElementChild!.innerHTML = powerIcon(id); e.lastElementChild!.textContent = id === 'glue' ? 'Glue coming!' : id === 'ram' ? 'Ram behind!' : `${POWERS[id].name}!`; }
   /** The button was pressed with nobody near enough to hit. */
   refuse() { if (!calm()) (this.el.sign.parentElement as HTMLElement).animate([{ translate: '0' }, { translate: '-5px' }, { translate: '5px' }, { translate: '-3px' }, { translate: '0' }], { duration: 240 }); }
   tick(p: Me, place: number, time: number, all: Racer[], frame: number) {

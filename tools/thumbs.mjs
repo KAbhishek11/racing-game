@@ -1,4 +1,4 @@
-// Takes the small pictures of the vehicles for the garage: public/thumbs/<id>.webp, 320 by 200, see-through.
+// Takes the small pictures of the vehicles for the garage: public/thumbs/<id>.webp, 320 by 200, see-through; and public/stands/<id>.webp, three times as large, which stands in the garage until the model is there.
 //   npm run thumbs [-- id id ...]   (every vehicle with a model without a name). Starts a server and a hidden browser of its own.
 // Take them again after changing a model or its paint.
 import { spawn } from 'node:child_process';
@@ -9,12 +9,12 @@ import { createServer } from 'vite';
 
 const all = [...readFileSync('src/specs.ts', 'utf8').matchAll(/\{ id: '(\w+)'/g)].map(m => m[1]), asked = process.argv.slice(2), odd = asked.filter(id => !all.includes(id)); if (odd.length) { console.error('No such vehicle:', odd.join(', ')); process.exit(1); }
 const have = id => existsSync(`public/models/${id}.glb`), ids = (asked.length ? asked : all).filter(have), none = (asked.length ? asked : all).filter(id => !have(id)); if (none.length) console.log('No model yet for', none.join(', ')); if (!ids.length) process.exit(asked.length ? 1 : 0);
-const work = mkdtempSync(join(tmpdir(), 'thumbs-')), port = Number(process.env.PORT) || 5243; mkdirSync('public/thumbs', { recursive: true });
+const work = mkdtempSync(join(tmpdir(), 'thumbs-')), port = Number(process.env.PORT) || 5243; for (const d of ['thumbs', 'stands']) mkdirSync('public/' + d, { recursive: true }); const only = process.env.ONLY;
 const server = await createServer({ logLevel: 'error', cacheDir: join(work, 'vite'), server: { port, hmr: false, watch: null } }); await server.listen();
-const p = spawn('node', ['tools/screen.mjs', join(work, 'page.jpg'), 'screen=street&q=2', 640, 640, 'until:!!window.__photograph', ...ids.map(id => `js:__photograph(__game.renderer, '${id}').then(d => ['${id}', d])`)], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, BASE: server.resolvedUrls.local[0] } });
+const p = spawn('node', ['tools/screen.mjs', join(work, 'page.jpg'), 'screen=street&q=2', 640, 640, 'until:!!window.__photograph', ...ids.flatMap(id => [['thumbs', 1], ['stands', 3]].filter(([d]) => !only || d === only).map(([d, k]) => `js:__photograph(__game.renderer, '${id}', ${k}).then(d => ['${d}/${id}', d])`))], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, BASE: server.resolvedUrls.local[0] } });
 let said = ''; p.stdout.on('data', d => { said += d; }); const code = await new Promise(r => p.on('close', r)); let n = 0;
 for (const line of said.split('\n')) {
   if (!line.startsWith('["')) { if (line) console.log(line); continue; }
-  const [id, url] = JSON.parse(line), data = Buffer.from(url.split(',')[1], 'base64'); writeFileSync(`public/thumbs/${id}.webp`, data); console.log(`public/thumbs/${id}.webp`, (data.length / 1024).toFixed(1), 'KB'); n++;
+  const [id, url] = JSON.parse(line), data = Buffer.from(url.split(',')[1], 'base64'); writeFileSync(`public/${id}.webp`, data); console.log(`public/${id}.webp`, (data.length / 1024).toFixed(1), 'KB'); n++;
 }
-await server.close(); rmSync(work, { recursive: true, force: true }); if (n < ids.length) console.error(`Only ${n} of ${ids.length} pictures were taken`); process.exit(code || (n < ids.length ? 1 : 0));
+await server.close(); rmSync(work, { recursive: true, force: true }); const due = ids.length * (only ? 1 : 2); if (n < due) console.error(`Only ${n} of ${due} pictures were taken`); process.exit(code || (n < due ? 1 : 0));

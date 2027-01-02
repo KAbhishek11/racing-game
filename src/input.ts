@@ -37,6 +37,7 @@ export function initInput() {
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') use('touch'); else if (!onPhone) use('keys'); }, true);
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return; // the browser's own shortcuts
+    if ((e.target as HTMLInputElement | null)?.type === 'text' && !/^(Escape|ArrowUp|ArrowDown)$/.test(e.code)) { use('keys'); return; } // somebody is writing; the form takes Enter
     use('keys'); const on = e.target instanceof Element && e.target.closest('button, a, select, summary'), press = e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter';
     // Menus: Space and Enter press the button in focus, but only when freshly pressed, so a drift held over the finish line does not choose anything. Racing: they never do.
     if (/^Arrow/.test(e.code) || press && (!on || e.repeat || !menus)) e.preventDefault();

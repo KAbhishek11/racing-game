@@ -136,7 +136,7 @@ export class OffRoad {
   // ---------------------------------------------------------------- driving there
   update(dt: number, time: number, k: Controls) {
     const c = this.c, p = c.world.path; if (c.lost) { this.gone(dt); return; }
-    this.time += dt; this.wait = Math.max(0, this.wait - dt); this.map.look(this.x, this.z, this.near); const air = c.flying, x0 = this.x, z0 = this.z, slow = c.tune.top * lerp(1 + (c.tune.boostTop - 1) * c['push'], SLOW, clamp((this.out - 1) / 5, 0, 1)); if (Math.abs(c['steer']) > .1) this.hand = true;
+    this.time += dt; this.wait = Math.max(0, this.wait - dt); this.map.look(this.x, this.z, this.near); const air = c.flying, x0 = this.x, z0 = this.z, slow = c.tune.top * lerp(1 + (c.tune.boostTop - 1) * c['push'], SLOW, clamp((this.out - 1) / 5, 0, 1)) * c.glued; if (Math.abs(c['steer']) > .1) this.hand = true;
     if (!air) c['pedals'](dt, k, slow, Math.sin(this.pitch), false, c.v > slow * 1.1);
     const v = Math.abs(c.v), hand = c['steer'], side = Math.sign(hand), most = c.hold / Math.max(8, v); let turn = air ? 0 : side * c.lock(side, Math.abs(hand)) * (c.v < 0 ? -1 : 1); const skid = clamp((Math.abs(turn) / most - 1.1) * 2.5, 0, 1); c.skid += (skid - c.skid) * damp(8, dt);
     c['yaw'] = turn = clamp(turn, -most, most); if (!air) { this.lat -= this.lat * damp(6, dt); c.v -= Math.sign(c.v) * Math.min(v, c.skid * c.tune.scrub * 8 * dt); }

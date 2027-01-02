@@ -11,3 +11,9 @@ export function backdrop(race?: string, empty?: 'home' | 'room') {
   document.getElementById('game')!.before(el);
 }
 export const alive = () => document.body.classList.remove('waiting');
+/** Puts a picture of the vehicle before the photograph, where the living one is going to stand, so that there is something to see while room and model are on their way. Without one it goes. */
+export function standIn(kind?: string, small = '', large?: string) {
+  let i = el?.querySelector<HTMLImageElement>('.stand'); if (!kind) { i?.remove(); return; } if (!el || !document.body.classList.contains('waiting') || i?.dataset.small === small) return;
+  const now = new Image(); now.alt = ''; now.className = 'stand'; now.dataset.kind = kind; now.dataset.small = small; now.src = small; i?.remove(); el.append(now);
+  if (large) { now.classList.toggle('turned', /plane|copter|paper/.test(kind)); /* the large ones of what flies look the other way */ const big = new Image(); big.src = large; big.decode().then(() => { now.src = large; now.classList.remove('turned'); }, () => {}); }
+}

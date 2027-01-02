@@ -28,6 +28,12 @@
 .note { top: var(--pt); left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: 8px; padding: 10px 22px 11px; background: var(--glass); border-radius: 4px; font-size: 17px; white-space: nowrap; animation: note .2s var(--out); } .note b { font: 900 22px/1 var(--display); } .note span { display: flex; align-items: center; gap: 7px; } .note .glyph { font-size: 12px; } @keyframes note { from { opacity: 0; translate: -50% -8px; } }
 .call.hot { --tone: var(--down) !important; } .call.hot em { animation: hot .5s steps(2, jump-none) infinite alternate; } @keyframes hot { from { color: var(--white); } }
 @keyframes warn { from { background: var(--ink); } }
+/* what a friend is up to behind the player: below the vehicle, where it comes from, and over the coach's plate if that is there */
+.danger { left: 50%; bottom: max(24px, 4.500vh); translate: -50% 0; display: flex; align-items: center; gap: 11px; padding: 6px 18px 6px 7px; background: var(--glass); border-radius: 27px 4px 4px 27px; font: 900 22px/1 var(--display); white-space: nowrap; pointer-events: none; animation: danger .22s var(--out); } .danger b { font: inherit; }
+.danger i { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 27px; color: #fffdf5; background: linear-gradient(180deg, #ffffff45, #fff0 55%, #00000024) var(--p); } .danger .eye { fill: var(--ink); } @keyframes danger { from { opacity: 0; translate: -50% 12px; } }
+/* over a low plate, under a raised one: see coach.css */ @media (min-width: 1121px) { .hud:has(> .coach:not(.by, .is-fly, .is-lift, .is-drift, .is-turn)) .danger { bottom: 120px; } } @media (min-width: 1351px) { .hud:has(> .coach:not(.by)) .danger { bottom: 120px; } }
+/* a small window, such as four side by side: the slot has come into the middle, so it goes under the buttons */ @media (max-width: 860px) { html:not(.is-touch) body .danger, body:not(.is-touch) .danger { left: auto; right: var(--px); bottom: auto; top: calc(var(--pt) + 84px); translate: none; animation: none; font-size: 16px; gap: 8px; padding: 3px 12px 3px 4px; } .danger i { width: 28px; height: 28px; font-size: 18px; } }
+.is-touch .danger { font-size: 17px; gap: 8px; padding: 4px 13px 4px 5px; bottom: max(12px, var(--safe-bottom)); } .is-touch .danger i { width: 32px; height: 32px; font-size: 21px; }
 
 /* map, speed, boost */
 .map { left: calc(var(--px) - 9px); bottom: calc(var(--pb) - 6px); transform-origin: 0 100%; }

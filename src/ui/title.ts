@@ -8,6 +8,7 @@ import { thumb } from '../thumb';
 import { cupRow } from './cup';
 import { mount, onDo } from './dom';
 import { icon } from './icons';
+import { codeNews } from './saves';
 import { purseChip, STAR } from './purse';
 
 /** The logo, a toy built and lit by tools/logo/make.py. */
@@ -16,7 +17,7 @@ export const wordmark = () => `<img class="wordmark" src="${import.meta.env.BASE
 /** Nothing but the picture, for tools/cover.mjs. */
 export const bare = () => mount('<main class="screen"></main>');
 export const FLEET: Record<Kind, string> = { car: 'Cars', bike: 'Bikes', plane: 'Planes', copter: 'Helicopters', paper: 'Paper planes' };
-interface Does { play: () => void; map: () => void; houses: () => void; settings: () => void; change: () => void; fleet: (k: Kind) => void; goal: (s: Spec) => void }
+interface Does { play: () => void; map: () => void; houses: () => void; friends: () => void; settings: () => void; change: () => void; fleet: (k: Kind) => void; goal: (s: Spec) => void }
 /** How many of a kind are owned, in words: a row of bars looks like something filling up. */
 const owned = (k: Kind) => { const l = vehiclesFor(k), n = l.filter(owns).length; return `<small>${n < l.length ? `<b>${n}</b> of ${l.length}` : `<b>All ${n}</b>`}<span> unlocked</span></small>`; };
 /** Heights of public/map/toy_<house>.webp at 400 wide: the houses of tools/blender/houses.py, rendered at 640 with 64 samples, cropped and made smaller; then the van and the hoops. */
@@ -27,7 +28,7 @@ export function title(p: { race: number; mine: Spec; fleet: (k: Kind) => Spec },
   const r = RACES[p.race], c = houseCups(r.house), stars = purse(), goal = nextGoal(r.kind) ?? nextGoal(), ready = !!goal && canBuy(goal), more = openHouses().some(x => x >= VAN);
   const root = mount(`<main class="screen title" data-layer>
     <h1 class="h-in">${wordmark()}</h1>
-    <div class="h-top h-in" style="--n:1">${purseChip(stars)}<button class="ib" data-do="settings" aria-label="Settings">${icon('gear')}</button></div>
+    <div class="h-top h-in" style="--n:1"><button class="btn alt small h-friends" data-do="friends">${icon('friends')}<span>Play with friends</span></button>${purseChip(stars)}<button class="ib${codeNews() ? ' dot' : ''}" data-do="settings" aria-label="Settings${codeNews() ? '. Your save code is ready' : ''}">${icon('gear')}</button></div>
     <nav class="h-side" aria-label="Your vehicles">${KINDS.map((k, i) => `<button class="key h-row h-in" style="--n:${i + 1}" data-do="${k}" data-kind="${k}"${k === r.kind ? ' aria-current="true"' : ''}><span class="h-tile"></span><span class="h-name">${FLEET[k]}${owned(k)}</span></button>`).join('')}</nav>
     ${goal ? `<button class="key h-goal h-in${ready ? ' ready' : ''}" style="--n:6" data-do="goal" data-kind="${goal.kind}"><span class="h-pic"></span><span class="h-what"><small>${ready ? 'Ready to unlock' : 'Next unlock'}</small><b>${goal.name}</b>${ready ? '' : `<i class="h-bar" style="--v:${(stars / goal.price).toFixed(3)}"></i>`}</span><span class="h-price">${STAR}${goal.price}</span></button>` : ''}
     <div class="h-mine h-in" style="--n:7"><b>${p.mine.name}</b><button class="btn h-change" data-do="change" data-kind="${r.kind}">Change</button></div>

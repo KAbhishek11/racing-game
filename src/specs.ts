@@ -78,6 +78,8 @@ export function tuning(s: Spec) {
   };
 }
 export type Tuning = ReturnType<typeof tuning>;
+/** With friends every vehicle of a kind drives the same, quick and steady, so that everybody can take the one they like and nobody has to take the best one. Only its looks are its own. */
+export const equal = (s: Spec): Spec => ({ ...s, speed: 7, accel: 7, handling: 7, boost: 7 });
 
 /** How each surface feels under a car, as a light touch on the numbers above: top speed, and how firmly the wheels hold. */
 export const SURFACES: Record<SurfaceKind, { speed: number; grip: number }> = {

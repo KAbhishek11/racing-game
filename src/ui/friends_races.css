@@ -1,0 +1,38 @@
+/* Choosing a race for everybody: the race itself fills the page, the places are along the top, the races of one place on the shelf below. The shelf is the garage's (garage.css). Classes start with fr-. */
+.f-races { position: fixed; inset: 0; z-index: 5; isolation: isolate; pointer-events: auto; padding: var(--edge-y) var(--edge-x); display: flex; flex-direction: column; justify-content: space-between; background: var(--night); }
+.fr-sky { position: absolute; inset: 0; z-index: -1; overflow: hidden; } .fr-sky picture { position: absolute; inset: 0; } .fr-sky img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fr-sky::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, #120a14b8, #120a1400 24%), linear-gradient(0deg, #120a14e0, #120a1400 46%), linear-gradient(68deg, #120a14c4, #120a1400 48%); }
+
+.fr-top { display: flex; align-items: center; gap: 16px; } .fr-top > .ib { flex: none; } .fr-top h1 { font: 900 clamp(18px, 1.7vw, 28px)/1 var(--display); white-space: nowrap; }
+/* the places, each with its own little model. The model stands a little out of its key. */
+.fr-places { margin-left: auto; display: flex; gap: clamp(8px, .9vw, 14px); }
+.fr-places .key { --r: 8px; display: flex; align-items: center; gap: .5em; height: clamp(50px, 7vh, 66px); padding: 0 1em 0 .5em; text-align: left; font: 900 clamp(14px, 1.15vw, 19px)/1.05 var(--display); } .fr-places span { max-width: 6.2em; }
+.fr-places img { flex: none; width: clamp(50px, 4.8vw, 78px); height: 122%; margin: -8px 0 0; object-fit: contain; filter: drop-shadow(0 3px 3px #0a060c80); transition: scale .3s var(--spring); } @media (hover: hover) { .fr-places .key:hover img { scale: 1.08; } }
+
+/* the chosen one is pushed in and framed, here and on the shelf */
+:is(.fr-places .key, .fr-card).on, :is(.fr-places .key, .fr-card).on:hover { --up: 1px; --deep: 1px; --face: #57406a; translate: 0 4px; }
+:is(.fr-places .key, .fr-card).on::after { content: ""; position: absolute; inset: -3px; transform: skewX(-8deg); border: 4px solid var(--yellow); border-radius: 11px; box-shadow: 0 2px 0 #b96a00; pointer-events: none; }
+
+.fr-foot { --do: clamp(170px, 19vw, 290px); display: grid; grid-template-columns: minmax(0, 1fr) var(--do); align-items: end; gap: clamp(14px, 3vh, 30px) clamp(12px, 1.6vw, 24px); }
+.fr-what { grid-column: 1 / -1; text-shadow: 0 2px 14px #120a1480; } .fr-what .word { font-size: min(6.4vw, 12.5vh); max-width: 9em; text-wrap: balance; } .fr-what p { margin-top: .7em; font-size: clamp(16px, 1.5vw, 24px); }
+.fr-what div { display: flex; align-items: center; gap: .6em; margin-top: .6em; font-size: clamp(15px, 1.25vw, 20px); } .fr-what div span { display: inline-flex; align-items: center; gap: .5em; } .fr-what .ico { font-size: 1.4em; color: var(--kind); } .fr-what i { font-style: normal; color: var(--dim); }
+
+.f-races .g-tray { justify-self: start; max-width: 100%; } .fr-row.l { --fl: 40px; } .fr-row.r { --fr: 40px; } .fr-row { --gap: clamp(8px, .8vw, 13px); padding-inline: 16px; }
+/* wider than the vehicles the shelf was made for */ .f-races .fr-row .fr-card { width: var(--w); } .fr-row { --w: clamp(128px, 13.2vw, 226px); }
+.fr-card { --r: 9px; flex: none; aspect-ratio: 1.62; text-align: left; }
+/* the photograph leans with its key, and what it shows stays upright */
+.fr-pic { position: absolute; inset: 4px; overflow: hidden; transform: skewX(-8deg); border-radius: 6px; } .fr-pic img { width: 100%; height: 100%; object-fit: cover; transform: skewX(8deg) scale(1.13); } .fr-pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #120a14eb 8%, #120a1400 62%); }
+.fr-card b { position: absolute; inset: auto 12px 10px 13px; font: 900 clamp(13px, 1.15vw, 19px)/1.05 var(--display); text-wrap: balance; }
+.fr-kinds { position: absolute; top: 9px; right: 10px; display: flex; gap: 3px; } .fr-kinds i { display: grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; background: #120a14d9; color: var(--kind); font-size: clamp(11px, 1vw, 16px); } .fr-kinds .ico { font-size: 1.15em; }
+.fr-go { min-height: clamp(58px, 9.5vh, 84px); padding-block: 0; margin-bottom: 7px; font-size: clamp(24px, 2.3vw, 38px); }
+@media (prefers-reduced-motion: no-preference) { .fr-card { animation: fr-up .34s calc(var(--n) * 35ms) var(--out) backwards; } @keyframes fr-up { from { opacity: 0; scale: .9; } } }
+
+/* a screen without much width: the button and the two rows say it all */
+@media (max-width: 1180px) { .fr-top h1 { display: none; } }
+/* a phone on its side */
+@media (max-height: 460px) { .fr-top { gap: 12px; } .fr-places { flex: 1; gap: 8px; } .fr-places .key { --r: 7px; flex: 1; height: 44px; gap: 6px; padding: 0 8px 0 5px; font-size: 12.5px; } .fr-places img { width: 40px; margin-top: -4px; height: 112%; }
+  .fr-foot { --do: 132px; gap: 10px 12px; } .fr-what .word { font-size: 11vh; } .fr-what p { margin-top: 5px; font-size: 14px; } .fr-what div { margin-top: 4px; font-size: 14px; } .fr-row { --w: max(112px, 14.2vw); } .fr-card b { inset: auto 9px 7px 10px; font-size: 12.5px; } .fr-kinds { top: 7px; right: 7px; } .fr-go { min-height: 54px; font-size: 21px; } }
+/* an upright tablet */
+@media (max-aspect-ratio: 85/100) { .fr-places { flex: 1; } .fr-places .key { flex: 1; flex-direction: column; justify-content: center; gap: 2px; height: 104px; padding: 4px; text-align: center; font-size: clamp(12px, 1.9vw, 17px); } .fr-places img { width: 64px; height: 56px; margin: 0; } .fr-foot { grid-template-columns: minmax(0, 1fr); } .fr-what .word { font-size: 9.5vw; } .fr-what p { font-size: 20px; } .fr-what div { font-size: 18px; } .fr-row { --w: 21.5vw; } .fr-sky picture { bottom: 21%; } .fr-sky::after { background: linear-gradient(180deg, #120a14b8, #120a1400 18%), linear-gradient(0deg, #120a14 21%, #120a1400 48%); } .fr-go { min-height: 72px; } }
+/* the smallest phones: every name in two lines */
+@media (max-height: 460px) and (max-width: 740px) { .fr-places .key { gap: 4px; padding: 0 5px 0 4px; font-size: 12px; } .fr-places img { width: 32px; } }

@@ -57,6 +57,10 @@ export class PlayerCopter extends PlayerPlane {
   shoved(way: THREE.Vector3, by: number) { super.shoved(way, by); this.reel(way, by * .5); }
   /** Knocked over that way, by so many radians a second. */
   private reel(way: THREE.Vector3, by: number) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); this.tip.d -= (c * way.x - s * way.z) * by; this.nod.d += (s * way.x + c * way.z) * by; }
+  /** A knock sends its body spinning round under the rotor, tipped over to the side it was thrown to. */
+  protected whirl(w: Woe) {
+    if (w.kind === 'glue') { super.whirl(w); return; } const x = clamp(w.t / 1.15, 0, 1), lie = Math.sin(Math.PI * Math.sqrt(x)); if (x === 1) return; this.quat.setFromEuler(e1.set(this.nod.x - .35 * lie * Math.cos(x * 9), this.yaw - w.side * Math.PI * 4 * (1 - (1 - x) ** 2), clamp(this.tip.x, -1, 1) * (1 - lie) - w.side * .95 * lie, 'YXZ'));
+  }
   protected fly(dt: number, ask: number, rise: number, tight: boolean) {
     const t = this.tune, H = COPTER, strong = Math.max(this.v, t.top * H.low), all = Math.max(this.v, t.top), rose = this.rise, slid = this.slip, went = this.flat, wentAt = this.went;
     this.steer = follow(this.steer, ask, H.press, H.let, dt); this.built = follow(this.built, ask, H.build, H.let, dt); this.hard += ((tight ? 1 : 0) - this.hard) * damp(9, dt); this.slip = follow(this.slip, ask * H.slide, H.on, H.off, dt);

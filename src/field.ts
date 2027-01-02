@@ -1,13 +1,14 @@
 import { Color, SRGBColorSpace } from 'three';
-import { AiCar, CAR_GRID, PlayerCar, bumpCars } from './car';
+import { AiCar, CAR_GRID, PlayerCar, bumpCars, nudge } from './car';
 import { AiBike, PlayerBike } from './bike';
 import { AiCopter, PlayerCopter } from './copter';
-import { AiPlane, PLANE_GRID, PlayerPlane, bumpPlanes } from './plane';
+import { AiPlane, PLANE_GRID, PlayerPlane, bumpPlanes, nudgePlanes } from './plane';
 import { clamp } from './path';
 import { Racer, World, noControls } from './racers';
-import { type Kind, Spec, flies, vehiclesFor } from './specs';
+import { type Kind, Spec, equal, flies, vehiclesFor } from './specs';
 import { colorOf } from './custom/catalog';
 import type { Rivalry } from './races';
+import { makeRemote } from './net/remote';
 
 export type Player = PlayerCar | PlayerPlane;
 /** A bike is a kind of car and a helicopter a kind of plane, so `instanceof` still tells road from air. */
@@ -34,6 +35,17 @@ export function makeField(mine: Spec, rivals: Spec[], w: World, behind?: number[
   });
   return { player, racers };
 }
+
+/** The same for a race with friends: two to a row, side by side, so that nobody starts behind the other for being slower to join. `grid`: the place of each, the player's first. `carry`: a race that goes on in a new vehicle, at that speed. There everybody comes in at the line, each in a lane of their own, and the others show up as soon as they have got there too. */
+export function makeFriends(chosen: Spec[], grid: number[], w: World, carry?: { v: number }) {
+  const specs = chosen.map(equal);
+  const air = flies(w.kind), g = air ? PLANE_GRID : CAR_GRID, player = makePlayer(specs[0], w), friends = specs.slice(1).map(s => makeRemote(s, w)), v = carry ? clamp(carry.v, 24, 44) : g.v0;
+  const at = (i: number): [number, number] => carry ? [-2, (grid[i] - 1.5) * (air ? 3.4 : 2.9)] : [-5 - Math.floor(grid[i] / 2) * 2 * g.slot, (grid[i] % 2 ? 1 : -1) * g.side], [s, d] = at(0);
+  if (player instanceof PlayerPlane) { player.v = v; player.place(s, d); } else { player.progress = player.safe = s; player.lateral = d; player.update(1e-5, 0, noControls()); player.v = v; }
+  friends.forEach((r, i) => { r.place(...at(i + 1)); if (carry) { r.here = 1; r.left = 0; } }); return { player, racers: [player, ...friends] as Racer[] };
+}
+/** Keeps the player's own vehicle out of those of friends, and lets an armed one knock them away. */
+export const nudgeRacers = (me: Player, racers: Racer[], onBump: (strength: number) => void) => me instanceof PlayerPlane ? nudgePlanes(me, racers, onBump) : nudge(me, racers, onBump);
 
 /** How different two paints look; under .12 or so they are hard to tell apart from behind. Oklab, with less weight on light and dark. */
 export function unlike(a: Spec, b: Spec) {

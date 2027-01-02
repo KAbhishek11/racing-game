@@ -9,3 +9,8 @@ export function overlay(cls: string, html: string) { const e = document.createEl
 /** Calls `f` with the value of data-do on the button that was pressed. */
 export function onDo(root: HTMLElement, f: (what: string, button: HTMLElement) => void) { root.addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('[data-do]'); if (b && root.contains(b)) f(b.dataset.do!, b); }); }
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Browsers only hand out the clipboard on a safe address, which a computer at home does not have; the old way still works there. */
+export async function copy(text: string) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* the old way */ }
+  const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0;user-select:text;-webkit-user-select:text'; document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* by hand, then */ } t.remove(); return ok;
+}
