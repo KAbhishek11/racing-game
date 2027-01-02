@@ -47,7 +47,7 @@ const settle = () => new Promise(r => setTimeout(r, 30));
 const MENUS = ['move', 'click', 'pick', 'menuBack', 'open', 'close', 'swap', 'short', 'locked', 'track', 'unlock', 'bought', 'reveal', 'stamp', 'page', 'house', 'pickup', 'pay', 'start', 'lights', 'thud', 'cheer', 'paint', 'part', 'sticker', 'takeOff', 'far', 'reverse', 'sky'] as const, WAYS = ['on', 'back', 'race'] as const;
 function menus() { const p = audio.play; for (const n of MENUS) p[n](); for (const on of [true, false]) p.toggle(on); for (const n of [-1, 0, 1, 2, 5, 40, NaN]) { p.pickup(n); p.pay(n); } for (const n of [1, 2, 3] as const) p.star(n); for (const n of [3, 2, 1, 0]) p.tick(n); for (const n of [-1, 0, 2, 9, 40, NaN]) { page && (page.currentTime += .2); p.lamp(n); p.peg(n); page && (page.currentTime += .2); p.peg(n, false); } for (const way of WAYS) { page && (page.currentTime += .2); p.whoosh(way); } p.sweep(); p.van()(); }
 function everything() {
-  const p = audio.play; for (const f of [p.count, p.go, p.boost, p.pad, p.drift, p.gate, p.miss, p.jump, p.fall, p.back, p.lap, p.win, p.lose, p.spring, p.slip, p.stick, p.rattle, p.gust]) f(); for (const k of ['flour', 'milk', 'butter', 'ice']) p.slip(k); menus();
+  const p = audio.play; for (const f of [p.count, p.go, p.boost, p.pad, p.drift, p.gate, p.miss, p.jump, p.fall, p.back, p.lap, p.win, p.lose, p.spring, p.slip, p.stick, p.rattle, p.gust]) f(); p.hurt('glue'); p.hurt('knock'); for (const k of ['flour', 'milk', 'butter', 'ice']) p.slip(k); menus();
   for (const what of ['toy', 'wood', 'wall'] as const) for (const power of [0, .3, 1, 4]) p.hit(power, what); for (const power of [0, .5, 1, 9]) { p.bump(power); p.fall(power); } p.land(); for (const s of SURFACES) p.land(s);
 }
 /** A two-minute race over every surface, 60 frames a second. */
@@ -171,6 +171,12 @@ describe('menus', () => {
     const small = { move: () => p.move(), click: () => p.click(), menuBack: () => p.menuBack(), on: () => p.toggle(true), off: () => p.toggle(false), open: () => p.open(), close: () => p.close(), swap: () => p.swap(), track: () => p.track(), locked: () => p.locked(), short: () => p.short(), page: () => p.page(), pay: () => p.pay(3) }, m = Object.fromEntries(Object.entries(small).map(([n, f]) => [n, sum(f)]));
     for (const [n, x] of Object.entries(m)) { expect(x.first, n).toBeCloseTo(0, 5); expect(x.loud, n).toBeLessThan(Math.min(crash, boost) - 1); if (n !== 'page') expect(x.hz, n).toBeLessThan(1700); }
     for (const n of ['move', 'click', 'on', 'off', 'menuBack']) expect(m[n].end, n).toBeLessThan(.2); const l = Object.entries(m).filter(([n]) => n !== 'move').map(([, x]) => x.loud); expect(Math.max(...l) - Math.min(...l)).toBeLessThan(8); expect(m.move.loud).toBeLessThan(m.click.loud - 3);
+  });
+  it('lets a friend\'s power-up be heard from afar, duller and quieter until it is gone, and what hits the player loudest', async () => {
+    await ready(); const p = audio.play; for (const id of ['turbo', 'glue', 'ram', 'gale'] as const) {
+      const [at, near, far] = [0, 40, 80].map(d => { page.currentTime += 1; return sum(() => p.afar(id, d)).loud; }); expect(near, id).toBeLessThan(at - 1); expect(far, id).toBeLessThan(near - 1); expect(at, id).toBeLessThan(sum(() => p.hurt('glue')).loud); page.currentTime += 1; started.length = 0; p.afar(id, 140); p.afar(id, NaN); p.afar(id, 0); expect(started.length, id).toBeLessThan(3);
+    }
+    for (const what of ['glue', 'knock'] as const) { started.length = 0; p.hurt(what); expect(started.every(s => s.name), what).toBe(true); const notes = started.filter(s => own[s.name!]).map(s => own[s.name!] * s.src!.playbackRate.value); expect(notes[1], what).toBeLessThan(notes[0]); }
   });
   it('never plays a bar far from its own pitch, nor any note high enough to pierce', async () => {
     await ready(); const p = audio.play; started.length = 0; menus(); for (const f of [p.count, p.go, p.gate, p.drift, p.miss, p.back, p.lap, p.win, p.lose]) f(); let heard = 0;

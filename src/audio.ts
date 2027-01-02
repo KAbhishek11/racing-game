@@ -3,6 +3,7 @@
  * If a file cannot be loaded, that sound falls back to a simple synthesised one, or to silence.
  */
 import type { SurfaceKind } from './path';
+import type { PowerId } from './power';
 import { onSettings, settings } from './settings';
 import { read, store } from './store';
 
@@ -90,6 +91,8 @@ export function unlock() {
 }
 // Nothing plays on from a tab or an app that has been put away.
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (ctx) void (document.hidden ? ctx.suspend() : ctx.resume()); });
+// A call or an alarm on a phone stops the sound for good: the next touch or key brings it back.
+if (typeof document !== 'undefined') for (const e of ['pointerup', 'touchend', 'keydown']) document.addEventListener(e, () => { if (ctx && ctx.state !== 'running' && !document.hidden) void ctx.resume(); }, true);
 export const isMuted = () => silent || muted;
 export function toggleMute() { if (silent) return true; muted = !muted; store.set('mute', muted ? '1' : '0'); if (ctx) glide(master, muted ? 0 : .8); return muted; }
 /** Pausing: the vehicle and the room fall silent and the tune steps back, but buttons and the volume sliders can still be heard. */
@@ -231,6 +234,17 @@ export const play = {
   glue: () => { hit(['slip2'], .5, 0, 1.3); hit(['spring1', 'spring2'], .4, 0, .8); hit(['jump1', 'jump2'], .4, .02, 1.3); }, gale: () => { quieten(.7); hit(['gust1', 'gust2'], 1, 0, .85); hit(['gust1', 'gust2'], .7, .13, 1.15); hit(['jump1', 'jump2'], .5, .02, .7); },
   /** What they do when they land. */
   glued: () => { hit(['stick1', 'stick2'], .9, 0, .85); hit(['slip2'], .4, .05, .8); hit(['thump'], .3, 0, 1.3); }, knocked: (n = 0) => { const at = n * .07; hit(['slam1'], .55, at, 1.1); hit(['thump'], .75, at, .95); hit(HARD, .6, at); hit(['spring1', 'spring2'], .35, at + .12, 1.2); if (!n) { note(1047, .3, .1, .1); note(1319, .3, .17, .25); } },
+  /** One of them lands on the player: right at the ear, and the two wooden notes go down instead of up. Glue is a wet slap and the motor bogging; a knock is the frame taking it, and the spring of being thrown. */
+  hurt: (what: 'glue' | 'knock') => {
+    if (what === 'glue') { hit(['stick1', 'stick2'], .95, 0, .62, .03); hit(['slip2'], .55, .03, .6); hit(['thump'], .5, 0, .9); note(392, .36, .1, .14); note(294, .4, .24, .3); return; }
+    quieten(.8); hit(['slam2'], .75, 0, .85, .03); hit(['thump'], .95, .003, .8); hit(['clatter'], .4, .06, 1.1); hit(['spring1', 'spring2'], .3, .14, .75); note(523, .34, .1, .12); note(349, .42, .22, .32);
+  },
+  /** A friend uses one, so many units away: the same thing with the air between, duller and quieter until there is nothing left to hear. */
+  afar: (id: PowerId, distance: number) => {
+    const k = Math.max(0, 1 - Math.max(0, distance || 0) / 130); if (k < .12 || !since(`afar-${id}`, .12)) return; const v = .5 * k ** 1.5, cut = { lp: 900 + 4200 * k * k };
+    if (id === 'turbo') { hit(['boost1', 'boost2'], v, 0, .8, .05, cut); hit(['thump'], v * .5, 0, 1.2, .05, cut); } else if (id === 'ram') { hit(['latch2'], v * .9, 0, .85, .05, cut); hit(['thump'], v * .6, .02, .9, .05, cut); }
+    else if (id === 'glue') { hit(['slip2'], v * .8, 0, 1.3, .05, cut); hit(['spring1', 'spring2'], v * .6, 0, .8, .05, cut); } else { hit(['gust1', 'gust2'], v * 1.3, 0, .85, .05, cut); hit(['gust1', 'gust2'], v * .7, .13, 1.15, .05, cut); }
+  },
   /** Nobody near enough. */
   nobody: () => { if (!since('nobody', .3)) return; hit(['latch1'], .3, 0, 1.1); hit(DULL, .35, .05); note(330, .3, .03, .12); },
   /** Spring pad; wading into honey; crumbs under the wheels; caught by moving air. */

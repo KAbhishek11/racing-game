@@ -13,11 +13,15 @@ export const everything = q.has('all');
 const disk = () => { try { return typeof localStorage === 'undefined' ? undefined : localStorage; } catch { return undefined; } };
 /** What could not be written down, in a private window or when the disk is full. It lasts until the page is closed. */
 const kept = new Map<string, string>();
+/** Told of every change to a real save (cloud.ts). */ let changed: (k: string) => void = () => {}; export const onStore = (f: (k: string) => void) => { changed = f; };
 export const store = {
   get(k: string): string | null {
     if (made) return made.get(k) ?? (k.startsWith('best:') ? made.get(k.replace(/:\d+$/, ':0')) ?? null : null);
     try { return kept.get(k) ?? disk()?.getItem(k) ?? null; } catch { return null; }
   },
-  set(k: string, v: string) { if (made) { made.set(k, v); return; } try { const d = disk(); if (!d) throw 0; d.setItem(k, v); kept.delete(k); } catch { kept.set(k, v); } },
+  set(k: string, v: string) { if (made) { made.set(k, v); return; } try { const d = disk(); if (!d) throw 0; d.setItem(k, v); kept.delete(k); } catch { kept.set(k, v); } changed(k); },
+  drop(k: string) { (made ?? kept).delete(k); if (!made) try { disk()?.removeItem(k); } catch { /* it was never written down */ } },
+  /** All there is, by name. */ keys(): string[] { if (made) return [...made.keys()]; let d: string[] = []; try { d = Object.keys(disk() ?? {}); } catch { /* switched off */ } return [...new Set([...d, ...kept.keys()])]; },
+  /** Progress is only made up. */ made: !!made,
 };
 export const read = <T>(k: string, or: T): T => { try { const v = store.get(k); return v === null ? or : JSON.parse(v) as T; } catch { return or; } };

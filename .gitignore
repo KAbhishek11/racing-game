@@ -1,6 +1,7 @@
 .DS_Store
 node_modules/
 dist/
+.wrangler/
 .claude/
 *.blend1
 # Reference art belongs to its artists: keep it out of the public repo

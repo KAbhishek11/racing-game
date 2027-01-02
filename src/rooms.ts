@@ -202,6 +202,12 @@ const rooms: (Promise<Room> | undefined)[] = [], ready: (Room | undefined)[] = [
 export function loadRoom(i: number, renderer: THREE.WebGLRenderer, tier: number) {
   return rooms[i] ??= build(i, renderer, tier === 0, f => { status[i] = Math.max(status[i], f); }).then(r => ready[i] = r).catch(e => { rooms[i] = undefined; status[i] = 0; throw e; });
 }
+/** Brings the files of a room into the browser's own store, one after the other and behind everything else, so that it opens quickly later. Nothing is made of them yet. */
+export async function fetchAhead(i: number, signal: AbortSignal) {
+  if (rooms[i]) return; const layout = await loadLayout(RACES[i], addArt), dir = `${BASE}rooms/${layout.id}`, get = (url: string) => fetch(url, { signal, priority: 'low' });
+  const meta = await (await get(`${dir}.json`)).json() as Meta, all = Object.values(meta.materials), surfs = new Set(all.flatMap(m => m.surf ? m.normal ? [m.surf, m.surf + '_n'] : [m.surf] : []));
+  for (const url of [`${dir}.glb`, `${dir}.hdr`, ...Object.keys(meta.pages).map(p => `${dir}_${p}.jpg`), ...[...surfs, ...meta.sky ? [meta.sky] : []].map(s => `${BASE}surfaces/${s}.jpg`)]) { if (signal.aborted || rooms[i]) return; await (await get(url)).blob(); }
+}
 export const roomProgress = (i: number) => status[i];
 /** On small devices only the room being raced stays on the GPU. */
 export function keepOnly(i: number) { ready.forEach((r, j) => { if (j !== i) r?.release(); }); }

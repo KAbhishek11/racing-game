@@ -1,5 +1,5 @@
 /**
- * Power-ups: one slot, one button, four toys. The player picks them up on the course or takes one along from the garage for stars; rivals never use them.
+ * Power-ups: one slot, one button, four toys. The player picks them up on the course or takes one along from the garage for stars; rivals never use them, but friends in a race together do.
  * This file is the rules only and knows nothing of the page or the picture. What a power does to a vehicle is in car.ts and plane.ts, through three things on every Racer: `rush`, `ram` and `struck()`.
  */
 import type { AiCar } from './car';
@@ -33,6 +33,7 @@ export interface Shot { to: Racer; at: number; time: number; from?: Racer }
 /** The player's slot and whatever it has let loose. */
 export class Pocket {
   /** What is in the slot now. */ slot?: PowerId; shot?: Shot; /** Handed back while there was something else in the slot: they follow as soon as it is empty. */ private back: PowerId[] = [];
+  /** Which leg of the race this is: friends may be on another one. */ leg = 0; /** Glue has just left, on its way to `to`. */ onFling?: (to: Racer) => void;
   constructor(public me: Racer, public pack: Racer[], slot?: PowerId) { this.slot = slot && suited(slot, me.world.kind); }
   /** Puts one in the slot. False if there is one already: it then stays on the course. */
   take(id: PowerId) { if (this.slot) return false; this.slot = id; return true; }
@@ -43,16 +44,18 @@ export class Pocket {
     const { me } = this, k = me.world.kind; this.slot = old.slot && suited(old.slot, k); this.back = old.back.map(id => suited(id, k)); me.rush = old.me.rush; if (old.shot) this.give('glue');
     if (old.me.ram > 0) { if (SUITS[k].includes('ram')) me.ram = old.me.ram; else this.give('gale'); }
   }
+  /** Somebody else who is still in it, and on the same leg. Friends can leave, or be on the other one. */
+  private there(r: Racer) { const o = r as Racer & { gone?: boolean; leg?: number }; return r !== this.me && !r.finish && !o.gone && (o.leg ?? this.leg) === this.leg; }
   /** Whom glue would go for: the nearest ahead, or, for whoever leads, the nearest behind. */
   aim(): Racer | undefined {
     let best: Racer | undefined, near = Infinity; for (const r of this.pack) {
-      if (r === this.me || r.finish || r.woe) continue; const d = r.reached - this.me.reached, far = d >= 0 ? d : 1000 - d; if (d > GLUE.ahead || d < -GLUE.behind || far >= near) continue; near = far; best = r;
+      if (!this.there(r) || r.woe) continue; const d = r.reached - this.me.reached, far = d >= 0 ? d : 1000 - d; if (d > GLUE.ahead || d < -GLUE.behind || far >= near) continue; near = far; best = r;
     } return best;
   }
   /** Those a gale would reach. */
-  near() { return this.pack.filter(r => r !== this.me && !r.finish && !r.woe && r.pos.distanceTo(this.me.pos) < GALE); }
+  near() { return this.pack.filter(r => this.there(r) && !r.woe && r.pos.distanceTo(this.me.pos) < GALE); }
   /** Something was used: the others try harder. -1: it was handed back. */
-  private spur(way = 1) { for (const r of this.pack) if (r !== this.me) r.spur = Math.max(0, r.spur + way * SPUR[this.me.world.kind] * (1 + 2 * (r as AiCar | AiPlane).keen) / 3); }
+  private spur(way = 1) { for (const r of this.pack) { const { keen } = r as Partial<AiCar | AiPlane>; if (r !== this.me && keen !== undefined) r.spur = Math.max(0, r.spur + way * SPUR[this.me.world.kind] * (1 + 2 * keen) / 3); } } // friends try as hard as they can already
   private spent() { this.slot = this.back.shift(); this.spur(); }
   /** The button. Glue and a gale with nobody in reach are not wasted: they stay in the slot ('none'). */
   use(): Blow[] {
@@ -62,10 +65,10 @@ export class Pocket {
     else { const l = this.near(); if (!l.length) return [{ what: 'none', id }]; this.spent(); return [{ what: 'use', id }, ...l.filter(r => r.struck('knock', me)).map((on): Blow => ({ what: 'hit', id, on }))]; }
     this.spent(); return [{ what: 'use', id }];
   }
-  private fling(to: Racer, from?: Racer) { this.shot = { to, from, at: 0, time: Math.max(.18, (from ?? this.me).pos.distanceTo(to.pos) / GLUE.speed) }; }
+  private fling(to: Racer, from?: Racer) { this.shot = { to, from, at: 0, time: Math.max(.18, (from ?? this.me).pos.distanceTo(to.pos) / GLUE.speed) }; this.onFling?.(to); }
   /** Moves a shot along; says when it lands. On one who is knocked already, or has finished, it does not stick: it goes on to the next in reach, or back into the slot. */
   tick(dt: number): Blow[] {
-    const s = this.shot; if (!s || (s.at += dt / s.time) < 1) return []; this.shot = undefined; if (s.to.struck('glue', this.me)) return [{ what: 'hit', id: 'glue', on: s.to }];
+    const s = this.shot; if (!s || (s.at += dt / s.time) < 1) return []; this.shot = undefined; if (this.there(s.to) && s.to.struck('glue', this.me)) return [{ what: 'hit', id: 'glue', on: s.to }];
     const to = this.aim(); if (to) this.fling(to, s.to); else { this.give('glue'); this.spur(-1); } return [];
   }
 }

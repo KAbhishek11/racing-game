@@ -1,0 +1,12 @@
+# For the game online. Files in /assets have a new name whenever they change, so a browser can keep them. All others it asks about again, which costs almost nothing when they are the same.
+/assets/*
+  Cache-Control: public, max-age=31556952, immutable
+# Cloudflare packs text small on the way, but not 3D files, although that halves them. Nobody reads this type: the game takes them as they come.
+/rooms/*.glb
+  Content-Type: text/plain
+/models/*.glb
+  Content-Type: text/plain
+/custom/parts/*.glb
+  Content-Type: text/plain
+/cat/*.glb
+  Content-Type: text/plain

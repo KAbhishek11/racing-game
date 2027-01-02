@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { type Look, fetchLook, lookOf } from './custom';
-import { type Spec, spec } from './specs';
+import { type Spec, flies, spec } from './specs';
 import { read, store } from './store';
 import { Model, ahead, here, need } from './vehicles';
 
@@ -16,6 +16,8 @@ export function thumb(s: Spec) {
 export function picture(s: Spec, own: boolean) {
   return `<img class="thumb"${own ? ` data-of="${s.id}"` : ''} src="${own ? source(s) : boxed(s)}" width="${W}" height="${H}" alt="" decoding="async" draggable="false">`;
 }
+/** What stands in for a vehicle until its model is here: the small picture, which the page has already, and the same one large. One the player has changed has only the small one. */
+export const standIns = (s: Spec): [small: string, large?: string] => { const own = source(s); return own === boxed(s) ? [own, `${import.meta.env.BASE_URL}stands/${s.id}.webp`] : [own]; };
 const boxed = (s: Spec) => `${import.meta.env.BASE_URL}thumbs/${s.id}.webp`;
 const show = (i: HTMLImageElement, src: string) => { i.dataset.src = src; i.src = src; };
 
@@ -58,10 +60,10 @@ function studio(r: THREE.WebGLRenderer) {
 }
 let scene: THREE.Scene | undefined;
 /** Takes such a picture, at twice the size and then made smaller, of a vehicle that is here. `pause` is called between the steps, for a page that has to go on moving meanwhile. */
-async function photograph(r: THREE.WebGLRenderer, id: string, look: Look = {}, pause = async () => {}) {
-  if (!here(id)) throw new Error(id + ' is not here'); if (!scene) { scene = studio(r); await pause(); } const w = W * 2, h = H * 2;
+async function photograph(r: THREE.WebGLRenderer, id: string, look: Look = {}, pause = async () => {}, /** Times the usual size. */ k = 1, /** Which way it faces. */ yaw = YAW) {
+  if (!here(id)) throw new Error(id + ' is not here'); if (!scene) { scene = studio(r); await pause(); } const w = W * 2 * k, h = H * 2 * k;
   const to = new THREE.WebGLRenderTarget(w, h, { samples: 4, colorSpace: THREE.SRGBColorSpace }), m = new Model(id, spec(id).color, look), plain = new Model(id, spec(id).color), box = new THREE.Box3().setFromObject(plain.root), far = box.getSize(new THREE.Vector3());
-  const pivot = new THREE.Group().add(plain.root); plain.root.position.copy(box.getCenter(new THREE.Vector3())).negate(); m.root.position.copy(plain.root.position); pivot.rotation.y = YAW; pivot.scale.setScalar(1 / Math.hypot(far.x * .62, far.z * .8) * 2.35);
+  const pivot = new THREE.Group().add(plain.root); plain.root.position.copy(box.getCenter(new THREE.Vector3())).negate(); m.root.position.copy(plain.root.position); pivot.rotation.y = yaw; pivot.scale.setScalar(1 / Math.hypot(far.x * .62, far.z * .8) * 2.35);
   const c = new THREE.PerspectiveCamera(20, w / h, .1, 50); c.position.set(0, 2.1, 5); c.lookAt(0, 0, 0);
   c.updateMatrixWorld(); const q = new THREE.Vector3(), up = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 1), was = r.getRenderTarget();
   const tall = Math.tan(10 * Math.PI / 180) * c.position.length(), move = (x: number, y: number) => { pivot.position.x += x * tall * w / h; pivot.position.addScaledVector(up, y * tall); };
@@ -76,9 +78,9 @@ async function photograph(r: THREE.WebGLRenderer, id: string, look: Look = {}, p
     await pause(); r.setRenderTarget(to); const shaders = r.compileAsync(pivot, c, scene); r.setRenderTarget(was); await shaders; await pause(); // the lamps here are not those of the room, so the paint needs shaders of its own
     scene.add(pivot); r.setRenderTarget(to); r.setClearColor(0, 0); r.clear(); r.render(scene, c); r.setRenderTarget(was); pivot.removeFromParent();
     const px = new Uint8Array(w * h * 4); await r.readRenderTargetPixelsAsync(to, 0, 0, w, h, px); await pause();
-    const [big, small] = [2, 1].map(k => { const e = document.createElement('canvas'); e.width = W * k; e.height = H * k; return e; }), g = big.getContext('2d')!, im = g.createImageData(w, h);
+    const [big, small] = [2, 1].map(n => { const e = document.createElement('canvas'); e.width = W * n * k; e.height = H * n * k; return e; }), g = big.getContext('2d')!, im = g.createImageData(w, h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((h - 1 - y) * w + x) * 4, j = (y * w + x) * 4, k = px[i + 3] / 255; for (let n = 0; n < 3; n++) im.data[j + n] = k ? px[i + n] / k : 0; im.data[j + 3] = px[i + 3]; }
-    g.putImageData(im, 0, 0); const s = small.getContext('2d')!; s.imageSmoothingQuality = 'high'; s.drawImage(big, 0, 0, W, H); await pause(); return small.toDataURL('image/webp', .86);
+    g.putImageData(im, 0, 0); const s = small.getContext('2d')!; s.imageSmoothingQuality = 'high'; s.drawImage(big, 0, 0, small.width, small.height); await pause(); return small.toDataURL('image/webp', .86);
   } finally { pivot.removeFromParent(); m.dispose(); plain.dispose(); to.dispose(); }
 }
-if (import.meta.env.DEV) Object.assign(window, { __photograph: async (r: THREE.WebGLRenderer, id: string, look?: Look) => { await need(id); return photograph(r, id, look); } }); // for tools/thumbs.mjs
+if (import.meta.env.DEV) Object.assign(window, { __photograph: async (r: THREE.WebGLRenderer, id: string, k?: number) => { await need(id); return photograph(r, id, undefined, undefined, k, k && k > 1 && flies(spec(id).kind) ? -YAW : YAW); } }); // what flies looks to the right in the garage // for tools/thumbs.mjs

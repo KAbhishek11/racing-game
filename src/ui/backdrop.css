@@ -4,3 +4,9 @@
 /* While a race loads, the lens comes nearer by a hair. Starts from the photograph as it is; the pictures behind the first page and the garage must lie still, or the living ones would not fit on them. */
 @media (prefers-reduced-motion: no-preference) { body[data-screen="load"] .backdrop img { animation: nearer 26s cubic-bezier(.35, 0, .65, 1) infinite alternate; will-change: transform; } }
 @keyframes nearer { from { transform: none; } to { transform: scale(1.085) translate(-1.6%, -1.1%); } }
+/* The vehicle's picture until the real one comes: in the middle of where that stands (hero.ts), as large. */
+.backdrop .stand.stand.stand { --w: 92vh; --x: 62.5%; --y: 52%; position: absolute; left: var(--x); top: var(--y); width: var(--w); height: auto; aspect-ratio: 8 / 5; margin: calc(var(--w) * -.3125) 0 0 calc(var(--w) / -2); object-fit: contain; filter: drop-shadow(0 1.6vh 1.4vh #0007); transform: none; }
+.backdrop .stand.stand.stand:is([data-kind="plane"], [data-kind="copter"], [data-kind="paper"]) { --w: 80vh; --y: 46%; }
+body:is([data-screen="title"], [data-screen="friends"]) .backdrop .stand.stand.stand { --x: 53.5%; }
+@media (max-aspect-ratio: 85/100) { body .backdrop .stand.stand.stand.stand { --w: 54vw; --x: 50%; --y: 43%; } }
+.backdrop .stand.stand.stand.turned { transform: scaleX(-1); }
