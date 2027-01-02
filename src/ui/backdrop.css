@@ -9,4 +9,3 @@
 .backdrop .stand.stand.stand:is([data-kind="plane"], [data-kind="copter"], [data-kind="paper"]) { --w: 80vh; --y: 46%; }
 body:is([data-screen="title"], [data-screen="friends"]) .backdrop .stand.stand.stand { --x: 53.5%; }
 @media (max-aspect-ratio: 85/100) { body .backdrop .stand.stand.stand.stand { --w: 54vw; --x: 50%; --y: 43%; } }
-.backdrop .stand.stand.stand.turned { transform: scaleX(-1); }
