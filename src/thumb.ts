@@ -16,8 +16,11 @@ export function thumb(s: Spec) {
 export function picture(s: Spec, own: boolean) {
   return `<img class="thumb"${own ? ` data-of="${s.id}"` : ''} src="${own ? source(s) : boxed(s)}" width="${W}" height="${H}" alt="" decoding="async" draggable="false">`;
 }
-/** What stands in for a vehicle until its model is here: the small picture, which the page has already, and the same one large. One the player has changed has only the small one. */
-export const standIns = (s: Spec): [small: string, large?: string] => { const own = source(s); return own === boxed(s) ? [own, `${import.meta.env.BASE_URL}stands/${s.id}.webp`] : [own]; };
+/** What stands in for a vehicle until its model is here: a small picture, and the same one large. What flies looks the other way there than in the row, so it has a small one of its own (fetched on the first page already, see `standBy`); the others use the one of the row. One the player has changed has only the one of the row. */
+export const standIns = (s: Spec): [small: string, large?: string] => { const own = source(s); return own === boxed(s) ? [flies(s.kind) ? tiny(s) : own, `${import.meta.env.BASE_URL}stands/${s.id}.webp`] : [own]; };
+const tiny = (s: Spec) => `${import.meta.env.BASE_URL}stands/small/${s.id}.webp`, ready = new Map<string, HTMLImageElement>();
+/** Fetches the small pictures of those that fly ahead, a few KB each, so that they are there when one is chosen. */
+export function standBy(list: Spec[]) { for (const s of list) if (flies(s.kind) && !ready.has(s.id)) { const i = new Image(); i.fetchPriority = 'high'; i.onerror = () => ready.delete(s.id); i.src = tiny(s); ready.set(s.id, i); } }
 const boxed = (s: Spec) => `${import.meta.env.BASE_URL}thumbs/${s.id}.webp`;
 const show = (i: HTMLImageElement, src: string) => { i.dataset.src = src; i.src = src; };
 
@@ -83,4 +86,4 @@ async function photograph(r: THREE.WebGLRenderer, id: string, look: Look = {}, p
     g.putImageData(im, 0, 0); const s = small.getContext('2d')!; s.imageSmoothingQuality = 'high'; s.drawImage(big, 0, 0, small.width, small.height); await pause(); return small.toDataURL('image/webp', .86);
   } finally { pivot.removeFromParent(); m.dispose(); plain.dispose(); to.dispose(); }
 }
-if (import.meta.env.DEV) Object.assign(window, { __photograph: async (r: THREE.WebGLRenderer, id: string, k?: number) => { await need(id); return photograph(r, id, undefined, undefined, k, k && k > 1 && flies(spec(id).kind) ? -YAW : YAW); } }); // what flies looks to the right in the garage // for tools/thumbs.mjs
+if (import.meta.env.DEV) Object.assign(window, { __photograph: async (r: THREE.WebGLRenderer, id: string, k?: number) => { await need(id); return photograph(r, id, undefined, undefined, k, k && k !== 1 && flies(spec(id).kind) ? -YAW : YAW); } }); // what flies looks to the right in the garage // for tools/thumbs.mjs

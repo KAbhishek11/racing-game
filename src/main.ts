@@ -57,7 +57,7 @@ import { warmTrophy } from './ui/cup';
 import { results } from './ui/results';
 import { loading } from './ui/loading';
 import { opening } from './ui/opening';
-import { develop, stale, standIns, thumb } from './thumb';
+import { develop, stale, standBy, standIns, thumb } from './thumb';
 import { type Way, cut } from './ui/wipe';
 import { feel } from './ui/feel';
 import { initInput, pollPad, readControls, setAction, touch } from './input';
@@ -328,7 +328,7 @@ function openTitle(first?: HTMLElement | null) {
     play: () => { audio.unlock(); audio.play.pick(); evi = next; lineUp(); void startRace(); }, map: to(() => openHouse(RACES[next].house, next)), houses: to(() => openStreet()), friends: to(() => openFriends()), settings: () => { audio.unlock(); options(); },
     change: to(() => openFleet(RACES[next].kind)), fleet: k => to(() => openFleet(k))(), goal: s => to(() => { pick[s.kind] = vehiclesFor(s.kind).indexOf(s); openFleet(s.kind); })(),
   });
-  thumb(shown(RACES[next].kind)); /* pulls the way to the race on (wipe.ts), so it is asked for early */ const there = shoot(next, 'title', true); void there.then(() => { if (mode === 'title' && show) void stockUp(); }); if (!first) { meanwhile(); return; }
+  thumb(shown(RACES[next].kind)); /* pulls the way to the race on (wipe.ts), so it is asked for early */ standBy(KINDS.map(shown)); const there = shoot(next, 'title', true); void there.then(() => { for (const k of KINDS) standBy(vehiclesFor(k)); if (mode === 'title' && show) void stockUp(); }); if (!first) { meanwhile(); return; }
   document.getElementById('ui')!.append(first); door = opening(first, { there, lens: s => show?.open(s), gone: () => { door = undefined; if (mode === 'title') meanwhile(); } });
 }
 /** Open races for a kind of vehicle, the next one worth racing first. */
@@ -348,7 +348,7 @@ async function shoot(i: number, m: Mode, solo: boolean) {
   clear(); show = new Hero(room, i, t.shadow, t.dust, who(), on, solo && (m === 'title' || m === 'friends') && query.get('empty') !== 'room', tier); if (bench) { show.wear(bench.look); show.work(bench.slot, stage()); mix(bench); } if (query.has('empty')) show.empty(); alive();
 }
 /** While the living picture is on its way, a photograph of the vehicle stands in for it. */
-function meanwhile() { if (show) return; const k = choosing(), s = mode === 'friends' ? vehiclesFor(k)[ride![k]] : shown(k); standIn(k, ...standIns(s)); }
+function meanwhile() { if (show) return; const k = choosing(), s = mode === 'friends' ? vehiclesFor(k)[ride![k]] : shown(k); standIn(k, ...standIns(s)); standBy(vehiclesFor(k)); }
 /** On the first page, once all is quiet there: the rooms behind the rows of vehicles come into the browser's store, one by one. Not on phones, nor where data is to be saved. */
 let stocking: AbortController | undefined;
 async function stockUp() {
